@@ -345,7 +345,9 @@ namespace ACE.Server.Physics
         {
             var path = transition.SpherePath;
 
-            path.CacheLocalSpaceSphere(pos, 1.0f);
+            path.LocalSpacePos.ObjCellID = pos.ObjCellID;
+            path.LocalSpacePos.Frame.Origin = pos.Frame.Origin;
+            path.LocalSpacePos.Frame.Orientation = pos.Frame.Orientation;
             var global_cylsphere = new CylSphere(LowPoint, Height, Radius, scale);
             global_cylsphere.LowPoint = path.CheckPos.LocalToGlobal(pos, global_cylsphere.LowPoint);
 

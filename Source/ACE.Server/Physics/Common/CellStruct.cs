@@ -67,6 +67,11 @@ namespace ACE.Server.Physics.Common
             return CellBSP.sphere_intersects_cell_bsp(sphere);
         }
 
+        public BoundingType sphere_intersects_cell(Vector3 center, float radius)
+        {
+            return CellBSP.sphere_intersects_cell_bsp(center, radius);
+        }
+
         public bool point_in_cell(Vector3 point)
         {
             return CellBSP.point_inside_cell_bsp(point);

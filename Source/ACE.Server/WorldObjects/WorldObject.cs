@@ -337,6 +337,7 @@ namespace ACE.Server.WorldObjects
 
             // check if target object was reached
             var isVisible = transition.CollisionInfo.CollideObject.FirstOrDefault(c => c.ID == wo.PhysicsObj.ID) != null;
+            Physics.Animation.Transition.Release(transition);
             return isVisible;
         }
 
@@ -375,6 +376,7 @@ namespace ACE.Server.WorldObjects
 
             // check if target object was reached
             var isVisible = transition.CollisionInfo.CollideObject.FirstOrDefault(c => c.ID == PhysicsObj.ID) != null;
+            Physics.Animation.Transition.Release(transition);
             return isVisible;
         }
 
@@ -397,6 +399,7 @@ namespace ACE.Server.WorldObjects
 
             // check if target object was reached
             var isVisible = transition.CollisionInfo.CollideObject.FirstOrDefault(c => c.ID == wo.PhysicsObj.ID) != null;
+            Physics.Animation.Transition.Release(transition);
             return isVisible;
         }
 
@@ -426,6 +429,7 @@ namespace ACE.Server.WorldObjects
 
             // check if target object was reached
             var isVisible = transition.CollisionInfo.CollideObject.FirstOrDefault(c => c.ID == PhysicsObj.ID) != null;
+            Physics.Animation.Transition.Release(transition);
             return isVisible;
         }
 

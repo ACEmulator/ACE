@@ -1164,7 +1164,7 @@ namespace ACE.Server.Physics
                 transition.InitSphere(1, PhysicsGlobals.DummySphere, 1.0f);
 
             var result = SetPositionInternal(setPos, transition);
-            transition.CleanupTransition();
+            Transition.Release(transition);
 
             return result;
         }
@@ -1653,6 +1653,8 @@ namespace ACE.Server.Physics
 
         public int InitialUpdates;
 
+        private Position scratchNewPos;
+
         public void UpdateObjectInternal(double quantum)
         {
             if ((TransientState & TransientStateFlags.Active) == 0 || CurCell == null)
@@ -1662,7 +1664,8 @@ namespace ACE.Server.Physics
                 set_ethereal(false, false);
 
             JumpedThisFrame = false;
-            var newPos = new Position(Position.ObjCellID);
+            var newPos = scratchNewPos ??= new Position();
+            newPos.ObjCellID = Position.ObjCellID;
             UpdatePositionInternal(quantum, ref newPos.Frame);
 
             if (PartArray != null && PartArray.GetNumSphere() != 0)
@@ -1710,6 +1713,8 @@ namespace ACE.Server.Physics
                         set_initial_frame(newPos.Frame);
                         CachedVelocity = Vector3.Zero;
                     }
+
+                    Transition.Release(transit);
                 }
             }
             else
@@ -1781,6 +1786,7 @@ namespace ACE.Server.Physics
             {
                 CachedVelocity = Position.GetOffset(transit.SpherePath.CurPos) / (float)quantum;
                 SetPositionInternal(transit);
+                Transition.Release(transit);
             }
             else
                 log.LogDebug("{Name}.UpdateObjectInternalServer({Quantum}) - failed transition from {Position} to {RequestPos}", Name, quantum, Position, RequestPos);
@@ -1874,7 +1880,7 @@ namespace ACE.Server.Physics
                     offsetFrame.Origin *= 0.0f;     // OnWalkable getting reset?
             }
             if (PositionManager != null)
-                PositionManager.AdjustOffset(offsetFrame, quantum);
+                PositionManager.AdjustOffset(ref offsetFrame, quantum);
 
             newFrame = AFrame.Combine(Position.Frame, offsetFrame);
 
@@ -2031,7 +2037,7 @@ namespace ACE.Server.Physics
             }
             if (State.HasFlag(PhysicsState.HasDefaultAnim))
             {
-                AFrame empty = null;
+                AFrame empty = default;
                 PartArray.Update(deltaTime, ref empty);
                 Position.Frame.Rotate(Omega);
                 UpdatePartsInternal();
@@ -2212,7 +2218,9 @@ namespace ACE.Server.Physics
                 trans.InitSphere(1, PhysicsGlobals.DummySphere, Scale);
 
             trans.InitPath(CurCell, Position, Position);
-            return trans.CheckCollisions(obj);
+            var result = trans.CheckCollisions(obj);
+            Transition.Release(trans);
+            return result;
         }
 
         public bool check_contact(bool contact)
@@ -2495,7 +2503,7 @@ namespace ACE.Server.Physics
             for (var i = 0; i < cellArray.Cells.Count; i++)
             //foreach (var cell in checkCells)
             {
-                var cell = cellArray.Cells.Values.ElementAt(i);
+                var cell = cellArray.GetCellAt(i);
                 if (cell == null) continue;
 
                 PartArray.calc_cross_cells_static(cell, cellArray);
@@ -3288,7 +3296,7 @@ namespace ACE.Server.Physics
 
         public void report_collision_end(bool forceEnd)
         {
-            if (CollisionTable == null) return;
+            if (CollisionTable == null || CollisionTable.Count == 0) return;
 
             var ends = new List<uint>();
 
@@ -4101,8 +4109,11 @@ namespace ACE.Server.Physics
                 trans.CollisionInfo.FramesStationaryFall = 1;
 
             var validPos = trans.FindValidPosition();
-            trans.CleanupTransition();
-            if (!validPos) return null;
+            if (!validPos)
+            {
+                Transition.Release(trans);
+                return null;
+            }
             return trans;
         }
 
@@ -4365,6 +4376,8 @@ namespace ACE.Server.Physics
 
                     foreach (var collideObject in transit.CollisionInfo.CollideObject)
                         track_object_collision(collideObject, prevContact);
+
+                    Transition.Release(transit);
                 }
 
                 set_current_pos(RequestPos);

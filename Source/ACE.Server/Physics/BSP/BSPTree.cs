@@ -320,6 +320,11 @@ namespace ACE.Server.Physics.BSP
             return RootNode.sphere_intersects_cell_bsp(sphere);
         }
 
+        public BoundingType sphere_intersects_cell_bsp(Vector3 center, float radius)
+        {
+            return RootNode.sphere_intersects_cell_bsp(center, radius);
+        }
+
         public TransitionState step_sphere_down(Transition transition, Sphere checkPos, float scale)
         {
             var path = transition.SpherePath;
