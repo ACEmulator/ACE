@@ -12,6 +12,7 @@ COPY ./Source/ACE.Database.Tests/*.csproj ./ACE.Database.Tests/
 COPY ./Source/ACE.DatLoader/*.csproj ./ACE.DatLoader/
 COPY ./Source/ACE.DatLoader.Tests/*.csproj ./ACE.DatLoader.Tests/
 COPY ./Source/ACE.Entity/*.csproj ./ACE.Entity/
+COPY ./Source/ACE.Networking/*.csproj ./ACE.Networking/
 COPY ./Source/ACE.Server/*.csproj ./ACE.Server/
 COPY ./Source/ACE.Server.Tests/*.csproj ./ACE.Server.Tests/
 
