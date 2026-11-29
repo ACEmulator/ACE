@@ -1,8 +1,8 @@
 using ACE.Common.Extensions;
 using ACE.Entity.Enum;
-using ACE.Server.Network.Enum;
+using ACE.Networking.Common.Enum;
 
-namespace ACE.Server.Network.Packets
+namespace ACE.Networking.Common.Packets
 {
     public class PacketInboundLoginRequest
     {

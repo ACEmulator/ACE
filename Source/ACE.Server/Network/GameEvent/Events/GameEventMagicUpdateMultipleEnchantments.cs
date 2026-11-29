@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameEvent;
 using ACE.Server.Network.Structure;
 
 namespace ACE.Server.Network.GameEvent.Events

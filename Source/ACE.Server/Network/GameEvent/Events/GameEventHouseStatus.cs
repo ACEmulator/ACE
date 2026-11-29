@@ -1,4 +1,6 @@
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameEvent;
 using System;
 
 namespace ACE.Server.Network.GameEvent.Events

@@ -1,4 +1,4 @@
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
     public enum GameMessageGroup
     {

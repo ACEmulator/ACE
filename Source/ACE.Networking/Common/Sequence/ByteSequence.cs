@@ -1,6 +1,6 @@
 using System;
 
-namespace ACE.Server.Network.Sequence
+namespace ACE.Networking.Common.Sequence
 {
     public class ByteSequence : ISequence
     {

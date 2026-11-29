@@ -1,4 +1,4 @@
-namespace ACE.Server.Network.GameEvent
+namespace ACE.Networking.Common.GameEvent
 {
     public enum GameEventType
     {

@@ -1,10 +1,10 @@
-using ACE.Server.Network.GameMessages;
+using ACE.Networking.Common.GameMessages;
 using System.Collections.Generic;
 
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
 
-    internal class NetworkBundle
+    public class NetworkBundle
     {
         private bool propChanged;
 

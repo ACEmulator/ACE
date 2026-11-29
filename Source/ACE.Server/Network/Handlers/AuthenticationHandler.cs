@@ -11,12 +11,14 @@ using ACE.Database;
 using ACE.Database.Models.Auth;
 using ACE.Database.Models.Shard;
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
+using ACE.Networking.Common.Enum;
+using ACE.Networking.Common.Packets;
 using ACE.Server.Entity;
 using ACE.Server.Managers;
 using ACE.Server.Network.Enum;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Managers;
-using ACE.Server.Network.Packets;
 
 namespace ACE.Server.Network.Handlers
 {

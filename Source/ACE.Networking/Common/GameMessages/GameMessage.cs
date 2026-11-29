@@ -1,6 +1,6 @@
 using System;
 
-namespace ACE.Server.Network.GameMessages
+namespace ACE.Networking.Common.GameMessages
 {
     public abstract class GameMessage
     {

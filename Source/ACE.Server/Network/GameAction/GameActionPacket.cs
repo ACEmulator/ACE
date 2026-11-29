@@ -1,3 +1,6 @@
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameAction;
+using ACE.Networking.Common.GameMessages;
 using ACE.Server.Network.Enum;
 using ACE.Server.Network.GameMessages;
 using ACE.Server.Network.Managers;

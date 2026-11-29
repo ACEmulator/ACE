@@ -3,7 +3,7 @@ using System;
 using System.Threading;
 
 
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
     public sealed class NetworkStatistics
     {

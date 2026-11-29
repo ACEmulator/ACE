@@ -5,6 +5,9 @@ using System.Reflection;
 using Microsoft.Extensions.Logging;
 
 using ACE.Common.Logging;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameAction;
+using ACE.Networking.Common.GameMessages;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Managers;
 using ACE.Server.Network.GameAction;

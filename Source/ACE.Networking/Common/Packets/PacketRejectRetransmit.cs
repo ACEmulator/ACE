@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace ACE.Server.Network.Packets
+namespace ACE.Networking.Common.Packets
 {
     public class PacketRejectRetransmit : ServerPacket
     {

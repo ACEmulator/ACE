@@ -1,4 +1,4 @@
-namespace ACE.Server.Network.GameAction
+namespace ACE.Networking.Common.GameAction
 {
     public enum GameActionType
     {

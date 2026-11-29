@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameEvent;
 using ACE.Server.Managers;
 
 namespace ACE.Server.Network.GameEvent.Events

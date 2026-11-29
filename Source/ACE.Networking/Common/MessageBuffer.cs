@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
-    internal class MessageBuffer
+    public class MessageBuffer
     {
         private List<ClientPacketFragment> fragments = new List<ClientPacketFragment>();
 

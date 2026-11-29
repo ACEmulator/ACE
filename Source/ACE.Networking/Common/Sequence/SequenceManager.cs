@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using ACE.Entity.Enum;
 using ACE.Entity.Enum.Properties;
 
-namespace ACE.Server.Network.Sequence
+namespace ACE.Networking.Common.Sequence
 {
     public class SequenceManager
     {

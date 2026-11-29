@@ -1,3 +1,5 @@
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameAction;
 using ACE.Server.Entity.Chess;
 
 namespace ACE.Server.Network.GameAction.Actions

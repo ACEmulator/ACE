@@ -6,6 +6,8 @@ using Microsoft.Extensions.Logging;
 
 using ACE.Common.Logging;
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameMessages;
 using ACE.Server.Entity;
 using ACE.Server.Managers;
 using ACE.Server.Network.Enum;

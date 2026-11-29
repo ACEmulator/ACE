@@ -1,4 +1,4 @@
-namespace ACE.Server.Network.Sequence
+namespace ACE.Networking.Common.Sequence
 {
     public interface ISequence
     {

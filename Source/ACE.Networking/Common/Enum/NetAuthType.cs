@@ -1,4 +1,4 @@
-namespace ACE.Server.Network.Enum
+namespace ACE.Networking.Common.Enum
 {
     public enum NetAuthType : uint
     {

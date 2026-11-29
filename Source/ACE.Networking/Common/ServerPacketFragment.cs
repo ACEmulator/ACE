@@ -2,7 +2,7 @@ using System;
 
 using ACE.Common.Cryptography;
 
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
     public class ServerPacketFragment : PacketFragment
     {

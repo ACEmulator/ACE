@@ -7,6 +7,8 @@ using ACE.Common;
 using ACE.Common.Logging;
 using ACE.DatLoader;
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameMessages;
 using ACE.Server.Managers;
 using ACE.Server.Network.Enum;
 using ACE.Server.Network.GameEvent.Events;

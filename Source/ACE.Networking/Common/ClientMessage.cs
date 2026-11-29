@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
     public class ClientMessage
     {

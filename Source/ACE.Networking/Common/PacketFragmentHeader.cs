@@ -4,7 +4,7 @@ using System.IO;
 
 using ACE.Common.Cryptography;
 
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
     public class PacketFragmentHeader
     {

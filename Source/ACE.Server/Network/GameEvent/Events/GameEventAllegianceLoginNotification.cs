@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameEvent;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     class GameEventAllegianceLoginNotification : GameEventMessage

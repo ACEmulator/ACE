@@ -1,5 +1,5 @@
 
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
     public abstract class PacketFragment
     {

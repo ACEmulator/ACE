@@ -1,9 +1,9 @@
 using System;
 
 using ACE.Common.Cryptography;
-using ACE.Server.Network.Sequence;
+using ACE.Networking.Common.Sequence;
 
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
     public class SessionConnectionData
     {

@@ -1,5 +1,7 @@
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameMessages;
+using ACE.Networking.Common.Sequence;
 using ACE.Server.Entity;
-using ACE.Server.Network.Sequence;
 using ACE.Server.WorldObjects;
 using ACE.Server.Network.Structure;
 

@@ -1,3 +1,5 @@
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameAction;
 using ACE.Server.Network.GameEvent.Events;
 
 namespace ACE.Server.Network.GameAction.Actions

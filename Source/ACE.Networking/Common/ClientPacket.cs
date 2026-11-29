@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 using ACE.Common.Cryptography;
 using ACE.Common.Logging;
 
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
     public class ClientPacket : Packet
     {

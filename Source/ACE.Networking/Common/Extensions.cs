@@ -1,9 +1,9 @@
 using System;
 using System.IO;
 using ACE.Entity;
-using ACE.Server.Network.Enum;
+using ACE.Networking.Common.Enum;
 
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
     public static class Extensions
     {

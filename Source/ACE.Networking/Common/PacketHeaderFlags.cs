@@ -1,6 +1,6 @@
 using System;
 
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
     [Flags]
     public enum PacketHeaderFlags : uint  //ACE

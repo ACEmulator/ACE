@@ -4,7 +4,7 @@ using System.IO;
 using System.Text;
 
 using ACE.Entity.Enum;
-using ACE.Server.Network.Sequence;
+using ACE.Networking.Common.Sequence;
 using ACE.Server.WorldObjects;
 
 namespace ACE.Server.Network.Structure

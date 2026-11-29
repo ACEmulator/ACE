@@ -1,4 +1,4 @@
-namespace ACE.Server.Network.GameMessages
+namespace ACE.Networking.Common.GameMessages
 {
     public enum GameMessageOpcode
     {

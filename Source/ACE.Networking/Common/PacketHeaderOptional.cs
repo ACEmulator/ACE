@@ -4,7 +4,7 @@ using System.Linq;
 
 using ACE.Common.Cryptography;
 
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
     public class PacketHeaderOptional
     {

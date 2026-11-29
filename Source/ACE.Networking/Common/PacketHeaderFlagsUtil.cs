@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
     public static class PacketHeaderFlagsUtil
     {

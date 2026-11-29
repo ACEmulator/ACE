@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.IO;
 
+using ACE.Networking.Common;
+
 namespace ACE.Server.Network.Structure
 {
     public class FellowshipLockData

@@ -3,11 +3,11 @@ using System;
 using Microsoft.Extensions.Logging;
 
 using ACE.Common.Logging;
-using ACE.Server.Network.GameMessages;
+using ACE.Networking.Common.GameMessages;
 
-namespace ACE.Server.Network
+namespace ACE.Networking.Common
 {
-    internal class MessageFragment
+    public class MessageFragment
     {
         private static readonly ILogger log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
         private static readonly ILogger packetLog = LogManager.GetLogger("Packets");
