@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameEvent;
 using ACE.Server.Entity;
 using ACE.Server.Network.Structure;
 

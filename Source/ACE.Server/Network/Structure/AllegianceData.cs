@@ -2,6 +2,7 @@ using System;
 using System.IO;
 
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
 using ACE.Server.Entity;
 using ACE.Server.Managers;
 using ACE.Server.Network.Enum;

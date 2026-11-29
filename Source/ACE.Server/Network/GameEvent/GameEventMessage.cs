@@ -1,7 +1,9 @@
 using System;
 
 using ACE.Entity;
-using ACE.Server.Network.GameMessages;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameEvent;
+using ACE.Networking.Common.GameMessages;
 
 namespace ACE.Server.Network.GameEvent
 {

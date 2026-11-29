@@ -3,6 +3,8 @@ using Microsoft.Extensions.Logging;
 using ACE.Common.Extensions;
 using ACE.Common.Logging;
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameAction;
 using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.WorldObjects;

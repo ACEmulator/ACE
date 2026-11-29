@@ -2,6 +2,8 @@ using System;
 
 using ACE.Common.Extensions;
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameAction;
 
 namespace ACE.Server.Network.GameAction.Actions
 {

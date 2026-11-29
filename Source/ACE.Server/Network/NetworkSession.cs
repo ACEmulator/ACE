@@ -12,14 +12,16 @@ using Microsoft.Extensions.Logging;
 using ACE.Common.Cryptography;
 using ACE.Common.Logging;
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameMessages;
+using ACE.Networking.Common.Packets;
+using ACE.Networking.Common.Sequence;
 using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Network.Enum;
-using ACE.Server.Network.GameMessages;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Handlers;
 using ACE.Server.Network.Managers;
-using ACE.Server.Network.Packets;
 
 namespace ACE.Server.Network
 {
@@ -739,7 +741,7 @@ namespace ACE.Server.Network
                     packetLog.LogDebug("[{LoggingIdentifier}] Flushing packets, count {Count}", session.LoggingIdentifier, packetQueue.Count);
 
                 if (packet.Header.HasFlag(PacketHeaderFlags.EncryptedChecksum) && ConnectionData.PacketSequence.CurrentValue == 0)
-                    ConnectionData.PacketSequence = new Sequence.UIntSequence(1);
+                    ConnectionData.PacketSequence = new UIntSequence(1);
 
                 bool isNak = packet.Header.Flags.HasFlag(PacketHeaderFlags.RequestRetransmit);
 

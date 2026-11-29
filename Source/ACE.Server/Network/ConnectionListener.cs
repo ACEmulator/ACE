@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 
 using ACE.Common.Logging;
+using ACE.Networking.Common;
 using ACE.Server.Network.Managers;
 
 namespace ACE.Server.Network

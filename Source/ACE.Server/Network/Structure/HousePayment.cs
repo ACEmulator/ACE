@@ -6,6 +6,7 @@ using System.Linq;
 using ACE.Database;
 using ACE.Entity.Enum;
 using ACE.Entity.Models;
+using ACE.Networking.Common;
 using ACE.Server.Entity;
 using ACE.Server.Factories;
 using ACE.Server.WorldObjects;

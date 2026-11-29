@@ -1,5 +1,7 @@
 
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameEvent;
 using ACE.Server.WorldObjects;
 using System.Linq;
 

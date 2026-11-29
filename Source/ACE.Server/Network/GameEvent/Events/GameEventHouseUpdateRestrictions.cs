@@ -1,4 +1,6 @@
-using ACE.Server.Network.Sequence;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameEvent;
+using ACE.Networking.Common.Sequence;
 using ACE.Server.Network.Structure;
 using ACE.Server.WorldObjects;
 

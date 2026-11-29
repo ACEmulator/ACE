@@ -1,3 +1,5 @@
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameMessages;
 using ACE.Server.Managers;
 
 namespace ACE.Server.Network.GameMessages.Messages

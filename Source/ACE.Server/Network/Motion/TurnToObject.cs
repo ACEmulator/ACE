@@ -1,5 +1,6 @@
 using System.IO;
 using ACE.Entity;
+using ACE.Networking.Common;
 using ACE.Server.Entity;
 
 namespace ACE.Server.Network.Structure

@@ -9,10 +9,11 @@ using Microsoft.Extensions.Logging;
 
 using ACE.Common;
 using ACE.Common.Logging;
+using ACE.Networking.Common;
+using ACE.Networking.Common.Packets;
 using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Managers;
-using ACE.Server.Network.Packets;
 using ACE.Server.Network.Handlers;
 using ACE.Server.Network.Enum;
 

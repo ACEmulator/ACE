@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameAction;
 using ACE.Server.Entity;
 
 namespace ACE.Server.Network.GameAction.Actions

@@ -1,4 +1,6 @@
 
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameMessages;
 using ACE.Server.WorldObjects;
 
 namespace ACE.Server.Network.GameMessages.Messages
