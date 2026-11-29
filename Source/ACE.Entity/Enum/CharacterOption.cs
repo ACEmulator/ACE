@@ -185,7 +185,7 @@ namespace ACE.Entity.Enum
 
         static CharacterOptionExtensions()
         {
-            var vals = System.Enum.GetValues(typeof(CharacterOption)).Cast<CharacterOption>();
+            var vals = System.Enum.GetValues<CharacterOption>();
             CharacterOptions1Attributes = vals.ToDictionary(o => o, o => o.GetAttributeOfType<CharacterOptions1Attribute>());
             CharacterOptions2Attributes = vals.ToDictionary(o => o, o => o.GetAttributeOfType<CharacterOptions2Attribute>());
         }
