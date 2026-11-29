@@ -37,12 +37,12 @@ namespace ACE.DatLoader
             {
                 if (nextAddress == 0)
                 {
-                    stream.Read(buffer, bufferOffset, Convert.ToInt32(size));
+                    stream.ReadExactly(buffer, bufferOffset, Convert.ToInt32(size));
                     size = 0; // We know we've read the only/last sector, so just set this to zero to proceed.
                 }
                 else
                 {
-                    stream.Read(buffer, bufferOffset, Convert.ToInt32(blockSize) - 4); // Read in our sector into the buffer[]
+                    stream.ReadExactly(buffer, bufferOffset, Convert.ToInt32(blockSize) - 4); // Read in our sector into the buffer[]
                     bufferOffset += Convert.ToInt32(blockSize) - 4; // Adjust this so we know where in our buffer[] the next sector gets appended to
                     stream.Seek(nextAddress, SeekOrigin.Begin); // Move the file pointer to the start of the next sector we read above.
                     nextAddress = GetNextAddress(stream, 0); // Get the start location of the next sector.
@@ -61,7 +61,7 @@ namespace ACE.DatLoader
             if (relOffset != 0)
                 stream.Seek(relOffset, SeekOrigin.Current); // To be used to back up 4 bytes from the origin at the start
 
-            stream.Read(nextAddressBytes, 0, 4);
+            stream.ReadExactly(nextAddressBytes, 0, 4);
 
             return BitConverter.ToUInt32(nextAddressBytes, 0);
         }
