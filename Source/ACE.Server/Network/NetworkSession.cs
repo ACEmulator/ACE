@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Sockets;
@@ -679,6 +680,7 @@ namespace ACE.Server.Network
 
                 // Debug.Assert(clientTime == -1f, "Multiple EchoRequests before Flush, potential issue with network logic!");
                 currentBundle.ClientTime = clientTime;
+                currentBundle.ClientTimeReceived = Stopwatch.GetTimestamp();
                 currentBundle.EncryptedChecksum = true;
             }
         }
@@ -979,7 +981,9 @@ namespace ACE.Server.Network
                     packetLog.LogDebug("[{LoggingIdentifier}] Outgoing EchoResponse: {ClientTime}", session.LoggingIdentifier, bundle.ClientTime);
                 packet.InitializeDataWriter();
                 packet.DataWriter.Write(bundle.ClientTime);
-                packet.DataWriter.Write((float)Timers.PortalYearTicks - bundle.ClientTime);
+                // The holding time: the seconds between the EchoRequest's arrival and this reply.
+                // The client takes its round trip as (its time now) - (the echoed time) - (the holding time).
+                packet.DataWriter.Write((float)Stopwatch.GetElapsedTime(bundle.ClientTimeReceived).TotalSeconds);
             }
         }
 
