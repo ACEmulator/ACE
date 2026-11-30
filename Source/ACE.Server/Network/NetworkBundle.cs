@@ -25,6 +25,12 @@ namespace ACE.Server.Network
             }
         }
 
+        /// <summary>
+        /// When the EchoRequest that set ClientTime arrived, as a Stopwatch timestamp.<para />
+        /// The EchoResponse reports how long the request was held before the reply went out.
+        /// </summary>
+        public long ClientTimeReceived { get; set; }
+
         private bool timeSync;
         public bool TimeSync
         {
