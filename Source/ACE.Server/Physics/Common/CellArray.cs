@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace ACE.Server.Physics.Common
@@ -35,6 +36,16 @@ namespace ACE.Server.Physics.Common
                 Cells.Add(cellID, cell);
                 NumCells++;
             }
+        }
+
+        public ObjCell GetCellAt(int index)
+        {
+            foreach (var cell in Cells.Values)
+            {
+                if (index == 0) return cell;
+                index--;
+            }
+            throw new ArgumentOutOfRangeException(nameof(index));
         }
 
         public void remove_cell(ObjCell cell)

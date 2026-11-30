@@ -61,6 +61,12 @@ namespace ACE.Server.Physics.Common
             Frame = new AFrame();
         }
 
+        public void CopyFrom(Position p)
+        {
+            ObjCellID = p.ObjCellID;
+            Frame = p.Frame;
+        }
+
         public Vector3 LocalToLocal(Position pos, Vector3 offset)
         {
             var cellOffset = pos.Frame.LocalToGlobal(offset);

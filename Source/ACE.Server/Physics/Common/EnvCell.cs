@@ -340,9 +340,8 @@ namespace ACE.Server.Physics.Common
                         foreach (var sphere in spheres)
                         {
                             var center = otherCell.Pos.Frame.GlobalToLocal(sphere.Center);
-                            var _sphere = new Sphere(center, sphere.Radius);
 
-                            var boundingType = otherCell.CellStructure.sphere_intersects_cell(_sphere);
+                            var boundingType = otherCell.CellStructure.sphere_intersects_cell(center, sphere.Radius);
                             if (boundingType != BoundingType.Outside)
                             {
                                 cellArray.add_cell(otherCell.ID, otherCell);
@@ -355,10 +354,10 @@ namespace ACE.Server.Physics.Common
                         foreach (var sphere in spheres)
                         {
                             var center = Pos.Frame.GlobalToLocal(sphere.Center);
-                            var _sphere = new Sphere(center, sphere.Radius + PhysicsGlobals.EPSILON);
+                            var radius = sphere.Radius + PhysicsGlobals.EPSILON;
                             var portalSide = portal.PortalSide;
-                            var dist = Vector3.Dot(_sphere.Center, portalPoly.Plane.Normal) + portalPoly.Plane.D;
-                            if (dist > -_sphere.Radius && portalSide || dist < _sphere.Radius && !portalSide)
+                            var dist = Vector3.Dot(center, portalPoly.Plane.Normal) + portalPoly.Plane.D;
+                            if (dist > -radius && portalSide || dist < radius && !portalSide)
                             {
                                 cellArray.add_cell(portal.OtherCellId, null);
                                 break;

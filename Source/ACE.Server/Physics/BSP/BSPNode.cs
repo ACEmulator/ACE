@@ -218,8 +218,13 @@ namespace ACE.Server.Physics.BSP
 
         public BoundingType sphere_intersects_cell_bsp(Sphere curSphere)
         {
-            var dist = Vector3.Dot(SplittingPlane.Normal, curSphere.Center) + SplittingPlane.D;
-            var checkRad = curSphere.Radius + 0.01f;   // 0.0099999998;
+            return sphere_intersects_cell_bsp(curSphere.Center, curSphere.Radius);
+        }
+
+        public BoundingType sphere_intersects_cell_bsp(Vector3 center, float radius)
+        {
+            var dist = Vector3.Dot(SplittingPlane.Normal, center) + SplittingPlane.D;
+            var checkRad = radius + 0.01f;   // 0.0099999998;
 
             if (dist <= -checkRad)
                 return BoundingType.Outside;
@@ -227,13 +232,13 @@ namespace ACE.Server.Physics.BSP
             if (dist >= checkRad)
             {
                 if (PosNode != null)
-                    return PosNode.sphere_intersects_cell_bsp(curSphere);
+                    return PosNode.sphere_intersects_cell_bsp(center, radius);
                 else
                     return BoundingType.EntirelyInside;
             }
 
             if (PosNode != null)
-                return PosNode.sphere_intersects_cell_bsp(curSphere) != BoundingType.Outside ?
+                return PosNode.sphere_intersects_cell_bsp(center, radius) != BoundingType.Outside ?
                     BoundingType.PartiallyInside : BoundingType.Outside;
 
             return BoundingType.PartiallyInside;

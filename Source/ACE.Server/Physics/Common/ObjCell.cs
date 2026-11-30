@@ -354,7 +354,7 @@ namespace ACE.Server.Physics.Common
             {
                 for (var i = 0; i < cellArray.Cells.Count; i++)
                 {
-                    var cell = cellArray.Cells.Values.ElementAt(i);
+                    var cell = cellArray.GetCellAt(i);
                     if (cell == null) continue;
 
                     cell.find_transit_cells(position, numSphere, sphere, cellArray, path);
