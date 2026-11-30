@@ -11,7 +11,10 @@ namespace ACE.Common.Extensions
         /// </summary>
         public static List<Enum> GetFlags(this Enum e)
         {
-            return Enum.GetValues(e.GetType()).Cast<Enum>().Where(e.HasFlag).ToList();
+            var type = e.GetType();
+
+            // Enum.GetValues(Type) has to create an array of the enum type at runtime, which native AOT cannot always do
+            return Enum.GetValuesAsUnderlyingType(type).Cast<object>().Select(v => (Enum)Enum.ToObject(type, v)).Where(e.HasFlag).ToList();
         }
 
         /// <summary>

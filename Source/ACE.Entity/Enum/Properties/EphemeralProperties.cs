@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 
 namespace ACE.Entity.Enum.Properties
@@ -14,7 +15,7 @@ namespace ACE.Entity.Enum.Properties
         /// </summary>
         /// <typeparam name="T">Enum to list by [Ephemeral]</typeparam>
         /// <typeparam name="TResult">Type of the results</typeparam>
-        private static HashSet<T> GetValues<T>()
+        private static HashSet<T> GetValues<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields)] T>()
         {
             var list = typeof(T).GetFields().Select(x => new
             {

@@ -12,7 +12,7 @@ namespace ACE.DatLoader
 {
     public class DatDatabase
     {
-        private static readonly ILogger log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+        private static readonly ILogger log = LogManager.GetLogger(typeof(DatDatabase));
 
         private const uint DAT_HEADER_OFFSET = 0x140;
 

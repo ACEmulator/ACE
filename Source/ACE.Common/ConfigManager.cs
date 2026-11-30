@@ -37,13 +37,10 @@ namespace ACE.Common
                 if (!File.Exists(pathToUse))
                 {
                     // File not found in Environment.CurrentDirectory
-                    // Lets try the ExecutingAssembly Location
-                    var executingAssemblyLocation = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                    // Lets try the application's directory. (Assembly.Location is empty in a single-file or native AOT app.)
+                    directoryName = AppContext.BaseDirectory;
 
-                    directoryName = Path.GetDirectoryName(executingAssemblyLocation);
-
-                    if (directoryName != null)
-                        pathToUse = Path.Combine(directoryName, fileName);
+                    pathToUse = Path.Combine(directoryName, fileName);
                 }
             }
             else
@@ -61,7 +58,10 @@ namespace ACE.Common
 
                 var fileText = File.ReadAllText(pathToUse);
 
-                Config = JsonSerializer.Deserialize<MasterConfiguration>(fileText, SerializerOptions);
+                // The source-generated metadata reads the file without reflection, with the settings of SerializerOptions
+                var context = new ConfigJsonContext(new JsonSerializerOptions(SerializerOptions));
+
+                Config = JsonSerializer.Deserialize(fileText, context.MasterConfiguration);
             }
             catch (Exception exception)
             {
