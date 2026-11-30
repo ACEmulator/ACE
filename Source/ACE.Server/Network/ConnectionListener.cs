@@ -116,7 +116,18 @@ namespace ACE.Server.Network
                 var packet = new ClientPacket();
 
                 if (packet.Unpack(buffer, dataSize))
-                    NetworkManager.ProcessPacket(this, packet, ipEndpoint);
+                {
+                    try
+                    {
+                        NetworkManager.ProcessPacket(this, packet, ipEndpoint);
+                    }
+                    catch (Exception ex)
+                    {
+                        // One packet that fails must not end the listener. Left to propagate, the exception ends the process,
+                        // or, when the receive completed synchronously, is caught in Listen() and nothing is received on this port again.
+                        log.LogError(ex, "ConnectionListener({ListeningHost}, {ListeningPort}) failed to process a packet from client {ClientEndPoint}", listeningHost, listeningPort, clientEndPoint);
+                    }
+                }
 
                 packet.ReleaseBuffer();
             }
