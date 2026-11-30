@@ -7,6 +7,7 @@ using ACE.Entity.Enum;
 using ACE.Server.Physics.BSP;
 using ACE.Server.Physics.Animation;
 using ACE.Server.Physics.Collision;
+using ACE.Server.Physics.Entity;
 using ACE.Server.Physics.Extensions;
 
 namespace ACE.Server.Physics.Common
@@ -27,7 +28,7 @@ namespace ACE.Server.Physics.Common
         public List<ushort> LightArray;
         public int InCellTimestamp;
         public List<ushort> VisibleCellIDs;
-        public new Dictionary<uint, EnvCell> VisibleCells;
+        public new VisibleCellMap VisibleCells;
         public EnvCellFlags Flags;
         public uint EnvironmentID;
         public DatLoader.FileTypes.EnvCell _envCell;
@@ -69,7 +70,7 @@ namespace ACE.Server.Physics.Common
             CellStructureID = envCell.CellStructure;    // environment can contain multiple?
 
             if (Environment?.Cells != null && Environment.Cells.TryGetValue(CellStructureID, out var cellStruct))
-                CellStructure = new CellStruct(cellStruct);
+                CellStructure = CellStructCache.Get(EnvironmentID, CellStructureID, cellStruct);
 
             NumSurfaces = envCell.Surfaces.Count;
         }
@@ -114,7 +115,7 @@ namespace ACE.Server.Physics.Common
 
         public void build_visible_cells()
         {
-            VisibleCells = new Dictionary<uint, EnvCell>();
+            VisibleCells = new VisibleCellMap(VisibleCellIDs.Count);
 
             foreach (var visibleCellID in VisibleCellIDs)
             {
@@ -232,7 +233,7 @@ namespace ACE.Server.Physics.Common
             StaticObjectIDs = new List<uint>();
             StaticObjectFrames = new List<AFrame>();
             //StaticObjects = new List<PhysicsObj>();
-            VisibleCells = new Dictionary<uint, EnvCell>();
+            VisibleCells = new VisibleCellMap();
         }
 
         public EnvCell add_visible_cell(uint cellID)
