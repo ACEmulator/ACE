@@ -288,9 +288,8 @@ namespace ACE.Server.Network
                 return;
             }
 
-            // If the client sent a NAK with a cleartext CRC then process it
-            if ((packet.Header.Flags & PacketHeaderFlags.RequestRetransmit) == PacketHeaderFlags.RequestRetransmit
-                && !((packet.Header.Flags & PacketHeaderFlags.EncryptedChecksum) == PacketHeaderFlags.EncryptedChecksum))
+            // If the client sent a NAK then process it, whether the packet has a cleartext or an encrypted CRC
+            if (packet.Header.HasFlag(PacketHeaderFlags.RequestRetransmit))
             {
                 List<uint> uncached = null;
 
@@ -313,7 +312,11 @@ namespace ACE.Server.Network
                 }
 
                 NetworkStatistics.C2S_RequestsForRetransmit_Aggregate_Increment();
-                return; //cleartext crc NAK is never accompanied by additional data needed by the rest of the pipeline
+
+                // A cleartext crc NAK is never accompanied by additional data needed by the rest of the pipeline.
+                // One in an encrypted packet rides with other headers or fragments, which still need processing.
+                if (!packet.Header.HasFlag(PacketHeaderFlags.EncryptedChecksum))
+                    return;
             }
 
             #region order-insensitive "half-processing"
