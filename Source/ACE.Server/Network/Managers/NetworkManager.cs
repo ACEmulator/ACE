@@ -126,13 +126,16 @@ namespace ACE.Server.Network.Managers
                             {
                                 if (session.State == SessionState.AuthConnectResponse)
                                 {
-                                    // connect request packet sent to the client was corrupted in transit and session entered an unspecified state.
-                                    // ignore the request and remove the broken session and the client will start a new session.
-                                    RemoveSession(session);
-                                    log.LogWarning("Bad handshake from {EndPoint}, aborting session.", endPoint);
+                                    // The client repeats its LoginRequest every 2 seconds until it sees our ConnectRequest, so that one was lost or is late.
+                                    // Send the same one again. Removing the session here would leave the client answering a ConnectRequest for a session
+                                    // that no longer exists, and its next LoginRequest would start the same cycle over.
+                                    log.LogDebug("Login Request from {EndPoint} repeated, sending the ConnectRequest again", endPoint);
+                                    session.Network.ResendConnectRequest();
                                 }
-
-                                session.ProcessPacket(packet);
+                                else if (!session.Network.LoginRequestReceived)
+                                    session.ProcessPacket(packet);
+                                // Otherwise the login that the first LoginRequest started is still running, or the session is past the handshake.
+                                // Starting a second login on this session would find the seeds discarded and end it as a bad handshake.
                             }
                             else
                             {
