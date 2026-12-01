@@ -72,6 +72,77 @@ namespace ACE.Server.Physics.Common
         private Dictionary<uint, PhysicsObj> VisibleTargets { get; } = new Dictionary<uint, PhysicsObj>();
 
         /// <summary>
+        /// Copies of KnownPlayers' values and of VisibleTargets' keys, so that GetKnownPlayersValues, GetKnownPlayersValuesAsPlayer
+        /// and VisibleTargetsContainsKey don't take rwLock: every broadcast and every monster target check calls one of those,
+        /// and they used to queue behind every writer on the server.<para />
+        /// Every change to a table sets its copy to null, under the write lock. The next reader rebuilds it under the read lock,
+        /// where no writer can run, and later readers use it without a lock.
+        /// </summary>
+        private volatile PhysicsObj[] knownPlayersSnapshot;
+        private volatile uint[] visibleTargetIdsSnapshot;
+        private volatile PhysicsObj[] visibleTargetValuesSnapshot;
+
+        private PhysicsObj[] GetKnownPlayersSnapshot()
+        {
+            var snapshot = knownPlayersSnapshot;
+
+            if (snapshot != null)
+                return snapshot;
+
+            rwLock.EnterReadLock();
+            try
+            {
+                snapshot = KnownPlayers.Count == 0 ? Array.Empty<PhysicsObj>() : KnownPlayers.Values.ToArray();
+                knownPlayersSnapshot = snapshot;
+                return snapshot;
+            }
+            finally
+            {
+                rwLock.ExitReadLock();
+            }
+        }
+
+        private PhysicsObj[] GetVisibleTargetValuesSnapshot()
+        {
+            var snapshot = visibleTargetValuesSnapshot;
+
+            if (snapshot != null)
+                return snapshot;
+
+            rwLock.EnterReadLock();
+            try
+            {
+                snapshot = VisibleTargets.Count == 0 ? Array.Empty<PhysicsObj>() : VisibleTargets.Values.ToArray();
+                visibleTargetValuesSnapshot = snapshot;
+                return snapshot;
+            }
+            finally
+            {
+                rwLock.ExitReadLock();
+            }
+        }
+
+        private uint[] GetVisibleTargetIdsSnapshot()
+        {
+            var snapshot = visibleTargetIdsSnapshot;
+
+            if (snapshot != null)
+                return snapshot;
+
+            rwLock.EnterReadLock();
+            try
+            {
+                snapshot = VisibleTargets.Count == 0 ? Array.Empty<uint>() : VisibleTargets.Keys.ToArray();
+                visibleTargetIdsSnapshot = snapshot;
+                return snapshot;
+            }
+            finally
+            {
+                rwLock.ExitReadLock();
+            }
+        }
+
+        /// <summary>
         /// Handles monsters targeting things they would not normally target
         /// - For faction mobs, retaliate against same-faction players and combat pets
         /// - For regular monsters, retaliate against faction mobs
@@ -703,28 +774,21 @@ namespace ACE.Server.Physics.Common
 
         public List<PhysicsObj> GetKnownPlayersValues()
         {
-            rwLock.EnterReadLock();
-            try
-            {
-                return KnownPlayers.Values.ToList();
-            }
-            finally
-            {
-                rwLock.ExitReadLock();
-            }
+            return new List<PhysicsObj>(GetKnownPlayersSnapshot());
         }
 
         public List<Player> GetKnownPlayersValuesAsPlayer()
         {
-            rwLock.EnterReadLock();
-            try
+            var snapshot = GetKnownPlayersSnapshot();
+            var players = new List<Player>(snapshot.Length);
+
+            foreach (var obj in snapshot)
             {
-                return KnownPlayers.Values.Select(v => v.WeenieObj.WorldObject).OfType<Player>().ToList();
+                if (obj.WeenieObj.WorldObject is Player player)
+                    players.Add(player);
             }
-            finally
-            {
-                rwLock.ExitReadLock();
-            }
+
+            return players;
         }
 
         public List<Creature> GetKnownObjectsValuesAsCreature()
@@ -774,6 +838,7 @@ namespace ACE.Server.Physics.Common
             }
 
             KnownPlayers[obj.ID] = obj;
+            knownPlayersSnapshot = null;
             return true;
         }
 
@@ -808,14 +873,20 @@ namespace ACE.Server.Physics.Common
         {
             //Console.WriteLine($"{PhysicsObj.Name} ({PhysicsObj.ID:X8}).ObjectMaint.RemoveKnownPlayer({obj.Name})");
 
-            rwLock.EnterReadLock();
+            // this changes the table, so it needs the write lock (it took the read lock; its callers in here already hold the write lock)
+            rwLock.EnterWriteLock();
             try
             {
-                return KnownPlayers.Remove(obj.ID, out _);
+                var removed = KnownPlayers.Remove(obj.ID, out _);
+
+                if (removed)
+                    knownPlayersSnapshot = null;
+
+                return removed;
             }
             finally
             {
-                rwLock.ExitReadLock();
+                rwLock.ExitWriteLock();
             }
         }
 
@@ -848,15 +919,7 @@ namespace ACE.Server.Physics.Common
 
         public bool VisibleTargetsContainsKey(uint key)
         {
-            rwLock.EnterReadLock();
-            try
-            {
-                return VisibleTargets.ContainsKey(key);
-            }
-            finally
-            {
-                rwLock.ExitReadLock();
-            }
+            return Array.IndexOf(GetVisibleTargetIdsSnapshot(), key) >= 0;
         }
 
         public bool RetaliateTargetsContainsKey(uint key)
@@ -900,15 +963,17 @@ namespace ACE.Server.Physics.Common
 
         public List<Creature> GetVisibleTargetsValuesOfTypeCreature()
         {
-            rwLock.EnterReadLock();
-            try
+            // WorldObject is read on every call, as before: a player's is a weak reference and can have gone since the copy was made
+            var snapshot = GetVisibleTargetValuesSnapshot();
+            var creatures = new List<Creature>(snapshot.Length);
+
+            foreach (var obj in snapshot)
             {
-                return VisibleTargets.Values.Select(v => v.WeenieObj.WorldObject).OfType<Creature>().ToList();
+                if (obj.WeenieObj.WorldObject is Creature creature)
+                    creatures.Add(creature);
             }
-            finally
-            {
-                rwLock.ExitReadLock();
-            }
+
+            return creatures;
         }
 
         /// <summary>
@@ -991,6 +1056,7 @@ namespace ACE.Server.Physics.Common
             //Console.WriteLine($"{PhysicsObj.Name} ({PhysicsObj.ID:X8}).ObjectMaint.AddVisibleTarget({obj.Name})");
 
             VisibleTargets.Add(obj.ID, obj);
+            visibleTargetIdsSnapshot = null; visibleTargetValuesSnapshot = null;
 
             // maintain inverse for monsters / combat pets
             if (!obj.IsPlayer)
@@ -1028,7 +1094,12 @@ namespace ACE.Server.Physics.Common
         private bool RemoveVisibleTarget(PhysicsObj obj)
         {
             //Console.WriteLine($"{PhysicsObj.Name} ({PhysicsObj.ID:X8}).ObjectMaint.RemoveVisibleTarget({obj.Name})");
-            return VisibleTargets.Remove(obj.ID);
+            var removed = VisibleTargets.Remove(obj.ID);
+
+            if (removed)
+                visibleTargetIdsSnapshot = null; visibleTargetValuesSnapshot = null;
+
+            return removed;
         }
 
         public List<PhysicsObj> GetVisibleObjectsDist(ObjCell cell, VisibleObjectType type)
@@ -1091,6 +1162,7 @@ namespace ACE.Server.Physics.Common
                     VisibleTargets.Remove(obj.ID);
                 }
                 VisibleTargets.Add(obj.ID, obj);
+                visibleTargetIdsSnapshot = null; visibleTargetValuesSnapshot = null;
             }
             finally
             {
@@ -1110,10 +1182,16 @@ namespace ACE.Server.Physics.Common
             try
             {
                 if (KnownPlayers.TryGetValue(obj.ID, out var knownPlayer) && ReferenceEquals(knownPlayer, obj))
+                {
                     KnownPlayers.Remove(obj.ID);
+                    knownPlayersSnapshot = null;
+                }
 
                 if (VisibleTargets.TryGetValue(obj.ID, out var visibleTarget) && ReferenceEquals(visibleTarget, obj))
+                {
                     VisibleTargets.Remove(obj.ID);
+                    visibleTargetIdsSnapshot = null; visibleTargetValuesSnapshot = null;
+                }
 
                 if (RetaliateTargets.TryGetValue(obj.ID, out var retaliateTarget) && ReferenceEquals(retaliateTarget, obj))
                     RetaliateTargets.Remove(obj.ID);
@@ -1135,6 +1213,8 @@ namespace ACE.Server.Physics.Common
                 // remove retaliate targets from visible targets
                 foreach (var retaliateTarget in RetaliateTargets)
                     VisibleTargets.Remove(retaliateTarget.Key);
+
+                visibleTargetIdsSnapshot = null; visibleTargetValuesSnapshot = null;
 
                 RetaliateTargets.Clear();
             }
@@ -1160,6 +1240,9 @@ namespace ACE.Server.Physics.Common
             KnownPlayers.Clear();
             VisibleTargets.Clear();
             RetaliateTargets.Clear();
+
+            knownPlayersSnapshot = null;
+            visibleTargetIdsSnapshot = null; visibleTargetValuesSnapshot = null;
         }
 
         /// <summary>
