@@ -201,7 +201,7 @@ namespace ACE.Server.Physics.Animation
                 LocalSpaceSphere[i].Radius = LocalSphere[i].Radius * invScale;
                 LocalSpaceSphere[i].Center = pos.LocalToLocal(CheckPos, LocalSphere[i].Center) * invScale;
             }
-            LocalSpacePos = new Position(pos);
+            LocalSpacePos.CopyFrom(pos);
             LocalSpaceZ = pos.GlobalToLocalVec(Vector3.UnitZ);
             LocalSpaceLowPoint = LocalSpaceSphere[0].Center - (LocalSpaceZ * LocalSpaceSphere[0].Radius);
         }
