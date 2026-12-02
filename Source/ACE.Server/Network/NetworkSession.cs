@@ -786,9 +786,12 @@ namespace ACE.Server.Network
                     ConnectionData.PacketSequence = new Sequence.UIntSequence(1);
 
                 bool isNak = packet.Header.Flags.HasFlag(PacketHeaderFlags.RequestRetransmit);
+                bool isRejectRetransmit = packet.Header.Flags.HasFlag(PacketHeaderFlags.RejectRetransmit);
 
                 // If we are only ACKing, then we don't seem to have to increment the sequence
-                if (packet.Header.Flags == PacketHeaderFlags.AckSequence || isNak)
+                // The same goes for a NAK and for the reject of one: with a cleartext checksum they take no key,
+                // and the client takes the next key with every new sequence number
+                if (packet.Header.Flags == PacketHeaderFlags.AckSequence || isNak || isRejectRetransmit)
                     packet.Header.Sequence = ConnectionData.PacketSequence.CurrentValue;
                 else
                     packet.Header.Sequence = ConnectionData.PacketSequence.NextValue;
@@ -796,7 +799,7 @@ namespace ACE.Server.Network
                 packet.Header.Iteration = 0x01;
                 packet.Header.Time = (ushort)Timers.PortalYearTicks;
 
-                if (packet.Header.Sequence >= 2u && !isNak)
+                if (packet.Header.Sequence >= 2u && !isNak && !isRejectRetransmit)
                     cachedPackets.TryAdd(packet.Header.Sequence, packet);
 
                 SendPacket(packet);

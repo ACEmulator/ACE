@@ -21,10 +21,11 @@ namespace ACE.Common.Extensions
             if (length == 0)
                 return "";
 
-            reader.Skip(1);
+            // the string's own length is packed into one byte under 128, and into two from 128 up, the first with its high bit set
+            bool twoByteLength = (reader.ReadByte() & 0x80) != 0;
             length--;
 
-            if (length > 255)
+            if (twoByteLength && length > 0)
             {
                 reader.Skip(1);
                 length--;

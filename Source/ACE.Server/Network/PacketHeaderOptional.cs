@@ -72,7 +72,7 @@ namespace ACE.Server.Network
                 long length = reader.BaseStream.Length - position;
                 if (length < 1) { IsValid = false; return; }
                 byte[] loginBytes = new byte[length];
-                var i = reader.BaseStream.Read(loginBytes, (int)position, (int)length);
+                var i = reader.BaseStream.Read(loginBytes, 0, (int)length);
                 if (i != length) { IsValid = false; return; }
                 writer.Write(loginBytes);
                 reader.BaseStream.Position = position;
@@ -92,6 +92,18 @@ namespace ACE.Server.Network
                 if (reader.BaseStream.Length < reader.BaseStream.Position + 8) { IsValid = false; return; }
                 writer.Write(reader.ReadBytes(8));
                 reader.BaseStream.Position = position;
+            }
+
+            if (header.HasFlag(PacketHeaderFlags.NetError)) // 0x100000
+            {
+                if (reader.BaseStream.Length < reader.BaseStream.Position + 8) { IsValid = false; return; }
+                writer.Write(reader.ReadBytes(8));
+            }
+
+            if (header.HasFlag(PacketHeaderFlags.NetErrorDisconnect)) // 0x200000
+            {
+                if (reader.BaseStream.Length < reader.BaseStream.Position + 8) { IsValid = false; return; }
+                writer.Write(reader.ReadBytes(8));
             }
 
             if (header.HasFlag(PacketHeaderFlags.CICMDCommand)) // 0x400000

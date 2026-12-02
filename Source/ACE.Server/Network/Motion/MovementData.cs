@@ -91,8 +91,11 @@ namespace ACE.Server.Network.Structure
             var rawState = state.RawMotionState;
 
             // keeping most of this existing logic, ported from ConvertToClientAccepted
+            // the client leaves its stance out when it is the default, NonCombat
             if ((rawState.Flags & RawMotionFlags.CurrentStyle) != 0)
                 CurrentStyle = rawState.CurrentStyle;
+            else
+                CurrentStyle = MotionStance.NonCombat;
 
             // only using primary hold key?
             var holdKey = rawState.CurrentHoldKey;

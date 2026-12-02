@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 
-using ACE.Common.Extensions;
 using ACE.Server.Network.GameEvent.Events;
 
 namespace ACE.Server.Network.GameAction.Actions
@@ -10,7 +9,7 @@ namespace ACE.Server.Network.GameAction.Actions
         [GameAction(GameActionType.QueryAge)]
         public static void Handle(ClientMessage message, Session session)
         {
-            var target = message.Payload.ReadString16L();  // unused?
+            var target = message.Payload.ReadUInt32();  // the character asked about, 0 for the player's own. unused
 
             var ageMsg = CalculateAgeMessage(session.Player.Age ?? 0);
 

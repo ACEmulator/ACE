@@ -92,25 +92,16 @@ namespace ACE.Server.Network.GameMessages.Messages
 
                 Writer.Write(channel);
 
-                if (senderName.Length < 128)
-                    Writer.Write((byte)senderName.Length);
-                else
-                    Writer.Write((ushort)(0x80 | (message.Length << 8)));
-                Writer.Write(Encoding.Unicode.GetBytes(senderName));
-
-                if (message.Length < 128)
-                    Writer.Write((byte)message.Length);
-                else
-                    Writer.Write((ushort)(0x80 | (message.Length << 8)));
-                Writer.Write(Encoding.Unicode.GetBytes(message));
+                WriteString(senderName);
+                WriteString(message);
 
                 Writer.Write(0x0Cu);
                 Writer.Write(senderID);
                 Writer.Write(0u);
                 Writer.Write((uint)chatType);
 
-                Writer.WritePosition((uint)(Writer.BaseStream.Position - firstSizePos + 4), firstSizePos);
-                Writer.WritePosition((uint)(Writer.BaseStream.Position - secondSizePos + 4), secondSizePos);
+                Writer.WritePosition((uint)(Writer.BaseStream.Position - firstSizePos - 4), firstSizePos);
+                Writer.WritePosition((uint)(Writer.BaseStream.Position - secondSizePos - 4), secondSizePos);
             }
             else if (chatNetworkBlobType == ChatNetworkBlobType.NETBLOB_RESPONSE_BINARY)
             {
@@ -131,11 +122,27 @@ namespace ACE.Server.Network.GameMessages.Messages
                 Writer.Write(2u);
                 Writer.Write(0u);
 
-                Writer.WritePosition((uint)(Writer.BaseStream.Position - firstSizePos + 4), firstSizePos);
-                Writer.WritePosition((uint)(Writer.BaseStream.Position - secondSizePos + 4), secondSizePos);
+                Writer.WritePosition((uint)(Writer.BaseStream.Position - firstSizePos - 4), firstSizePos);
+                Writer.WritePosition((uint)(Writer.BaseStream.Position - secondSizePos - 4), secondSizePos);
             }
             else
                 Console.WriteLine($"Unhandled GameMessageTurbineChat ChatNetworkBlobType: 0x{(uint)chatNetworkBlobType:X4}");
+        }
+
+        /// <summary>
+        /// Writes a UTF-16 string after its character count: one byte under 128, otherwise two, the high byte first with its top bit set
+        /// </summary>
+        private void WriteString(string value)
+        {
+            if (value.Length < 128)
+                Writer.Write((byte)value.Length);
+            else
+            {
+                Writer.Write((byte)(0x80 | (value.Length >> 8)));
+                Writer.Write((byte)value.Length);
+            }
+
+            Writer.Write(Encoding.Unicode.GetBytes(value));
         }
     }
 }
