@@ -23,6 +23,14 @@ namespace ACE.Server.Physics.Common
         private static readonly ReaderWriterLockSlim rwLock = new ReaderWriterLockSlim(LockRecursionPolicy.SupportsRecursion);
 
         /// <summary>
+        /// The tables below are not created until something is added to them: most objects, such as everything in a pack, never use one.<para />
+        /// These two stand in for a table that has not been created, so that reads, Remove and Clear need no null test.
+        /// NOTHING MAY EVER BE ADDED TO THEM: every add goes through the table's own field (knownObjects ??= ...).
+        /// </summary>
+        private static readonly Dictionary<uint, PhysicsObj> EmptyObjects = new Dictionary<uint, PhysicsObj>();
+        private static readonly Dictionary<PhysicsObj, double> EmptyQueue = new Dictionary<PhysicsObj, double>();
+
+        /// <summary>
         /// The owner of this ObjectMaint instance
         /// This is who we are tracking object visibility for, ie. a Player
         /// </summary>
@@ -43,33 +51,38 @@ namespace ACE.Server.Physics.Common
         ///
         /// - This is only maintained for players.
         /// </remarks>
-        private Dictionary<uint, PhysicsObj> KnownObjects { get; } = new Dictionary<uint, PhysicsObj>();
+        private Dictionary<uint, PhysicsObj> KnownObjects => knownObjects ?? EmptyObjects;
+        private Dictionary<uint, PhysicsObj> knownObjects;
 
         /// <summary>
         /// This list of objects that are currently within PVS / VisibleCell range
         /// only maintained for players
         /// </summary>
-        private Dictionary<uint, PhysicsObj> VisibleObjects { get; } = new Dictionary<uint, PhysicsObj>();
+        private Dictionary<uint, PhysicsObj> VisibleObjects => visibleObjects ?? EmptyObjects;
+        private Dictionary<uint, PhysicsObj> visibleObjects;
 
         /// <summary>
         /// Objects that were previously visible to the client,
         /// but have been outside the PVS for less than 25 seconds
         /// only maintained for players
         /// </summary>
-        private Dictionary<PhysicsObj, double> DestructionQueue { get; } = new Dictionary<PhysicsObj, double>();
+        private Dictionary<PhysicsObj, double> DestructionQueue => destructionQueue ?? EmptyQueue;
+        private Dictionary<PhysicsObj, double> destructionQueue;
 
         /// <summary>
         /// A list of players that currently know about this object
         /// This is maintained for all server-spawned WorldObjects, and is used for broadcasting
         /// </summary>
-        private Dictionary<uint, PhysicsObj> KnownPlayers { get; } = new Dictionary<uint, PhysicsObj>();
+        private Dictionary<uint, PhysicsObj> KnownPlayers => knownPlayers ?? EmptyObjects;
+        private Dictionary<uint, PhysicsObj> knownPlayers;
 
         /// <summary>
         /// For monster and CombatPet FindNextTarget
         /// - for monsters, contains players and combat pets
         /// - for combat pets, contains monsters
         /// </summary>
-        private Dictionary<uint, PhysicsObj> VisibleTargets { get; } = new Dictionary<uint, PhysicsObj>();
+        private Dictionary<uint, PhysicsObj> VisibleTargets => visibleTargets ?? EmptyObjects;
+        private Dictionary<uint, PhysicsObj> visibleTargets;
 
         /// <summary>
         /// Copies of KnownPlayers' values and of VisibleTargets' keys, so that GetKnownPlayersValues, GetKnownPlayersValuesAsPlayer
@@ -148,7 +161,8 @@ namespace ACE.Server.Physics.Common
         /// - For regular monsters, retaliate against faction mobs
         /// - For regular monsters that do *not* have a FoeType, retaliate against monsters that are foes with this creature
         /// </summary>
-        private Dictionary<uint, PhysicsObj> RetaliateTargets { get; } = new Dictionary<uint, PhysicsObj>();
+        private Dictionary<uint, PhysicsObj> RetaliateTargets => retaliateTargets ?? EmptyObjects;
+        private Dictionary<uint, PhysicsObj> retaliateTargets;
 
         // Client structures -
         // When client unloads a cell/landblock, but still knows about objects in those cells?
@@ -270,7 +284,7 @@ namespace ACE.Server.Physics.Common
                 if (KnownObjects.ContainsKey(obj.ID))
                     return false;
 
-                KnownObjects.TryAdd(obj.ID, obj);
+                (knownObjects ??= new Dictionary<uint, PhysicsObj>()).TryAdd(obj.ID, obj);
 
                 // maintain KnownPlayers for both parties
                 if (obj.IsPlayer)
@@ -515,7 +529,7 @@ namespace ACE.Server.Physics.Common
                 }
 
                 //Console.WriteLine($"{PhysicsObj.Name}.AddVisibleObject({obj.Name})");
-                VisibleObjects.TryAdd(obj.ID, obj);
+                (visibleObjects ??= new Dictionary<uint, PhysicsObj>()).TryAdd(obj.ID, obj);
 
                 if (obj.WeenieObj.IsMonster)
                     obj.ObjMaint.AddVisibleTarget(PhysicsObj, false);
@@ -625,7 +639,7 @@ namespace ACE.Server.Physics.Common
                 if (DestructionQueue.ContainsKey(obj))
                     return false;
 
-                DestructionQueue.TryAdd(obj, PhysicsTimer.CurrentTime + DestructionTime);
+                (destructionQueue ??= new Dictionary<PhysicsObj, double>()).TryAdd(obj, PhysicsTimer.CurrentTime + DestructionTime);
 
                 return true;
             }
@@ -837,7 +851,7 @@ namespace ACE.Server.Physics.Common
                 // Replace it, otherwise this object keeps broadcasting to the old PhysicsObj instead of the current session.
             }
 
-            KnownPlayers[obj.ID] = obj;
+            (knownPlayers ??= new Dictionary<uint, PhysicsObj>())[obj.ID] = obj;
             knownPlayersSnapshot = null;
             return true;
         }
@@ -1055,7 +1069,7 @@ namespace ACE.Server.Physics.Common
 
             //Console.WriteLine($"{PhysicsObj.Name} ({PhysicsObj.ID:X8}).ObjectMaint.AddVisibleTarget({obj.Name})");
 
-            VisibleTargets.Add(obj.ID, obj);
+            (visibleTargets ??= new Dictionary<uint, PhysicsObj>()).Add(obj.ID, obj);
             visibleTargetIdsSnapshot = null; visibleTargetValuesSnapshot = null;
 
             // maintain inverse for monsters / combat pets
@@ -1146,7 +1160,7 @@ namespace ACE.Server.Physics.Common
                     RetaliateTargets.Remove(obj.ID);
                 }
                 //Console.WriteLine($"{PhysicsObj.Name}.AddRetaliateTarget({obj.Name})");
-                RetaliateTargets.Add(obj.ID, obj);
+                (retaliateTargets ??= new Dictionary<uint, PhysicsObj>()).Add(obj.ID, obj);
 
                 // we're going to add retaliate targets to the list of visible targets as well,
                 // so that we don't have to traverse both VisibleTargets and RetaliateTargets
@@ -1161,7 +1175,7 @@ namespace ACE.Server.Physics.Common
 
                     VisibleTargets.Remove(obj.ID);
                 }
-                VisibleTargets.Add(obj.ID, obj);
+                (visibleTargets ??= new Dictionary<uint, PhysicsObj>()).Add(obj.ID, obj);
                 visibleTargetIdsSnapshot = null; visibleTargetValuesSnapshot = null;
             }
             finally
