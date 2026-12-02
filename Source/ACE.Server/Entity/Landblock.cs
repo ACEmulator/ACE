@@ -454,14 +454,15 @@ namespace ACE.Server.Entity
                 stopwatch.Restart();
                 while (sortedCreaturesByNextTick.Count > 0) // Monster_Tick()
                 {
-                    var first = sortedCreaturesByNextTick.First.Value;
+                    var firstNode = sortedCreaturesByNextTick.First;
+                    var first = firstNode.Value;
 
                     // If they wanted to run before or at now
                     if (first.NextMonsterTickTime <= currentUnixTime)
                     {
                         sortedCreaturesByNextTick.RemoveFirst();
                         first.Monster_Tick(currentUnixTime);
-                        sortedCreaturesByNextTick.AddLast(first); // All creatures tick at a fixed interval
+                        sortedCreaturesByNextTick.AddLast(firstNode); // All creatures tick at a fixed interval. The node is reused.
                     }
                     else
                     {
