@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 
 using ACE.DatLoader.Entity;
 using ACE.Server.Physics.Common;
@@ -7,6 +8,11 @@ namespace ACE.Server.Physics.Animation
 {
     public class AnimSequenceNode
     {
+        /// <summary>
+        /// An Animation is never changed once it is built, so one instance serves every node that plays it
+        /// </summary>
+        private static readonly ConcurrentDictionary<uint, Animation> animations = new ConcurrentDictionary<uint, Animation>();
+
         public Animation Anim;
         public float Framerate;
         public int LowFrame;
@@ -95,8 +101,12 @@ namespace ACE.Server.Physics.Animation
 
         public void set_animation_id(uint animID)
         {
-            var anim = DBObj.GetAnimation(animID);
-            Anim = new Animation(anim);
+            if (!animations.TryGetValue(animID, out var animation))
+            {
+                animation = new Animation(DBObj.GetAnimation(animID));
+                animations.TryAdd(animID, animation);
+            }
+            Anim = animation;
             if (Anim == null) return;
 
             if (HighFrame < 0)
