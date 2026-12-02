@@ -45,8 +45,10 @@ namespace ACE.Server.Logging
 
             try
             {
+                // Not reloadOnChange: when its file watcher fails, as one on a network share can, the reload nests until the
+                // stack overflows, which ends the process with nothing logged. A change to serilog.json takes a restart.
                 var configuration = new ConfigurationBuilder()
-                    .AddJsonFile(configFile, optional: false, reloadOnChange: true)
+                    .AddJsonFile(configFile, optional: false, reloadOnChange: false)
                     .Build();
 
                 MakeFilePathsAbsolute(configuration, exeLocation);

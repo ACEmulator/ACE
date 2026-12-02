@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -231,29 +230,6 @@ namespace ACE.Server.Tests.Logging
 
             Assert.AreEqual(1, lines.Length, captured.ToString());
             StringAssert.Contains(lines[0], "unable to enqueue");
-        }
-
-        [TestMethod]
-        public void Level_changes_in_serilog_json_apply_without_a_restart()
-        {
-            var file = Path.Combine(exe, "serilog.json");
-            File.WriteAllText(file, "{ \"Serilog\": { \"MinimumLevel\": { \"Default\": \"Information\", \"Override\": { \"Packets\": \"Warning\" } } } }");
-
-            var configuration = new ConfigurationBuilder().AddJsonFile(file, optional: false, reloadOnChange: true).Build();
-            using var logger = new LoggerConfiguration().ReadFrom.Configuration(configuration).CreateLogger();
-            var packets = logger.ForContext(Serilog.Core.Constants.SourceContextPropertyName, "Packets");
-
-            Assert.IsFalse(logger.IsEnabled(LogEventLevel.Debug));
-            Assert.IsFalse(packets.IsEnabled(LogEventLevel.Information));
-
-            File.WriteAllText(file, "{ \"Serilog\": { \"MinimumLevel\": { \"Default\": \"Debug\", \"Override\": { \"Packets\": \"Information\" } } } }");
-
-            var stopwatch = Stopwatch.StartNew();
-            while (!(logger.IsEnabled(LogEventLevel.Debug) && packets.IsEnabled(LogEventLevel.Information)) && stopwatch.Elapsed < TimeSpan.FromSeconds(10))
-                Thread.Sleep(50);
-
-            Assert.IsTrue(logger.IsEnabled(LogEventLevel.Debug), "default level reloaded");
-            Assert.IsTrue(packets.IsEnabled(LogEventLevel.Information), "override reloaded");
         }
     }
 }
