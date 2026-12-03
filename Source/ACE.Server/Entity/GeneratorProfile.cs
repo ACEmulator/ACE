@@ -240,9 +240,9 @@ namespace ACE.Server.Entity
 
             if (RegenLocationType.HasFlag(RegenLocationType.Treasure))
             {
-                objects = TreasureGenerator();
+                objects = TreasureGenerator() ?? new List<WorldObject>();
 
-                if (objects != null && objects.Count > 0)
+                if (objects.Count > 0)
                 {
                     Generator.GeneratedTreasureItem = true;
                     GeneratedTreasureItem = true;
