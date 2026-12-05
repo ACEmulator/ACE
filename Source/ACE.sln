@@ -44,6 +44,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ACE.Common", "ACE.Common\AC
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ACE.Entity", "ACE.Entity\ACE.Entity.csproj", "{90DE28A4-A3E6-4A38-B96D-07B4D7AB1F60}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ACE.Networking", "ACE.Networking\ACE.Networking.csproj", "{00B03EE2-8D17-4500-B8FF-3DBD5CB9F85B}"
+EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ACE.DatLoader", "ACE.DatLoader\ACE.DatLoader.csproj", "{3949C280-2162-4465-A688-1F598DD9A18D}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ACE.DatLoader.Tests", "ACE.DatLoader.Tests\ACE.DatLoader.Tests.csproj", "{ECB8AA6F-61A5-430D-A698-8C9233AF8B27}"
@@ -57,6 +59,12 @@ EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ACE.Adapter", "ACE.Adapter\ACE.Adapter.csproj", "{3C925D75-B149-4898-8806-054D3E63A4BE}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ACE.Adapter.Tests", "ACE.Adapter.Tests\ACE.Adapter.Tests.csproj", "{8CD834CB-7B08-48FA-A698-785A4A5C9FFD}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ACE.Networking.Tests", "ACE.Networking.Tests\ACE.Networking.Tests.csproj", "{7D43B582-4D1E-49A3-8BFB-D24352F13BE3}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ACE.Physics", "ACE.Physics\ACE.Physics.csproj", "{0BB373FB-4AAA-4FC3-8C82-BBDC71B6CD0C}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ACE.Physics.Tests", "ACE.Physics.Tests\ACE.Physics.Tests.csproj", "{E5BD79B1-F25A-4FB4-A3EF-E2817EAA0FD7}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Docker", "Docker", "{60DC64AE-6588-4FCA-955A-76F4512749BD}"
 	ProjectSection(SolutionItems) = preProject
@@ -85,6 +93,10 @@ Global
 		{90DE28A4-A3E6-4A38-B96D-07B4D7AB1F60}.Debug|x64.Build.0 = Debug|Any CPU
 		{90DE28A4-A3E6-4A38-B96D-07B4D7AB1F60}.Release|x64.ActiveCfg = Release|Any CPU
 		{90DE28A4-A3E6-4A38-B96D-07B4D7AB1F60}.Release|x64.Build.0 = Release|Any CPU
+		{00B03EE2-8D17-4500-B8FF-3DBD5CB9F85B}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{00B03EE2-8D17-4500-B8FF-3DBD5CB9F85B}.Debug|x64.Build.0 = Debug|Any CPU
+		{00B03EE2-8D17-4500-B8FF-3DBD5CB9F85B}.Release|x64.ActiveCfg = Release|Any CPU
+		{00B03EE2-8D17-4500-B8FF-3DBD5CB9F85B}.Release|x64.Build.0 = Release|Any CPU
 		{3949C280-2162-4465-A688-1F598DD9A18D}.Debug|x64.ActiveCfg = Debug|Any CPU
 		{3949C280-2162-4465-A688-1F598DD9A18D}.Debug|x64.Build.0 = Debug|Any CPU
 		{3949C280-2162-4465-A688-1F598DD9A18D}.Release|x64.ActiveCfg = Release|Any CPU
@@ -113,6 +125,18 @@ Global
 		{8CD834CB-7B08-48FA-A698-785A4A5C9FFD}.Debug|x64.Build.0 = Debug|x64
 		{8CD834CB-7B08-48FA-A698-785A4A5C9FFD}.Release|x64.ActiveCfg = Release|x64
 		{8CD834CB-7B08-48FA-A698-785A4A5C9FFD}.Release|x64.Build.0 = Release|x64
+		{7D43B582-4D1E-49A3-8BFB-D24352F13BE3}.Debug|x64.ActiveCfg = Debug|x64
+		{7D43B582-4D1E-49A3-8BFB-D24352F13BE3}.Debug|x64.Build.0 = Debug|x64
+		{7D43B582-4D1E-49A3-8BFB-D24352F13BE3}.Release|x64.ActiveCfg = Release|x64
+		{7D43B582-4D1E-49A3-8BFB-D24352F13BE3}.Release|x64.Build.0 = Release|x64
+		{0BB373FB-4AAA-4FC3-8C82-BBDC71B6CD0C}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{0BB373FB-4AAA-4FC3-8C82-BBDC71B6CD0C}.Debug|x64.Build.0 = Debug|Any CPU
+		{0BB373FB-4AAA-4FC3-8C82-BBDC71B6CD0C}.Release|x64.ActiveCfg = Release|Any CPU
+		{0BB373FB-4AAA-4FC3-8C82-BBDC71B6CD0C}.Release|x64.Build.0 = Release|Any CPU
+		{E5BD79B1-F25A-4FB4-A3EF-E2817EAA0FD7}.Debug|x64.ActiveCfg = Debug|x64
+		{E5BD79B1-F25A-4FB4-A3EF-E2817EAA0FD7}.Debug|x64.Build.0 = Debug|x64
+		{E5BD79B1-F25A-4FB4-A3EF-E2817EAA0FD7}.Release|x64.ActiveCfg = Release|x64
+		{E5BD79B1-F25A-4FB4-A3EF-E2817EAA0FD7}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

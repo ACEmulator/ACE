@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 
 using System.Text.Json;
@@ -16,8 +15,7 @@ namespace ACE.Server.Tests
         [TestMethod]
         public void CanParseStarterGearJson()
         {
-            var testDir = AppContext.BaseDirectory;
-            var starterGearPath = Path.GetFullPath(Path.Combine(testDir, "..", "..", "..", "..", "..", "ACE.Server", "starterGear.json"));
+            var starterGearPath = Path.Combine(TestPaths.ServerDirectory, "starterGear.json");
             string contents = File.ReadAllText(starterGearPath);
 
             StarterGearConfiguration config = JsonSerializer.Deserialize<StarterGearConfiguration>(contents, ConfigManager.SerializerOptions);
