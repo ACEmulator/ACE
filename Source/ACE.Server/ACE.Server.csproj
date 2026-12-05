@@ -253,6 +253,8 @@
     <ProjectReference Include="..\ACE.Database\ACE.Database.csproj" />
     <ProjectReference Include="..\ACE.DatLoader\ACE.DatLoader.csproj" />
     <ProjectReference Include="..\ACE.Entity\ACE.Entity.csproj" />
+    <ProjectReference Include="..\ACE.Networking\ACE.Networking.csproj" />
+    <ProjectReference Include="..\ACE.Physics\ACE.Physics.csproj" />
   </ItemGroup>
 
   <ItemGroup>
