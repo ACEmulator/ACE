@@ -27,6 +27,10 @@ namespace ACE.Server.Tests
 
             File.Copy(configSource, Path.Combine(testDir, "Config.js"), true);
             ConfigManager.Initialize();
+
+            // WorldManager_Initialize starts the world thread, which preloads landblocks from the dat files when this is on.
+            // No test loads the dat files, so the preload threw on that thread and ended the whole test run.
+            ConfigManager.Config.Server.LandblockPreloading = false;
         }
 
         [TestMethod]
