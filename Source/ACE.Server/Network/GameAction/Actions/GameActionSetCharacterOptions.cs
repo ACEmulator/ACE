@@ -170,17 +170,17 @@ namespace ACE.Server.Network.GameAction.Actions
                     uint sizeInfo = message.Payload.ReadUInt32();
                     uint _currNum = sizeInfo & 0xFFFF;
                     for (int i = 0; i < _currNum; ++i)
-                    {
-                        message.Payload.Skip(4); // 4 bytes for key
-                        message.Payload.ReadString16L(); // read the PStringChar
-                    }
+                        message.Payload.Skip(12); // 4 bytes for key, 8 for value (a double)
                 }
                 if ((genericQualitiesHeader & (uint)GenericQualitiesPackHeader.Packed_StringStats) != 0)
                 {
                     uint sizeInfo = message.Payload.ReadUInt32();
                     uint _currNum = sizeInfo & 0xFFFF;
                     for (int i = 0; i < _currNum; ++i)
-                        message.Payload.Skip(8); // 4 bytes for key, 4 for value
+                    {
+                        message.Payload.Skip(4); // 4 bytes for key
+                        message.Payload.ReadString16L(); // read the PStringChar. Key 1 is the chat timestamp format
+                    }
                 }
             }
 

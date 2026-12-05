@@ -1,6 +1,5 @@
 using System;
 
-using ACE.Common.Extensions;
 using ACE.Entity.Enum;
 
 namespace ACE.Server.Network.GameAction.Actions
@@ -10,7 +9,7 @@ namespace ACE.Server.Network.GameAction.Actions
         [GameAction(GameActionType.QueryBirth)]
         public static void Handle(ClientMessage message, Session session)
         {
-            var target = message.Payload.ReadString16L();
+            var target = message.Payload.ReadUInt32();  // the character asked about, 0 for the player's own. unused
             DateTime playerDOB = new DateTime(1970, 1, 1, 0, 0, 0, 0, System.DateTimeKind.Utc);
             playerDOB = playerDOB.AddSeconds(session.Player.CreationTimestamp.Value).ToLocalTime();
 
