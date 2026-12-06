@@ -86,6 +86,11 @@ namespace ACE.Server.Managers
         private static readonly ConcurrentBag<Landblock> destructionQueue = new ConcurrentBag<Landblock>();
 
         /// <summary>
+        /// Set on server shutdown: every landblock is unloaded, active or not
+        /// </summary>
+        private static volatile bool unloadingAllLandblocks;
+
+        /// <summary>
         /// Permaloads a list of configurable landblocks if server option is set
         /// </summary>
         public static void PreloadConfigLandblocks()
@@ -715,6 +720,9 @@ namespace ACE.Server.Managers
             {
                 if (destructionQueue.TryTake(out Landblock landblock))
                 {
+                    if (!unloadingAllLandblocks && !landblock.CanUnload)
+                        continue;
+
                     landblock.Unload();
 
                     bool unloadFailed = false;
@@ -799,6 +807,8 @@ namespace ACE.Server.Managers
         /// </summary>
         public static void AddAllActiveLandblocksToDestructionQueue()
         {
+            unloadingAllLandblocks = true;
+
             landblockLock.EnterWriteLock();
             try
             {

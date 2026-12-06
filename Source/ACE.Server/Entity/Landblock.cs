@@ -548,7 +548,14 @@ namespace ACE.Server.Entity
                         IsDormant = true;
                     }
                     if (lastActiveTime + UnloadInterval < thisHeartBeat)
-                        LandblockManager.AddToDestructionQueue(this);
+                    {
+                        // Never unload a landblock with a player in it (one that arrived since the last
+                        // player heartbeat here has not refreshed lastActiveTime yet).
+                        if (HasPlayers)
+                            SetActive();
+                        else
+                            LandblockManager.AddToDestructionQueue(this);
+                    }
                 }
 
                 //log.Info($"Landblock {Id.ToString()}.Tick({currentUnixTime}).Landblock_Tick_Heartbeat: thisHeartBeat: {thisHeartBeat.ToString()} | lastHeartBeat: {lastHeartBeat.ToString()} | worldObjects.Count: {worldObjects.Count()}");
@@ -863,6 +870,13 @@ namespace ACE.Server.Entity
 
             wo.CurrentLandblock = this;
 
+            // A player arriving (teleport, portal, recall, login or walking in) marks the landblock and its
+            // outdoor neighbours active at once. Otherwise a landblock that has been idle for almost
+            // UnloadInterval can reach its own heartbeat, and be unloaded with the player in it, before the
+            // player's first heartbeat here: the player is left in no landblock until it logs out.
+            if (wo is Player)
+                SetActive();
+
             if (wo.PhysicsObj == null)
                 wo.InitPhysicsObj();
             else
@@ -1124,6 +1138,17 @@ namespace ACE.Server.Entity
                     landblock.SetActive(true);
             }
         }
+
+        /// <summary>
+        /// True while a player is in this landblock or about to be added to it
+        /// </summary>
+        public bool HasPlayers => players.Count > 0 || pendingAdditions.Values.Any(wo => wo is Player);
+
+        /// <summary>
+        /// Checked again right before unloading: a player may have entered (and made the landblock active)
+        /// after its heartbeat queued it for destruction earlier in the same tick.
+        /// </summary>
+        public bool CanUnload => !Permaload && !HasPlayers && lastActiveTime + UnloadInterval < DateTime.UtcNow;
 
         /// <summary>
         /// Handles the cleanup process for a landblock
