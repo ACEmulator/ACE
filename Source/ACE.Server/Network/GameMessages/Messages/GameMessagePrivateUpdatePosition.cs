@@ -1,5 +1,8 @@
 using ACE.Entity;
 using ACE.Entity.Enum.Properties;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameMessages;
+using ACE.Networking.Common.Sequence;
 using ACE.Server.WorldObjects;
 
 namespace ACE.Server.Network.GameMessages.Messages
@@ -9,7 +12,7 @@ namespace ACE.Server.Network.GameMessages.Messages
         public GameMessagePrivateUpdatePosition(WorldObject worldObject, PositionType positionType, Position pos)
             : base(GameMessageOpcode.PrivateUpdatePosition, GameMessageGroup.UIQueue, 41)
         {
-            Writer.Write(worldObject.Sequences.GetNextSequence(Sequence.SequenceType.UpdatePosition, positionType));
+            Writer.Write(worldObject.Sequences.GetNextSequence(SequenceType.UpdatePosition, positionType));
             Writer.Write((uint)positionType);
             pos.Serialize(Writer);
         }

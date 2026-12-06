@@ -1,5 +1,7 @@
 using ACE.Entity.Enum;
-using ACE.Server.Network.Sequence;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameMessages;
+using ACE.Networking.Common.Sequence;
 using ACE.Server.WorldObjects;
 
 namespace ACE.Server.Network.GameMessages.Messages

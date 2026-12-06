@@ -3,6 +3,8 @@ using System.Linq;
 using System.Collections.Generic;
 
 using ACE.Database.Models.Shard;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameEvent;
 using ACE.Server.Managers;
 
 namespace ACE.Server.Network.GameEvent.Events

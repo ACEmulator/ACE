@@ -4,10 +4,10 @@ using Microsoft.Extensions.Logging;
 
 using ACE.Common.Logging;
 using ACE.Entity.Enum;
+using ACE.Networking.Common.Sequence;
 using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Network.GameEvent.Events;
-using ACE.Server.Network.Sequence;
 
 namespace ACE.Server.WorldObjects.Managers
 {

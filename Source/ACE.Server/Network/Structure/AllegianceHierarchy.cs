@@ -4,6 +4,7 @@ using System.IO;
 using System.Numerics;
 using ACE.Entity;
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
 
 namespace ACE.Server.Network.Structure
 {

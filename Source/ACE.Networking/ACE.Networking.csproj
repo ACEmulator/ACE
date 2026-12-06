@@ -18,7 +18,7 @@
     <PackageProjectUrl>https://emulator.ac</PackageProjectUrl>
     <Copyright>© 2017-2026 ACEmulator Team and Contributors</Copyright>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
-    <Description>Asheron's Call server emulator</Description>
+    <Description>Asheron's Call network protocol library</Description>
     <Company>ACEmulator</Company>
     <Version>1.0.0</Version>
   </PropertyGroup>

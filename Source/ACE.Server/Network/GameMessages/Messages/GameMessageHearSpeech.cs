@@ -1,4 +1,6 @@
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
+using ACE.Networking.Common.GameMessages;
 
 namespace ACE.Server.Network.GameMessages.Messages
 {

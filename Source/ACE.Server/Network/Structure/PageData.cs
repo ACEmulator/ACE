@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 
+using ACE.Networking.Common;
+
 namespace ACE.Server.Network.Structure
 {
     /// <summary>

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using ACE.Entity;
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
 using ACE.Server.WorldObjects;
 
 namespace ACE.Server.Network.Structure

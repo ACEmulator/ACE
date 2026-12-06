@@ -1,9 +1,10 @@
 using System;
 using System.IO;
 using ACE.Entity.Enum;
+using ACE.Networking.Common;
+using ACE.Networking.Common.Sequence;
 using ACE.Server.Entity;
 using ACE.Server.Network.Enum;
-using ACE.Server.Network.Sequence;
 using ACE.Server.WorldObjects;
 
 namespace ACE.Server.Network.Structure

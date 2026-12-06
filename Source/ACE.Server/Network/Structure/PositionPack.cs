@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Numerics;
 using ACE.Entity.Enum;
-using ACE.Server.Network.Sequence;
+using ACE.Networking.Common.Sequence;
 using ACE.Server.Physics;
 using ACE.Server.WorldObjects;
 
