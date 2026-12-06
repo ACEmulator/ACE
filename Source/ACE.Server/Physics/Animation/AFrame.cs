@@ -5,7 +5,7 @@ using ACE.Server.Physics.Extensions;
 
 namespace ACE.Server.Physics.Animation
 {
-    public class AFrame: IEquatable<AFrame>
+    public struct AFrame: IEquatable<AFrame>
     {
         public Vector3 Origin;
         public Quaternion Orientation;
@@ -48,12 +48,6 @@ namespace ACE.Server.Physics.Animation
             return frame;
         }
 
-        public void Combine(AFrame a, AFrame b, Vector3 scale)
-        {
-            Origin = a.Origin + Vector3.Transform(b.Origin * scale, a.Orientation);
-            Orientation = Quaternion.Multiply(a.Orientation, b.Orientation);
-        }
-
         public Vector3 GlobalToLocal(Vector3 point)
         {
             var offset = point - Origin;
@@ -65,16 +59,6 @@ namespace ACE.Server.Physics.Animation
         {
             var rotate = Matrix4x4.Transpose(Matrix4x4.CreateFromQuaternion(Orientation));
             return Vector3.Transform(point, rotate);
-        }
-
-        public void InterpolateOrigin(AFrame from, AFrame to, float t)
-        {
-            Origin = Vector3.Lerp(from.Origin, to.Origin, t);
-        }
-
-        public void InterpolateRotation(AFrame from, AFrame to, float t)
-        {
-            Orientation = Quaternion.Lerp(from.Orientation, to.Orientation, t);
         }
 
         public bool IsEqual(AFrame frame)
@@ -106,31 +90,6 @@ namespace ACE.Server.Physics.Animation
         public Vector3 LocalToGlobalVec(Vector3 point)
         {
             return Vector3.Transform(point, Orientation);
-        }
-
-        public void GRotate(Vector3 rotation)
-        {
-            Orientation *= Quaternion.CreateFromYawPitchRoll(rotation.X, rotation.Y, rotation.Z);
-            Orientation  = Quaternion.Normalize(Orientation);
-        }
-
-        public void Rotate(Vector3 rotation)
-        {
-            var angles = Vector3.Transform(rotation, Orientation);
-            GRotate(angles);
-        }
-
-        public void Rotate(Quaternion rotation)
-        {
-            Orientation = Quaternion.Multiply(rotation, Orientation);
-            Orientation = Quaternion.Normalize(Orientation);
-        }
-
-        public void Subtract(AFrame frame)
-        {
-            Origin -= Vector3.Transform(frame.Origin, frame.Orientation);
-            //Orientation *= Quaternion.Conjugate(frame.Orientation);
-            Orientation *= Quaternion.Inverse(frame.Orientation);
         }
 
         public bool close_rotation(AFrame a, AFrame b)
@@ -171,50 +130,6 @@ namespace ACE.Server.Physics.Animation
             return rotate;
         }
 
-        public void rotate_around_axis_to_vector(int axis, Vector3 dir)
-        {
-            // will implement when actually needed...
-        }
-
-        public void set_heading(float degrees)
-        {
-            //Console.WriteLine($"set_heading({degrees})");
-
-            var rads = degrees.ToRadians();
-
-            var matrix = Matrix4x4.CreateFromQuaternion(Orientation);
-            var heading = new Vector3((float)Math.Sin(rads), (float)Math.Cos(rads), matrix.M23 + matrix.M13);
-            set_vector_heading(heading);
-
-            var newHeading = get_heading();
-            //Console.WriteLine("new_heading: " + newHeading);
-        }
-
-        public void set_position(AFrame frame)
-        {
-            var offset = frame.Origin - Origin;
-            Origin += Vector3.Transform(offset, Orientation);
-        }
-
-        public void set_rotate(Quaternion orientation)
-        {
-            Orientation = Quaternion.Normalize(orientation);
-        }
-
-        public void set_vector_heading(Vector3 heading)
-        {
-            var normal = heading;
-            if (Vec.NormalizeCheckSmall(ref normal)) return;
-
-            var zDeg = 450.0f - ((float)Math.Atan2(normal.Y, normal.X)).ToDegrees();
-            var zRot = -(zDeg % 360.0f).ToRadians();
-
-            var xRot = (float)Math.Asin(normal.Z);
-
-            var rotate = Quaternion.CreateFromYawPitchRoll(xRot, 0, zRot);
-            set_rotate(rotate);
-        }
-
         public override string ToString()
         {
             return $"[{Origin.X} {Origin.Y} {Origin.Z}] {Orientation.W} {Orientation.X} {Orientation.Y} {Orientation.Z}";
@@ -234,6 +149,95 @@ namespace ACE.Server.Physics.Animation
                 Math.Abs(frame.Orientation.W - frame.Orientation.W) <= PhysicsGlobals.EPSILON;
 
             return orientationEpsilonEqual;
+        }
+    }
+
+    public static class AFrameExtensions
+    {
+        public static void Combine(this ref AFrame self, AFrame a, AFrame b, Vector3 scale)
+        {
+            self.Origin = a.Origin + Vector3.Transform(b.Origin * scale, a.Orientation);
+            self.Orientation = Quaternion.Multiply(a.Orientation, b.Orientation);
+        }
+
+        public static void InterpolateOrigin(this ref AFrame self, AFrame from, AFrame to, float t)
+        {
+            self.Origin = Vector3.Lerp(from.Origin, to.Origin, t);
+        }
+
+        public static void InterpolateRotation(this ref AFrame self, AFrame from, AFrame to, float t)
+        {
+            self.Orientation = Quaternion.Lerp(from.Orientation, to.Orientation, t);
+        }
+
+        public static void GRotate(this ref AFrame self, Vector3 rotation)
+        {
+            if (rotation != Vector3.Zero)
+                self.Orientation *= Quaternion.CreateFromYawPitchRoll(rotation.X, rotation.Y, rotation.Z);
+            self.Orientation  = Quaternion.Normalize(self.Orientation);
+        }
+
+        public static void Rotate(this ref AFrame self, Vector3 rotation)
+        {
+            var angles = Vector3.Transform(rotation, self.Orientation);
+            self.GRotate(angles);
+        }
+
+        public static void Rotate(this ref AFrame self, Quaternion rotation)
+        {
+            self.Orientation = Quaternion.Multiply(rotation, self.Orientation);
+            self.Orientation = Quaternion.Normalize(self.Orientation);
+        }
+
+        public static void Subtract(this ref AFrame self, AFrame frame)
+        {
+            self.Origin -= Vector3.Transform(frame.Origin, frame.Orientation);
+            //self.Orientation *= Quaternion.Conjugate(frame.Orientation);
+            self.Orientation *= Quaternion.Inverse(frame.Orientation);
+        }
+
+        public static void rotate_around_axis_to_vector(this ref AFrame self, int axis, Vector3 dir)
+        {
+            // will implement when actually needed...
+        }
+
+        public static void set_heading(this ref AFrame self, float degrees)
+        {
+            //Console.WriteLine($"set_heading({degrees})");
+
+            var rads = degrees.ToRadians();
+
+            var matrix = Matrix4x4.CreateFromQuaternion(self.Orientation);
+            var heading = new Vector3((float)Math.Sin(rads), (float)Math.Cos(rads), matrix.M23 + matrix.M13);
+            self.set_vector_heading(heading);
+
+            var newHeading = self.get_heading();
+            //Console.WriteLine("new_heading: " + newHeading);
+        }
+
+        public static void set_position(this ref AFrame self, AFrame frame)
+        {
+            var offset = frame.Origin - self.Origin;
+            self.Origin += Vector3.Transform(offset, self.Orientation);
+        }
+
+        public static void set_rotate(this ref AFrame self, Quaternion orientation)
+        {
+            self.Orientation = Quaternion.Normalize(orientation);
+        }
+
+        public static void set_vector_heading(this ref AFrame self, Vector3 heading)
+        {
+            var normal = heading;
+            if (Vec.NormalizeCheckSmall(ref normal)) return;
+
+            var zDeg = 450.0f - ((float)Math.Atan2(normal.Y, normal.X)).ToDegrees();
+            var zRot = -(zDeg % 360.0f).ToRadians();
+
+            var xRot = (float)Math.Asin(normal.Z);
+
+            var rotate = Quaternion.CreateFromYawPitchRoll(xRot, 0, zRot);
+            self.set_rotate(rotate);
         }
     }
 }

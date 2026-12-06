@@ -8,7 +8,7 @@ namespace ACE.DatLoader
 {
     public static class DatManager
     {
-        private static readonly ILogger log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+        private static readonly ILogger log = LogManager.GetLogger(typeof(DatManager));
 
         private static string datFile;
 

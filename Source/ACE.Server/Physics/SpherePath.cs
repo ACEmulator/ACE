@@ -201,7 +201,7 @@ namespace ACE.Server.Physics.Animation
                 LocalSpaceSphere[i].Radius = LocalSphere[i].Radius * invScale;
                 LocalSpaceSphere[i].Center = pos.LocalToLocal(CheckPos, LocalSphere[i].Center) * invScale;
             }
-            LocalSpacePos = new Position(pos);
+            LocalSpacePos.CopyFrom(pos);
             LocalSpaceZ = pos.GlobalToLocalVec(Vector3.UnitZ);
             LocalSpaceLowPoint = LocalSpaceSphere[0].Center - (LocalSpaceZ * LocalSpaceSphere[0].Radius);
         }
@@ -256,7 +256,10 @@ namespace ACE.Server.Physics.Animation
 
         public void RestoreCheckPos()
         {
-            CheckPos = new Position(BackupCheckPos);
+            if (ReferenceEquals(CheckPos, CurPos) || ReferenceEquals(CheckPos, BackupCheckPos))
+                CheckPos = new Position(BackupCheckPos);
+            else
+                CheckPos.CopyFrom(BackupCheckPos);
             CheckCell = BackupCell;
             CellArrayValid = false;
             CacheGlobalSphere(null);
@@ -265,12 +268,15 @@ namespace ACE.Server.Physics.Animation
         public void SaveCheckPos()
         {
             BackupCell = CheckCell;
-            BackupCheckPos = new Position(CheckPos);
+            BackupCheckPos.CopyFrom(CheckPos);
         }
 
         public void SetCheckPos(Position position, ObjCell cell)
         {
-            CheckPos = new Position(position);
+            if (ReferenceEquals(CheckPos, CurPos) || ReferenceEquals(CheckPos, position))
+                CheckPos = new Position(position);
+            else
+                CheckPos.CopyFrom(position);
             CheckCell = cell;
             CellArrayValid = false;
             CacheGlobalSphere(null);
@@ -280,7 +286,7 @@ namespace ACE.Server.Physics.Animation
         {
             Collide = true;
             BackupCell = CheckCell;
-            BackupCheckPos = new Position(CheckPos);
+            BackupCheckPos.CopyFrom(CheckPos);
             StepUpNormal = new Vector3(collisionNormal.X, collisionNormal.Y, collisionNormal.Z);
             WalkInterp = 1.0f;
         }

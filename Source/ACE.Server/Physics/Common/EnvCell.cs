@@ -7,6 +7,7 @@ using ACE.Entity.Enum;
 using ACE.Server.Physics.BSP;
 using ACE.Server.Physics.Animation;
 using ACE.Server.Physics.Collision;
+using ACE.Server.Physics.Entity;
 using ACE.Server.Physics.Extensions;
 
 namespace ACE.Server.Physics.Common
@@ -27,7 +28,7 @@ namespace ACE.Server.Physics.Common
         public List<ushort> LightArray;
         public int InCellTimestamp;
         public List<ushort> VisibleCellIDs;
-        public new Dictionary<uint, EnvCell> VisibleCells;
+        public new VisibleCellMap VisibleCells;
         public EnvCellFlags Flags;
         public uint EnvironmentID;
         public DatLoader.FileTypes.EnvCell _envCell;
@@ -69,7 +70,7 @@ namespace ACE.Server.Physics.Common
             CellStructureID = envCell.CellStructure;    // environment can contain multiple?
 
             if (Environment?.Cells != null && Environment.Cells.TryGetValue(CellStructureID, out var cellStruct))
-                CellStructure = new CellStruct(cellStruct);
+                CellStructure = CellStructCache.Get(EnvironmentID, CellStructureID, cellStruct);
 
             NumSurfaces = envCell.Surfaces.Count;
         }
@@ -114,7 +115,7 @@ namespace ACE.Server.Physics.Common
 
         public void build_visible_cells()
         {
-            VisibleCells = new Dictionary<uint, EnvCell>();
+            VisibleCells = new VisibleCellMap(VisibleCellIDs.Count);
 
             foreach (var visibleCellID in VisibleCellIDs)
             {
@@ -232,7 +233,7 @@ namespace ACE.Server.Physics.Common
             StaticObjectIDs = new List<uint>();
             StaticObjectFrames = new List<AFrame>();
             //StaticObjects = new List<PhysicsObj>();
-            VisibleCells = new Dictionary<uint, EnvCell>();
+            VisibleCells = new VisibleCellMap();
         }
 
         public EnvCell add_visible_cell(uint cellID)
@@ -339,9 +340,8 @@ namespace ACE.Server.Physics.Common
                         foreach (var sphere in spheres)
                         {
                             var center = otherCell.Pos.Frame.GlobalToLocal(sphere.Center);
-                            var _sphere = new Sphere(center, sphere.Radius);
 
-                            var boundingType = otherCell.CellStructure.sphere_intersects_cell(_sphere);
+                            var boundingType = otherCell.CellStructure.sphere_intersects_cell(center, sphere.Radius);
                             if (boundingType != BoundingType.Outside)
                             {
                                 cellArray.add_cell(otherCell.ID, otherCell);
@@ -354,10 +354,10 @@ namespace ACE.Server.Physics.Common
                         foreach (var sphere in spheres)
                         {
                             var center = Pos.Frame.GlobalToLocal(sphere.Center);
-                            var _sphere = new Sphere(center, sphere.Radius + PhysicsGlobals.EPSILON);
+                            var radius = sphere.Radius + PhysicsGlobals.EPSILON;
                             var portalSide = portal.PortalSide;
-                            var dist = Vector3.Dot(_sphere.Center, portalPoly.Plane.Normal) + portalPoly.Plane.D;
-                            if (dist > -_sphere.Radius && portalSide || dist < _sphere.Radius && !portalSide)
+                            var dist = Vector3.Dot(center, portalPoly.Plane.Normal) + portalPoly.Plane.D;
+                            if (dist > -radius && portalSide || dist < radius && !portalSide)
                             {
                                 cellArray.add_cell(portal.OtherCellId, null);
                                 break;

@@ -126,7 +126,7 @@ namespace ACE.Server.Managers
 
             private static readonly TimeSpan recycleTime = TimeSpan.FromMinutes(360);
 
-            private readonly Queue<Tuple<DateTime, uint>> recycledGuids = new Queue<Tuple<DateTime, uint>>();
+            private readonly Queue<(DateTime, uint)> recycledGuids = new Queue<(DateTime, uint)>();
 
             /// <summary>
             /// The value here is the result of two factors:
@@ -293,7 +293,7 @@ namespace ACE.Server.Managers
             public void Recycle(uint guid)
             {
                 lock (this)
-                    recycledGuids.Enqueue(new Tuple<DateTime, uint>(DateTime.UtcNow, guid));
+                    recycledGuids.Enqueue((DateTime.UtcNow, guid));
             }
 
             public override string ToString()

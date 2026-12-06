@@ -11,7 +11,7 @@ namespace ACE.DatLoader.Entity
 {
     public class AnimationHook : IUnpackable
     {
-        private static readonly ILogger log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+        private static readonly ILogger log = LogManager.GetLogger(typeof(AnimationHook));
 
         public AnimationHookType HookType { get; private set; }
         public AnimationHookDir Direction { get; private set; }

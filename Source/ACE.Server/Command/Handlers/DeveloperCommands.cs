@@ -2207,6 +2207,7 @@ namespace ACE.Server.Command.Handlers
             GfxObjCache.Clear();
             PolygonCache.Clear();
             VertexCache.Clear();
+            CellStructCache.Clear();
 
             CommandHandlerHelper.WriteOutputInfo(session, "Physics caches cleared");
         }

@@ -83,6 +83,8 @@ namespace ACE.Server.Physics.Common
         {
             if (cellArray.AddedOutside) return;
 
+            cellArray.AddedOutside = true;
+
             if (numSphere != 0)
             {
                 foreach (var sphere in spheres)
