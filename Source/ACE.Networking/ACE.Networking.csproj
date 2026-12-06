@@ -2,10 +2,6 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Nullable>disable</Nullable>
-    <ImplicitUsings>disable</ImplicitUsings>
-    <LangVersion>14</LangVersion>
-    <Platforms>AnyCPU</Platforms>
     <Platforms>AnyCPU</Platforms>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
@@ -23,7 +19,6 @@
     <Copyright>© 2017-2026 ACEmulator Team and Contributors</Copyright>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <Description>Asheron's Call network protocol library</Description>
-    <Description>Asheron's Call server emulator</Description>
     <Company>ACEmulator</Company>
     <Version>1.0.0</Version>
   </PropertyGroup>
@@ -33,12 +28,6 @@
     <ProjectReference Include="..\ACE.Entity\ACE.Entity.csproj" />
   </ItemGroup>
 
-    <ItemGroup>
-      <None Include="..\..\LICENSE">
-        <Pack>True</Pack>
-        <PackagePath></PackagePath>
-      </None>
-    </ItemGroup>
   <ItemGroup>
     <None Include="..\..\LICENSE">
       <Pack>True</Pack>

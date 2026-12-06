@@ -8,7 +8,7 @@ namespace ACE.Networking.Common
         public static string UnfoldFlags(PacketHeaderFlags flags)
         {
             List<string> result = new List<string>();
-            foreach (PacketHeaderFlags r in System.Enum.GetValues(typeof(PacketHeaderFlags)))
+            foreach (PacketHeaderFlags r in System.Enum.GetValues<PacketHeaderFlags>())
             {
                 if ((flags & r) != 0)
                 {

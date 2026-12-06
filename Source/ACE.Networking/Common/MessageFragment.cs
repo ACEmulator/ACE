@@ -9,7 +9,7 @@ namespace ACE.Networking.Common
 {
     public class MessageFragment
     {
-        private static readonly ILogger log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+        private static readonly ILogger log = LogManager.GetLogger(typeof(MessageFragment));
         private static readonly ILogger packetLog = LogManager.GetLogger("Packets");
 
         public GameMessage Message { get; private set; }
