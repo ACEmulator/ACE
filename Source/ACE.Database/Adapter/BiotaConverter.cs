@@ -93,6 +93,13 @@ namespace ACE.Database.Adapter
                 result.PropertiesSpellBook = new Dictionary<int, float>(biota.BiotaPropertiesSpellBook.Count);
                 foreach (var value in biota.BiotaPropertiesSpellBook)
                     result.PropertiesSpellBook[value.Spell] = value.Probability;
+
+                // A character's spell book can hold thousands of spells, and the server keeps one for every character, online or not.
+                // A SortedList takes 8 bytes a spell where a Dictionary takes 20.
+                // Nothing depends on the order of a character's spells.
+                // Other objects keep the Dictionary: a monster rolls its spells in order.
+                if (ACE.Entity.ObjectGuid.IsPlayer(biota.Id))
+                    result.PropertiesSpellBook = new SortedList<int, float>(result.PropertiesSpellBook);
             }
 
 
