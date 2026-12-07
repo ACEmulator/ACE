@@ -230,8 +230,13 @@ namespace ACE.Database
             if (biota == null)
                 return null;
 
-            PopulatedCollectionFlags populatedCollectionFlags = (PopulatedCollectionFlags)biota.PopulatedCollectionFlags;
+            LoadPopulatedCollections(context, biota, (PopulatedCollectionFlags)biota.PopulatedCollectionFlags);
 
+            return biota;
+        }
+
+        private static void LoadPopulatedCollections(ShardDbContext context, Biota biota, PopulatedCollectionFlags populatedCollectionFlags)
+        {
             if (populatedCollectionFlags.HasFlag(PopulatedCollectionFlags.BiotaPropertiesAnimPart)) biota.BiotaPropertiesAnimPart = context.BiotaPropertiesAnimPart.Where(r => r.ObjectId == biota.Id).ToList();
             if (populatedCollectionFlags.HasFlag(PopulatedCollectionFlags.BiotaPropertiesAttribute)) biota.BiotaPropertiesAttribute = context.BiotaPropertiesAttribute.Where(r => r.ObjectId == biota.Id).ToList();
             if (populatedCollectionFlags.HasFlag(PopulatedCollectionFlags.BiotaPropertiesAttribute2nd)) biota.BiotaPropertiesAttribute2nd = context.BiotaPropertiesAttribute2nd.Where(r => r.ObjectId == biota.Id).ToList();
@@ -257,8 +262,6 @@ namespace ACE.Database
             if (populatedCollectionFlags.HasFlag(PopulatedCollectionFlags.BiotaPropertiesTextureMap)) biota.BiotaPropertiesTextureMap = context.BiotaPropertiesTextureMap.Where(r => r.ObjectId == biota.Id).ToList();
             if (populatedCollectionFlags.HasFlag(PopulatedCollectionFlags.HousePermission)) biota.HousePermission = context.HousePermission.Where(r => r.HouseId == biota.Id).ToList();
             if (populatedCollectionFlags.HasFlag(PopulatedCollectionFlags.BiotaPropertiesAllegiance)) biota.BiotaPropertiesAllegiance = context.BiotaPropertiesAllegiance.Where(r => r.AllegianceId == biota.Id).ToList();
-
-            return biota;
         }
 
         public virtual Biota GetBiota(uint id, bool doNotAddToCache = false)
@@ -762,7 +765,9 @@ namespace ACE.Database
 
 
         /// <summary>
-        /// This will get all player biotas that are backed by characters that are not deleted.
+        /// This will get all player biotas that are backed by characters that are not deleted.<para />
+        /// They come without their spell books (SpellBookNotLoaded). A spell book can hold thousands of spells, and only a character that logs in needs it.
+        /// GetPlayerSpellBook reads it then.
         /// </summary>
         public List<ACE.Entity.Models.Biota> GetAllPlayerBiotasInParallel()
         {
@@ -777,20 +782,50 @@ namespace ACE.Database
 
                 Parallel.ForEach(results, result =>
                 {
-                    var biota = GetBiota(result.Id, true);
-
-                    if (biota != null)
+                    // This biota is never added to the cache: it has no spell rows.
+                    using (var biotaContext = new ShardDbContext())
                     {
-                        var convertedBiota = ACE.Database.Adapter.BiotaConverter.ConvertToEntityBiota(biota);
+                        var biota = biotaContext.Biota
+                            .FirstOrDefault(r => r.Id == result.Id);
 
-                        biotas.Add(convertedBiota);
+                        if (biota != null)
+                        {
+                            var populatedCollectionFlags = (PopulatedCollectionFlags)biota.PopulatedCollectionFlags;
+
+                            LoadPopulatedCollections(biotaContext, biota, populatedCollectionFlags & ~PopulatedCollectionFlags.BiotaPropertiesSpellBook);
+
+                            var convertedBiota = ACE.Database.Adapter.BiotaConverter.ConvertToEntityBiota(biota);
+
+                            convertedBiota.SpellBookNotLoaded = populatedCollectionFlags.HasFlag(PopulatedCollectionFlags.BiotaPropertiesSpellBook);
+
+                            biotas.Add(convertedBiota);
+                        }
+                        else
+                            log.LogError("ShardDatabase.GetAllPlayerBiotasInParallel() - couldn't find biota for character 0x{Id:X8}", result.Id);
                     }
-                    else
-                        log.LogError("ShardDatabase.GetAllPlayerBiotasInParallel() - couldn't find biota for character 0x{Id:X8}", result.Id);
                 });
             }
 
             return biotas.ToList();
+        }
+
+        /// <summary>
+        /// The spell book of a character whose biota came from GetAllPlayerBiotasInParallel. Null if it has no spells.
+        /// </summary>
+        public IDictionary<int, float> GetPlayerSpellBook(uint id)
+        {
+            using (var context = new ShardDbContext())
+            {
+                var spells = context.BiotaPropertiesSpellBook
+                    .AsNoTracking()
+                    .Where(r => r.ObjectId == id)
+                    .ToList();
+
+                // ConvertToEntityBiota makes the book, so that it is the one a full load gives.
+                var biota = new Biota { Id = id, BiotaPropertiesSpellBook = spells };
+
+                return ACE.Database.Adapter.BiotaConverter.ConvertToEntityBiota(biota).PropertiesSpellBook;
+            }
         }
 
         public uint? GetAllegianceID(uint monarchID)

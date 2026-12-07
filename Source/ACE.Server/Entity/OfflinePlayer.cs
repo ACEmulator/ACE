@@ -63,6 +63,32 @@ namespace ACE.Server.Entity
                 DatabaseManager.Shard.SaveBiota(Biota, BiotaDatabaseLock, null);
         }
 
+        /// <summary>
+        /// This reads the spell book from the shard database, if the biota came without it (PlayerManager.Initialize).<para />
+        /// It must be called before a Player is made from the biota. It blocks on the database, so call it from the database thread.
+        /// </summary>
+        public void LoadSpellBook()
+        {
+            if (!Biota.SpellBookNotLoaded)
+                return;
+
+            var spellBook = DatabaseManager.Shard.BaseDatabase.GetPlayerSpellBook(Guid.Full);
+
+            BiotaDatabaseLock.EnterWriteLock();
+            try
+            {
+                if (Biota.SpellBookNotLoaded)
+                {
+                    Biota.PropertiesSpellBook = spellBook;
+                    Biota.SpellBookNotLoaded = false;
+                }
+            }
+            finally
+            {
+                BiotaDatabaseLock.ExitWriteLock();
+            }
+        }
+
 
         #region GetProperty Functions
         public bool? GetProperty(PropertyBool property)

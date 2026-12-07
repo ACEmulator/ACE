@@ -106,6 +106,8 @@ namespace ACE.Server.Managers
             {
                 log.LogDebug("GetPossessedBiotasInParallel for {Name} took {TotalMilliseconds:N0} ms", character.Name, (DateTime.UtcNow - start).TotalMilliseconds);
 
+                offlinePlayer.LoadSpellBook();
+
                 ActionQueue.EnqueueAction(new ActionEventDelegate(() => DoPlayerEnterWorld(session, character, offlinePlayer.Biota, biotas)));
             });
         }
