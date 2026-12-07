@@ -1219,9 +1219,14 @@ namespace ACE.Server.WorldObjects.Managers
         /// </summary>
         public void HeartBeat(double heartbeatInterval)
         {
-            var topLayerEnchantments = WorldObject.Biota.PropertiesEnchantmentRegistry.GetEnchantmentsTopLayer(WorldObject.BiotaDatabaseLock, SpellSet.SetSpells);
+            // The top layers are only needed for damage and healing over time, and finding them groups and sorts every enchantment.
+            // Without an enchantment of those kinds the top layers have none either.
+            if (WorldObject.Biota.PropertiesEnchantmentRegistry.HasOverTimeEnchantment(WorldObject.BiotaDatabaseLock))
+            {
+                var topLayerEnchantments = WorldObject.Biota.PropertiesEnchantmentRegistry.GetEnchantmentsTopLayer(WorldObject.BiotaDatabaseLock, SpellSet.SetSpells);
 
-            HeartBeat_DamageOverTime(topLayerEnchantments);
+                HeartBeat_DamageOverTime(topLayerEnchantments);
+            }
 
             var expired = WorldObject.Biota.PropertiesEnchantmentRegistry.HeartBeatEnchantmentsAndReturnExpired(heartbeatInterval, WorldObject.BiotaDatabaseLock);
 

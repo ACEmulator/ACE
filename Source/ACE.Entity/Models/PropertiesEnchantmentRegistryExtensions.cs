@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 
 using ACE.Entity.Enum;
+using ACE.Entity.Enum.Properties;
 
 namespace ACE.Entity.Models
 {
@@ -35,6 +36,33 @@ namespace ACE.Entity.Models
             try
             {
                 return value.Any();
+            }
+            finally
+            {
+                rwLock.ExitReadLock();
+            }
+        }
+
+        /// <summary>
+        /// Whether any enchantment is damage, nether damage or healing over time
+        /// </summary>
+        public static bool HasOverTimeEnchantment(this ICollection<PropertiesEnchantmentRegistry> value, ReaderWriterLockSlim rwLock)
+        {
+            if (value == null)
+                return false;
+
+            rwLock.EnterReadLock();
+            try
+            {
+                foreach (var enchantment in value)
+                {
+                    if (enchantment.StatModKey == (int)PropertyInt.DamageOverTime ||
+                        enchantment.StatModKey == (int)PropertyInt.NetherOverTime ||
+                        enchantment.StatModKey == (int)PropertyInt.HealOverTime)
+                        return true;
+                }
+
+                return false;
             }
             finally
             {
