@@ -135,28 +135,32 @@ namespace ACE.Database.Adapter
             }
 
 
-            if (sourceBiota.PropertiesSpellBook != null)
+            // A character's spell book may not have been read yet. Then its rows stay as they are.
+            if (!sourceBiota.SpellBookNotLoaded)
             {
-                // Optimization to help characters with very large spell books and avoid full iterations inside the foreach
-                var existingValues = targetBiota.BiotaPropertiesSpellBook.ToDictionary(r => r.Spell, r => r);
-
-                foreach (var kvp in sourceBiota.PropertiesSpellBook)
+                if (sourceBiota.PropertiesSpellBook != null)
                 {
-                    if (!existingValues.TryGetValue(kvp.Key, out var existingValue))
+                    // Optimization to help characters with very large spell books and avoid full iterations inside the foreach
+                    var existingValues = targetBiota.BiotaPropertiesSpellBook.ToDictionary(r => r.Spell, r => r);
+
+                    foreach (var kvp in sourceBiota.PropertiesSpellBook)
                     {
-                        existingValue = new BiotaPropertiesSpellBook { ObjectId = sourceBiota.Id };
+                        if (!existingValues.TryGetValue(kvp.Key, out var existingValue))
+                        {
+                            existingValue = new BiotaPropertiesSpellBook { ObjectId = sourceBiota.Id };
 
-                        targetBiota.BiotaPropertiesSpellBook.Add(existingValue);
+                            targetBiota.BiotaPropertiesSpellBook.Add(existingValue);
+                        }
+
+                        existingValue.Spell = kvp.Key;
+                        existingValue.Probability = kvp.Value;
                     }
-
-                    existingValue.Spell = kvp.Key;
-                    existingValue.Probability = kvp.Value;
                 }
-            }
-            foreach (var value in targetBiota.BiotaPropertiesSpellBook)
-            {
-                if (sourceBiota.PropertiesSpellBook == null || !sourceBiota.PropertiesSpellBook.ContainsKey(value.Spell))
-                    context.BiotaPropertiesSpellBook.Remove(value);
+                foreach (var value in targetBiota.BiotaPropertiesSpellBook)
+                {
+                    if (sourceBiota.PropertiesSpellBook == null || !sourceBiota.PropertiesSpellBook.ContainsKey(value.Spell))
+                        context.BiotaPropertiesSpellBook.Remove(value);
+                }
             }
 
 

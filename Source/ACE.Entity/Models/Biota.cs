@@ -53,5 +53,11 @@ namespace ACE.Entity.Models
         public IDictionary<uint /* Character ID */, PropertiesAllegiance> PropertiesAllegiance { get; set; }
         public ICollection<PropertiesEnchantmentRegistry> PropertiesEnchantmentRegistry { get; set; }
         public IDictionary<uint /* Player GUID */, bool /* Storage */> HousePermissions { get; set; }
+
+        /// <summary>
+        /// True for a character whose spell book has not been read from the shard database yet.<para />
+        /// PropertiesSpellBook is null then, and a save leaves the character's spell rows as they are.
+        /// </summary>
+        public bool SpellBookNotLoaded { get; set; }
     }
 }
