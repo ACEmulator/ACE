@@ -96,7 +96,7 @@ namespace ACE.Server.Physics.BSP
 
         public TransitionState check_walkable(SpherePath path, Sphere checkPos, float scale)
         {
-            var validPos = new Sphere(checkPos);
+            var validPos = path.WorkingCopy(0, checkPos);
             return RootNode.hits_walkable(path, validPos, path.LocalSpaceZ) ? TransitionState.Collided : TransitionState.OK;
         }
 
@@ -113,7 +113,7 @@ namespace ACE.Server.Physics.BSP
                 return TransitionState.Collided;
             }
 
-            var validPos = new Sphere(checkPos);
+            var validPos = path.WorkingCopy(1, checkPos);
 
             if (!adjust_to_plane(validPos, curPos, hitPoly, contactPoint))
                 return TransitionState.Collided;
@@ -163,7 +163,7 @@ namespace ACE.Server.Physics.BSP
             if (path.Collide)
             {
                 var changed = false;
-                var validPos = new Sphere(localSphere);
+                var validPos = path.WorkingCopy(2, localSphere);
 
                 RootNode.find_walkable(path, validPos, ref hitPoly, movement, path.LocalSpaceZ, ref changed);
 
@@ -243,12 +243,12 @@ namespace ACE.Server.Physics.BSP
         {
             var path = transition.SpherePath;
 
-            var validPos = new Sphere(path.LocalSpaceSphere[0]);
+            var validPos = path.WorkingCopy(3, path.LocalSpaceSphere[0]);
             var rad = validPos.Radius;
 
             Sphere validPos_ = null;
             if (path.NumSphere > 1)
-                validPos_ = new Sphere(path.LocalSpaceSphere[1]);
+                validPos_ = path.WorkingCopy(4, path.LocalSpaceSphere[1]);
 
             var clearCell = true;
             if (path.BuildingCheck)
@@ -333,7 +333,7 @@ namespace ACE.Server.Physics.BSP
             var step_down_amount = -(path.StepDownAmt * path.WalkInterp);
 
             var movement = path.LocalSpaceZ * step_down_amount * (1.0f / scale);
-            var validPos = new Sphere(checkPos);
+            var validPos = path.WorkingCopy(5, checkPos);
             var changed = false;
             Polygon polyHit = null;
 

@@ -766,26 +766,24 @@ namespace ACE.Server.Physics.Animation
 
             var sp = SpherePath;
             sp.NumSphere = 0;
-            sp.LocalSphere.Clear();
+            sp.ReleaseSpheres();
             sp.LocalLowPoint = default;
-            sp.GlobalSphere.Clear();
             sp.GlobalLowPoint = default;
-            sp.LocalSpaceSphere.Clear();
             sp.LocalSpaceLowPoint = default;
-            sp.LocalSpaceCurrCenter.Clear();
-            sp.GlobalCurrCenter.Clear();
-            sp.LocalSpacePos.ObjCellID = 0;
-            sp.LocalSpacePos.Frame.Origin = Vector3.Zero;
-            sp.LocalSpacePos.Frame.Orientation = Quaternion.Identity;
+            ResetPosition(sp.LocalSpacePos);
             sp.LocalSpaceZ = default;
             sp.BeginCell = null;
             sp.BeginPos = null;
             sp.EndPos = null;
             sp.CurCell = null;
-            // CurPos, CheckPos and BackupCheckPos can be aliased (ValidatePlacement sets CurPos = CheckPos), so they are never reused
-            sp.CurPos = new Position();
-            sp.CheckPos = new Position();
-            sp.BackupCheckPos = new Position();
+            // CurPos can be CheckPos's object (ValidatePlacement sets CurPos = CheckPos). Then it gets its own again.
+            // Otherwise the three are kept: the path only ever copies into them, and nothing outside it keeps one.
+            if (ReferenceEquals(sp.CurPos, sp.CheckPos))
+                sp.CurPos = new Position();
+            else
+                ResetPosition(sp.CurPos);
+            ResetPosition(sp.CheckPos);
+            ResetPosition(sp.BackupCheckPos);
             sp.GlobalOffset = default;
             sp.StepUp = false;
             sp.StepUpNormal = default;
@@ -801,7 +799,8 @@ namespace ACE.Server.Physics.Animation
             sp.WalkableAllowance = 0;
             sp.WalkInterp = 0;
             sp.StepDownAmt = 0;
-            sp.WalkableCheckPos = new Sphere();
+            sp.WalkableCheckPos.Center = default;
+            sp.WalkableCheckPos.Radius = 0;
             sp.Walkable = null;
             sp.CheckWalkable = false;
             sp.WalkableUp = default;
@@ -812,6 +811,16 @@ namespace ACE.Server.Physics.Animation
             sp.NegCollisionNormal = default;
             sp.NegPolyHit = false;
             sp.PlacementAllowsSliding = true;
+        }
+
+        /// <summary>
+        /// Returns a position to the state of new Position()
+        /// </summary>
+        private static void ResetPosition(Position position)
+        {
+            position.ObjCellID = 0;
+            position.Frame.Origin = Vector3.Zero;
+            position.Frame.Orientation = Quaternion.Identity;
         }
 
         public TransitionState PlacementInsert()

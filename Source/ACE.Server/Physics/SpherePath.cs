@@ -58,6 +58,13 @@ namespace ACE.Server.Physics.Animation
         public bool NegPolyHit;                     // 138
         public bool PlacementAllowsSliding;         // 139
 
+        // A transition is pooled (Transition.Release), and these let it keep its small objects from one use to the next.
+        // Nothing outside the path holds a reference to any of them: they are only read and copied from.
+        private readonly Stack<Sphere> spareSpheres = new Stack<Sphere>();  // spheres the five lists are not using
+        private readonly Position walkablePos = new Position();             // WalkablePos, when there is one
+        private readonly Sphere walkCheckPos = new Sphere();                // CheckWalkables' copy
+        private readonly Sphere[] workingCopies = { new Sphere(), new Sphere(), new Sphere(), new Sphere(), new Sphere(), new Sphere() };
+
         public SpherePath()
         {
             LocalSpacePos = new Position();
@@ -91,16 +98,72 @@ namespace ACE.Server.Physics.Animation
             if (beginPos != null)
             {
                 InsertType = InsertType.Transition;
-                CurPos = new Position(beginPos);
+                SetCurPos(beginPos);
             }
             else
             {
                 InsertType = InsertType.Placement;
-                CurPos = new Position(endPos);
+                SetCurPos(endPos);
             }
 
             CurCell = beginCell;
             CacheGlobalCurrCenter();
+        }
+
+        private void SetCurPos(Position position)
+        {
+            // CurPos can be CheckPos's object (Transition.ValidatePlacement). Then it gets its own again.
+            // A null position still goes to the copy constructor, which reports it.
+            if (position == null || ReferenceEquals(CurPos, CheckPos))
+                CurPos = new Position(position);
+            else
+                CurPos.CopyFrom(position);
+        }
+
+        /// <summary>
+        /// A sphere as new Sphere() makes it, from the spare ones when there is one
+        /// </summary>
+        private Sphere TakeSphere()
+        {
+            if (spareSpheres.Count == 0)
+                return new Sphere();
+
+            var sphere = spareSpheres.Pop();
+            sphere.Center = default;
+            sphere.Radius = 0;
+            return sphere;
+        }
+
+        /// <summary>
+        /// A copy of a sphere for BSPTree to adjust. Each place that needs one has its own slot (0 to 5), so none finds its copy in use,
+        /// and the copy is good until that place asks again. Nothing keeps one.
+        /// </summary>
+        public Sphere WorkingCopy(int slot, Sphere sphere)
+        {
+            var copy = workingCopies[slot];
+            copy.Center = sphere.Center;
+            copy.Radius = sphere.Radius;
+            return copy;
+        }
+
+        /// <summary>
+        /// Empties the five sphere lists and keeps their spheres for the next use of this path
+        /// </summary>
+        public void ReleaseSpheres()
+        {
+            ReleaseSpheres(LocalSphere);
+            ReleaseSpheres(GlobalSphere);
+            ReleaseSpheres(LocalSpaceSphere);
+            ReleaseSpheres(LocalSpaceCurrCenter);
+            ReleaseSpheres(GlobalCurrCenter);
+        }
+
+        private void ReleaseSpheres(List<Sphere> spheres)
+        {
+            foreach (var sphere in spheres)
+                spareSpheres.Push(sphere);
+
+            spheres.Clear();
         }
 
         public void InitSphere(int numSphere, List<Sphere> spheres, float scale)
@@ -111,7 +174,12 @@ namespace ACE.Server.Physics.Animation
                 NumSphere = 2;
 
             for (var i = 0; i < NumSphere; i++)
-                LocalSphere.Add(new Sphere(spheres[i].Center * scale, spheres[i].Radius * scale));
+            {
+                var sphere = TakeSphere();
+                sphere.Center = spheres[i].Center * scale;
+                sphere.Radius = spheres[i].Radius * scale;
+                LocalSphere.Add(sphere);
+            }
 
             // are these inited elsewhere,
             // or should they be created here?
@@ -145,7 +213,7 @@ namespace ACE.Server.Physics.Animation
         public void CacheGlobalCurrCenter()
         {
             while (GlobalCurrCenter.Count < NumSphere)
-                GlobalCurrCenter.Add(new Sphere());
+                GlobalCurrCenter.Add(TakeSphere());
 
             for (var i = 0; i < NumSphere; i++)
                 GlobalCurrCenter[i].Center = CurPos.LocalToGlobal(LocalSphere[i].Center);
@@ -167,7 +235,7 @@ namespace ACE.Server.Physics.Animation
             else
             {
                 while (GlobalSphere.Count < NumSphere)
-                    GlobalSphere.Add(new Sphere());
+                    GlobalSphere.Add(TakeSphere());
 
                 for (var i = 0; i < NumSphere; i++)
                 {
@@ -183,10 +251,10 @@ namespace ACE.Server.Physics.Animation
             var invScale = 1.0f / scaleZ;
 
             while (LocalSpaceCurrCenter.Count < NumSphere)
-                LocalSpaceCurrCenter.Add(new Sphere());
+                LocalSpaceCurrCenter.Add(TakeSphere());
 
             while (LocalSpaceSphere.Count < NumSphere)
-                LocalSpaceSphere.Add(new Sphere());
+                LocalSpaceSphere.Add(TakeSphere());
 
             for (var i = 0; i < NumSphere; i++)
             {
@@ -210,7 +278,8 @@ namespace ACE.Server.Physics.Animation
         {
             if (Walkable == null) return true;
 
-            var walkCheckPos = new Sphere(WalkableCheckPos.Center, WalkableCheckPos.Radius * 0.5f);
+            walkCheckPos.Center = WalkableCheckPos.Center;
+            walkCheckPos.Radius = WalkableCheckPos.Radius * 0.5f;
             return Walkable.check_walkable(walkCheckPos, WalkableUp);
         }
 
@@ -300,16 +369,24 @@ namespace ACE.Server.Physics.Animation
 
         public void SetWalkable(Sphere sphere, Polygon poly, Vector3 zAxis, Position localPos, float scale)
         {
-            WalkableCheckPos = new Sphere(sphere);
+            SetWalkableCheckPos(sphere);
             Walkable = poly;
             WalkableUp = zAxis;
-            WalkablePos = new Position(localPos);
+            // a null position still goes to the copy constructor, which reports it
+            if (localPos == null)
+                WalkablePos = new Position(localPos);
+            else
+            {
+                walkablePos.CopyFrom(localPos);
+                WalkablePos = walkablePos;
+            }
             WalkableScale = scale;
         }
 
         public void SetWalkableCheckPos(Sphere sphere)
         {
-            WalkableCheckPos = new Sphere(sphere);
+            WalkableCheckPos.Center = sphere.Center;
+            WalkableCheckPos.Radius = sphere.Radius;
         }
 
         public TransitionState StepUpSlide(Transition transition)
