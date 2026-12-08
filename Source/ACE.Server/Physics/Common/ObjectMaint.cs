@@ -390,6 +390,43 @@ namespace ACE.Server.Physics.Common
             }
         }
 
+        [ThreadStatic]
+        private static HashSet<PhysicsObj> exceptObjects;
+
+        /// <summary>
+        /// The visible objects that are not in objs, as GetVisibleObjectsValues().Except(objs).ToList() gives them,
+        /// without the copy of the values and with a set that each thread keeps
+        /// </summary>
+        public List<PhysicsObj> GetVisibleObjectsValuesExcept(List<PhysicsObj> objs)
+        {
+            var set = exceptObjects ?? new HashSet<PhysicsObj>();
+            exceptObjects = null;
+
+            rwLock.EnterReadLock();
+            try
+            {
+                foreach (var obj in objs)
+                    set.Add(obj);
+
+                var results = new List<PhysicsObj>();
+
+                foreach (var obj in VisibleObjects.Values)
+                {
+                    if (set.Add(obj))
+                        results.Add(obj);
+                }
+
+                return results;
+            }
+            finally
+            {
+                rwLock.ExitReadLock();
+
+                set.Clear();
+                exceptObjects = set;
+            }
+        }
+
         public List<PhysicsObj> GetVisibleObjectsValuesWhere(Func<PhysicsObj, bool> predicate)
         {
             rwLock.EnterReadLock();
@@ -449,28 +486,66 @@ namespace ACE.Server.Physics.Common
         /// </summary>
         private List<PhysicsObj> GetVisibleObjects(EnvCell cell, VisibleObjectType type)
         {
-            var visibleObjs = new List<PhysicsObj>();
+            // Every object of the cell and of the cells it sees goes into this list before the filter, and the list
+            // goes nowhere else. Each thread keeps one. It is taken while in use, so a nested call makes its own.
+            var visibleObjs = cellObjects ?? new List<PhysicsObj>();
+            cellObjects = null;
 
-            // add objects from current cell
-            cell.AddObjectListTo(visibleObjs);
-
-            // add objects from visible cells
-            foreach (var envCell in cell.VisibleCells.Values)
+            try
             {
-                if (envCell != null)
-                    envCell.AddObjectListTo(visibleObjs);
-            }
+                // add objects from current cell
+                cell.AddObjectListTo(visibleObjs);
 
-            // if SeenOutside, add objects from outdoor landblock
-            if (cell.SeenOutside)
+                // add objects from visible cells
+                foreach (var envCell in cell.VisibleCells.Values)
+                {
+                    if (envCell != null)
+                        envCell.AddObjectListTo(visibleObjs);
+                }
+
+                // if SeenOutside, add objects from outdoor landblock
+                if (cell.SeenOutside)
+                {
+                    var outsideObjs = PhysicsObj.CurLandblock.GetServerObjects(true).Where(i => !(i.CurCell is EnvCell indoors) || indoors.SeenOutside);
+
+                    visibleObjs.AddRange(outsideObjs);
+                }
+
+                // The filter's results, each once and in their order, as Where(...).Distinct().ToList() gave them.
+                // The set that tells what was seen is one that each thread keeps, taken while in use.
+                var seen = seenObjects ?? new HashSet<PhysicsObj>();
+                seenObjects = null;
+
+                try
+                {
+                    var results = new List<PhysicsObj>();
+
+                    foreach (var obj in ApplyFilter(visibleObjs, type))
+                    {
+                        if (!obj.DatObject && obj.ID != PhysicsObj.ID && seen.Add(obj))
+                            results.Add(obj);
+                    }
+
+                    return results;
+                }
+                finally
+                {
+                    seen.Clear();
+                    seenObjects = seen;
+                }
+            }
+            finally
             {
-                var outsideObjs = PhysicsObj.CurLandblock.GetServerObjects(true).Where(i => !(i.CurCell is EnvCell indoors) || indoors.SeenOutside);
-
-                visibleObjs.AddRange(outsideObjs);
+                visibleObjs.Clear();
+                cellObjects = visibleObjs;
             }
-
-            return ApplyFilter(visibleObjs, type).Where(i => !i.DatObject && i.ID != PhysicsObj.ID).Distinct().ToList();
         }
+
+        [ThreadStatic]
+        private static List<PhysicsObj> cellObjects;
+
+        [ThreadStatic]
+        private static HashSet<PhysicsObj> seenObjects;
 
         public enum VisibleObjectType
         {

@@ -65,6 +65,21 @@ namespace ACE.Server.Physics.Animation
         private readonly Sphere walkCheckPos = new Sphere();                // CheckWalkables' copy
         private readonly Sphere[] workingCopies = { new Sphere(), new Sphere(), new Sphere(), new Sphere(), new Sphere(), new Sphere() };
 
+        private readonly Stack<CylSphere> spareCylSpheres = new Stack<CylSphere>();
+
+        /// <summary>
+        /// A CylSphere for CylSphere.IntersectsSphere to fill. Give it back with ReleaseCylSphere.
+        /// </summary>
+        public CylSphere TakeCylSphere()
+        {
+            return spareCylSpheres.Count > 0 ? spareCylSpheres.Pop() : new CylSphere();
+        }
+
+        public void ReleaseCylSphere(CylSphere cylSphere)
+        {
+            spareCylSpheres.Push(cylSphere);
+        }
+
         public SpherePath()
         {
             LocalSpacePos = new Position();

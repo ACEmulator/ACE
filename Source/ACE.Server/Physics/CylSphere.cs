@@ -348,10 +348,21 @@ namespace ACE.Server.Physics
             path.LocalSpacePos.ObjCellID = pos.ObjCellID;
             path.LocalSpacePos.Frame.Origin = pos.Frame.Origin;
             path.LocalSpacePos.Frame.Orientation = pos.Frame.Orientation;
-            var global_cylsphere = new CylSphere(LowPoint, Height, Radius, scale);
-            global_cylsphere.LowPoint = path.CheckPos.LocalToGlobal(pos, global_cylsphere.LowPoint);
+            // A working copy, scaled and in global space. The path keeps them: this runs for every cylinder a move
+            // comes near. A step up or down below runs the transition again and asks for another one meanwhile.
+            var global_cylsphere = path.TakeCylSphere();
+            global_cylsphere.LowPoint = path.CheckPos.LocalToGlobal(pos, LowPoint * scale);
+            global_cylsphere.Height = Height * scale;
+            global_cylsphere.Radius = Radius * scale;
 
-            return global_cylsphere.IntersectsSphere(transition);
+            try
+            {
+                return global_cylsphere.IntersectsSphere(transition);
+            }
+            finally
+            {
+                path.ReleaseCylSphere(global_cylsphere);
+            }
         }
 
         /// <summary>
