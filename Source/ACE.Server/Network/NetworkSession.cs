@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 
 using Microsoft.Extensions.Logging;
 
@@ -43,6 +44,15 @@ namespace ACE.Server.Network
         private ConcurrentDictionary<uint, ClientPacket> outOfOrderPackets = new ConcurrentDictionary<uint, ClientPacket>();
         private ConcurrentDictionary<uint, MessageBuffer> partialFragments = new ConcurrentDictionary<uint, MessageBuffer>();
         private ConcurrentDictionary<uint, ClientMessage> outOfOrderFragments = new ConcurrentDictionary<uint, ClientMessage>();
+
+        /// <summary>
+        /// The most fragments a session holds for messages it cannot handle yet: split messages with fragments still to come, and complete messages that wait for an earlier one.<para />
+        /// A client with a backlog sends its oldest message first and the others newest first, so the whole backlog waits here until its last packet arrives.
+        /// The largest in the retail captures is 2,257 messages, requests for dat files.
+        /// </summary>
+        private const int MaxHeldFragments = 16384;
+
+        private int heldFragments;
 
         private DateTime nextSend = DateTime.UtcNow;
 
@@ -540,6 +550,14 @@ namespace ACE.Server.Network
             if (packetLog.IsEnabled(LogLevel.Debug))
                 packetLog.LogDebug("[{LoggingIdentifier}] Processing fragment {Sequence}", session.LoggingIdentifier, fragment.Header.Sequence);
 
+            // This message was handled already, or it is complete and waits for its turn. A message of 0 fragments would never be complete.
+            if (fragment.Header.Sequence <= lastReceivedFragmentSequence || fragment.Header.Count == 0 || outOfOrderFragments.ContainsKey(fragment.Header.Sequence))
+            {
+                if (packetLog.IsEnabled(LogLevel.Debug))
+                    packetLog.LogDebug("[{LoggingIdentifier}] Fragment {Sequence} is not needed, lastReceivedFragmentSequence = {LastReceivedFragmentSequence}", session.LoggingIdentifier, fragment.Header.Sequence, lastReceivedFragmentSequence);
+                return;
+            }
+
             ClientMessage message = null;
 
             // Check if this fragment is split
@@ -552,7 +570,10 @@ namespace ACE.Server.Network
                 if (partialFragments.TryGetValue(fragment.Header.Sequence, out var buffer))
                 {
                     // Existing buffer, add this to it and check if we are finally complete.
-                    buffer.AddFragment(fragment);
+                    if (!TryHoldFragments(1))
+                        return;
+                    if (!buffer.AddFragment(fragment))
+                        Interlocked.Decrement(ref heldFragments);
                     if (packetLog.IsEnabled(LogLevel.Debug))
                         packetLog.LogDebug("[{LoggingIdentifier}] Added fragment {Sequence} to existing buffer. Buffer at {Count} of {TotalFragments}", session.LoggingIdentifier, fragment.Header.Sequence, buffer.Count, buffer.TotalFragments);
                     if (buffer.Complete)
@@ -561,13 +582,15 @@ namespace ACE.Server.Network
                         if (packetLog.IsEnabled(LogLevel.Debug))
                             packetLog.LogDebug("[{LoggingIdentifier}] Buffer {Sequence} is complete", session.LoggingIdentifier, buffer.Sequence);
                         message = buffer.TryGetMessage();
-                        MessageBuffer removed = null;
-                        partialFragments.TryRemove(fragment.Header.Sequence, out removed);
+                        if (partialFragments.TryRemove(fragment.Header.Sequence, out _))
+                            Interlocked.Add(ref heldFragments, -buffer.Count);
                     }
                 }
                 else
                 {
                     // No existing buffer, so add a new one for this fragment sequence.
+                    if (!TryHoldFragments(1))
+                        return;
                     if (packetLog.IsEnabled(LogLevel.Debug))
                         packetLog.LogDebug("[{LoggingIdentifier}] Creating new buffer {Sequence} for this split fragment", session.LoggingIdentifier, fragment.Header.Sequence);
                     var newBuffer = new MessageBuffer(fragment.Header.Sequence, fragment.Header.Count);
@@ -602,9 +625,35 @@ namespace ACE.Server.Network
                 {
                     if (packetLog.IsEnabled(LogLevel.Debug))
                         packetLog.LogDebug("[{LoggingIdentifier}] Fragment {Sequence} is early, lastReceivedFragmentSequence = {LastReceivedFragmentSequence}", session.LoggingIdentifier, fragment.Header.Sequence, lastReceivedFragmentSequence);
-                    outOfOrderFragments.TryAdd(fragment.Header.Sequence, message);
+                    if (TryHoldFragments(FragmentsHeldBy(message)))
+                        outOfOrderFragments.TryAdd(fragment.Header.Sequence, message);
                 }
             }
+        }
+
+        /// <summary>
+        /// What a complete message counts as while it waits: the fragments its data would fill
+        /// </summary>
+        private static int FragmentsHeldBy(ClientMessage message)
+        {
+            return (int)((message.Data.Length + PacketFragment.MaxFragmentDataSize - 1) / PacketFragment.MaxFragmentDataSize);
+        }
+
+        /// <summary>
+        /// Counts fragments that are about to be held. False when that would be more than MaxHeldFragments: they are not to be kept, and the session is terminated.
+        /// </summary>
+        private bool TryHoldFragments(int count)
+        {
+            if (Interlocked.Add(ref heldFragments, count) <= MaxHeldFragments)
+                return true;
+
+            Interlocked.Add(ref heldFragments, -count);
+
+            // Terminate() starts the time a session is given to send its last packets, so it is called once
+            if (session.PendingTermination == null)
+                session.Terminate(SessionTerminationReason.AbnormalSequenceReceived, extraReason: $"more than {MaxHeldFragments} fragments held for messages that could not be handled yet");
+
+            return false;
         }
 
         /// <summary>
@@ -637,6 +686,8 @@ namespace ACE.Server.Network
         {
             while (outOfOrderFragments.TryRemove(lastReceivedFragmentSequence + 1, out var message))
             {
+                Interlocked.Add(ref heldFragments, -FragmentsHeldBy(message));
+
                 if (packetLog.IsEnabled(LogLevel.Debug))
                     packetLog.LogDebug("[{LoggingIdentifier}] Ready to handle out of order fragment {ExpectedSequence}", session.LoggingIdentifier, lastReceivedFragmentSequence + 1);
                 HandleFragment(message);

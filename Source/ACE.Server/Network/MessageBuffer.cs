@@ -19,15 +19,21 @@ namespace ACE.Server.Network
             TotalFragments = totalFragments;
         }
 
-        public void AddFragment(ClientPacketFragment fragment)
+        /// <summary>
+        /// False when the fragment is not kept: the message is complete, or it has a fragment with this index already
+        /// </summary>
+        public bool AddFragment(ClientPacketFragment fragment)
         {
             lock (fragments)
             {
                 if (!Complete && fragments.All(x => x.Header.Index != fragment.Header.Index))
                 {
                     fragments.Add(fragment);
+                    return true;
                 }
             }
+
+            return false;
         }
 
         /// <summary>
