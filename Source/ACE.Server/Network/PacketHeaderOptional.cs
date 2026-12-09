@@ -1,3 +1,5 @@
+using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -19,12 +21,116 @@ namespace ACE.Server.Network
         public ushort FlowInterval { get; private set; }
 
         private PacketHeader Header { get; set; }
-        private MemoryStream headerBytes = new MemoryStream();
+
+        /// <summary>
+        /// The bytes read through a BinaryReader, kept for CalculateHash32
+        /// </summary>
+        private MemoryStream headerBytes;
+
+        /// <summary>
+        /// Set when the header was read straight from a buffer, which keeps no copy of the bytes
+        /// </summary>
+        private uint hash32;
+
+        /// <summary>
+        /// Reads the optional header straight from the bytes of a packet: no stream, no reader and no copy.<para />
+        /// It does not read LoginRequest, WorldLoginRequest and ConnectResponse. A packet with one of those goes through the BinaryReader overload, which leaves the reader at their data.
+        /// </summary>
+        internal void Unpack(byte[] buffer, int offset, int length, PacketHeader header)
+        {
+            Header = header;
+
+            var data = new ReadOnlySpan<byte>(buffer, offset, length);
+            int position = 0;
+
+            if (header.HasFlag(PacketHeaderFlags.ServerSwitch)) // 0x100
+            {
+                // As BinaryReader.ReadBytes does, take what is there
+                position = Math.Min(position + 8, data.Length);
+            }
+
+            if (header.HasFlag(PacketHeaderFlags.RequestRetransmit)) // 0x1000
+            {
+                if (data.Length < position + 4) { IsValid = false; return; }
+                uint retransmitCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(position));
+                position += 4;
+                RetransmitData = new List<uint>();
+                for (uint i = 0u; i < retransmitCount; i++)
+                {
+                    if (data.Length < position + 4) { IsValid = false; return; }
+                    RetransmitData.Add(BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(position)));
+                    position += 4;
+                }
+            }
+
+            if (header.HasFlag(PacketHeaderFlags.RejectRetransmit)) // 0x2000
+            {
+                if (data.Length < position + 4) { IsValid = false; return; }
+                uint count = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(position));
+                position += 4;
+                for (int i = 0; i < count; i++)
+                {
+                    if (data.Length < position + 4) { IsValid = false; return; }
+                    position += 4;
+                }
+            }
+
+            if (header.HasFlag(PacketHeaderFlags.AckSequence)) // 0x4000
+            {
+                if (data.Length < position + 4) { IsValid = false; return; }
+                AckSequence = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(position));
+                position += 4;
+            }
+
+            if (header.HasFlag(PacketHeaderFlags.NetError)) // 0x100000
+            {
+                if (data.Length < position + 8) { IsValid = false; return; }
+                position += 8;
+            }
+
+            if (header.HasFlag(PacketHeaderFlags.NetErrorDisconnect)) // 0x200000
+            {
+                if (data.Length < position + 8) { IsValid = false; return; }
+                position += 8;
+            }
+
+            if (header.HasFlag(PacketHeaderFlags.CICMDCommand)) // 0x400000
+            {
+                if (data.Length < position + 8) { IsValid = false; return; }
+                position += 8;
+            }
+
+            if (header.HasFlag(PacketHeaderFlags.TimeSync)) // 0x1000000
+            {
+                if (data.Length < position + 8) { IsValid = false; return; }
+                TimeSynch = BinaryPrimitives.ReadDoubleLittleEndian(data.Slice(position));
+                position += 8;
+            }
+
+            if (header.HasFlag(PacketHeaderFlags.EchoRequest)) // 0x2000000
+            {
+                if (data.Length < position + 4) { IsValid = false; return; }
+                EchoRequestClientTime = BinaryPrimitives.ReadSingleLittleEndian(data.Slice(position));
+                position += 4;
+            }
+
+            if (header.HasFlag(PacketHeaderFlags.Flow)) // 0x8000000
+            {
+                if (data.Length < position + 6) { IsValid = false; return; }
+                FlowBytes = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(position));
+                FlowInterval = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(position + 4));
+                position += 6;
+            }
+
+            Size = (uint)position;
+            hash32 = Hash32.Calculate(buffer, offset, position);
+        }
 
         public void Unpack(BinaryReader reader, PacketHeader header)
         {
             Header = header;
             Size = (uint)reader.BaseStream.Position;
+            headerBytes ??= new MemoryStream();
             BinaryWriter writer = new BinaryWriter(headerBytes);
 
             if (header.HasFlag(PacketHeaderFlags.ServerSwitch)) // 0x100
@@ -140,6 +246,9 @@ namespace ACE.Server.Network
 
         public uint CalculateHash32()
         {
+            if (headerBytes == null)
+                return hash32;
+
             var bytes = headerBytes.GetBuffer();
 
             return Hash32.Calculate(bytes, (int)headerBytes.Length);
