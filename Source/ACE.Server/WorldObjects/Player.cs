@@ -650,9 +650,18 @@ namespace ACE.Server.WorldObjects
             ForcedLogOffRequested = false;
         }
 
+        private bool logoutFinalized;
+
         private void FinalizeLogout()
         {
             PlayerManager.RemovePlayerFromFinalLogoffQueue(this);
+
+            // A player can get here twice: after a death early in the logout, and when its session is dropped after a forced logoff.
+            if (logoutFinalized)
+                return;
+
+            logoutFinalized = true;
+
             CurrentLandblock?.RemoveWorldObject(Guid, false);
             SetPropertiesAtLogOut();
             SavePlayerToDatabase();

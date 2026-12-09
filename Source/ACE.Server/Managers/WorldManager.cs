@@ -17,6 +17,7 @@ using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.WorldObjects;
 using ACE.Server.Network;
+using ACE.Server.Network.Enum;
 using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Managers;
@@ -114,6 +115,15 @@ namespace ACE.Server.Managers
 
         private static void DoPlayerEnterWorld(Session session, Character character, Biota playerBiota, PossessedBiotas possessedBiotas)
         {
+            // CharacterEnterWorld accepted this request before the shutdown began, and the character's possessions have been loading since.
+            // The shutdown logs the players off only once, so a character that came online now would stay in the world until the log off failsafe.
+            if (ServerManager.ShutdownInProgress)
+            {
+                session.SendCharacterError(CharacterError.LogonServerFull);
+                session.State = SessionState.AuthConnected;
+                return;
+            }
+
             Player player;
 
             Player.HandleNoLogLandblock(playerBiota, out var playerLoggedInOnNoLogLandblock);
