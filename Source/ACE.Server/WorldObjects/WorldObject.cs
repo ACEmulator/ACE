@@ -945,7 +945,7 @@ namespace ACE.Server.WorldObjects
                 var rawState = new Physics.Animation.RawMotionState();
                 rawState.ForwardCommand = 0;    // always 0? must be this for monster sleep animations (skeletons, golems)
                                                 // else the monster will immediately wake back up..
-                rawState.CurrentHoldKey = HoldKey.Run;
+                rawState.CurrentHoldKey = motionInterp.RawState.CurrentHoldKey;
                 rawState.CurrentStyle = (uint)motionCommand;
 
                 if (!PhysicsObj.IsMovingOrAnimating)
