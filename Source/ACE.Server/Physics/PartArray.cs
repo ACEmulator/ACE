@@ -324,14 +324,19 @@ namespace ACE.Server.Physics
             for (var i = 0; i < NumParts; i++)
                 Parts.Add(null);
 
-            if (Setup.Parts == null) return true;
+            // A simple setup (one mesh) carries its one part. A setup from the dat lists its parts by id.
+            // A particle setup has neither, and its parts stay null.
+            var partIDs = Setup.PartIDs;
+            var fromIDs = Setup.Parts == null && partIDs.Count == NumParts;
+
+            if (Setup.Parts == null && !fromIDs) return true;
 
             // does this need to be pre-initialized /
             // can this part fail?
             var created = 0;
             for (var i = 0; i < NumParts; i++)
             {
-                Parts[i] = PhysicsPart.MakePhysicsPart(Setup.Parts[i]);
+                Parts[i] = fromIDs ? PhysicsPart.MakePhysicsPart(partIDs[i]) : PhysicsPart.MakePhysicsPart(Setup.Parts[i]);
                 if (Parts[i] == null)
                     break;
 

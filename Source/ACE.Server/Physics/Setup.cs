@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -57,9 +58,7 @@ namespace ACE.Server.Physics
             //AllowFreeHeading = setupModel.AllowFreeHeading;
             //HasPhysicsBSP = setupModel.HasPhysicsBSP;
             //PartIDs = setupModel.Parts;
-            Parts = new List<PhysicsPart>();
-            foreach (var partID in PartIDs)
-                Parts.Add(new PhysicsPart(partID));     // physicspart = static gfxobj + dynamic placement
+            // No Parts here: PartArray.InitParts makes the parts from PartIDs.
             //ParentIndex = setupModel.ParentIndex;
             //DefaultScale = setupModel.DefaultScale;
             //HoldingLocations = setupModel.HoldingLocations;
@@ -88,9 +87,16 @@ namespace ACE.Server.Physics
             NumSphere = Sphere != null ? Sphere.Count : 0;
         }
 
+        // One Setup for each setup id, shared by every PartArray that uses it. Nothing writes to a Setup from the dat
+        // after its constructor, and it has no parts of its own: PartArray.InitParts makes them.
+        private static readonly ConcurrentDictionary<uint, Setup> setups = new ConcurrentDictionary<uint, Setup>();
+
         public static Setup Get(uint setupID)
         {
-            return new Setup(DBObj.GetSetup(setupID));
+            if (!setups.TryGetValue(setupID, out var setup))
+                setup = setups.GetOrAdd(setupID, new Setup(DBObj.GetSetup(setupID)));
+
+            return setup;
         }
 
         public LocationType GetHoldingLocation(int location_idx)
