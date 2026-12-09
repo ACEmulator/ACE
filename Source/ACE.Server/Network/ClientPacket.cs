@@ -32,15 +32,29 @@ namespace ACE.Server.Network
                 if (Header.Size > bufferSize - PacketHeader.HeaderSize)
                     return false;
 
-                Data = new MemoryStream(buffer, PacketHeader.HeaderSize, Header.Size, false, true);
-                DataReader = new BinaryReader(Data);
-                HeaderOptional.Unpack(DataReader, Header);
+                // The packets of the handshake carry data that the Packets/PacketInbound classes read on through DataReader
+                if (Header.HasFlag(PacketHeaderFlags.LoginRequest | PacketHeaderFlags.WorldLoginRequest | PacketHeaderFlags.ConnectResponse))
+                    return UnpackWithReader(buffer);
+
+                // Every other packet is read straight from the buffer: Data and DataReader stay null
+                HeaderOptional.Unpack(buffer, PacketHeader.HeaderSize, Header.Size, Header);
 
                 if (!HeaderOptional.IsValid)
                     return false;
 
-                if (!ReadFragments())
-                    return false;
+                if (Header.HasFlag(PacketHeaderFlags.BlobFragments))
+                {
+                    var offset = PacketHeader.HeaderSize + (int)HeaderOptional.Size;
+                    var end = PacketHeader.HeaderSize + Header.Size;
+
+                    while (offset != end)
+                    {
+                        var fragment = new ClientPacketFragment();
+                        if (!fragment.Unpack(buffer, ref offset, end)) return false;
+
+                        Fragments.Add(fragment);
+                    }
+                }
 
                 return true;
             }
@@ -50,6 +64,21 @@ namespace ACE.Server.Network
 
                 return false;
             }
+        }
+
+        private bool UnpackWithReader(byte[] buffer)
+        {
+            Data = new MemoryStream(buffer, PacketHeader.HeaderSize, Header.Size, false, true);
+            DataReader = new BinaryReader(Data);
+            HeaderOptional.Unpack(DataReader, Header);
+
+            if (!HeaderOptional.IsValid)
+                return false;
+
+            if (!ReadFragments())
+                return false;
+
+            return true;
         }
 
         private bool ReadFragments()
