@@ -152,12 +152,18 @@ namespace ACE.Server.Managers
                 {
                     playerLogoffStart = DateTime.UtcNow;
                     log.LogWarning("5 minute log off failsafe reached and there are {PlayerCount} player{PlayerPlural} still online.", playerCount, (playerCount > 1 ? "s" : ""));
-                    foreach (var player in PlayerManager.GetAllOnline())
+
+                    // A forced logoff changes the player's landblock and the player lists, so it runs where every other logout runs: on the world thread.
+                    WorldManager.EnqueueAction(new ActionEventDelegate(() =>
                     {
-                        log.LogWarning("Player {Name} (0x{Guid}) appears to be stuck in world and unable to log off normally. Requesting Forced Logoff...", player.Name, player.Guid);
-                        player.ForcedLogOffRequested = true;
-                        player.ForceLogoff();
-                    }    
+                        foreach (var player in PlayerManager.GetAllOnline())
+                        {
+                            log.LogWarning("Player {Name} (0x{Guid}) appears to be stuck in world and unable to log off normally. IsLoggingOut: {IsLoggingOut}, IsInDeathProcess: {IsInDeathProcess}, CurrentLandblock: {CurrentLandblock}, CharacterSaveFailed: {CharacterSaveFailed}, BiotaSaveFailed: {BiotaSaveFailed}. Requesting Forced Logoff...",
+                                player.Name, player.Guid, player.IsLoggingOut, player.IsInDeathProcess, player.CurrentLandblock != null ? $"0x{player.CurrentLandblock.Id}" : "none", player.CharacterSaveFailed, player.BiotaSaveFailed);
+                            player.ForcedLogOffRequested = true;
+                            player.ForceLogoff();
+                        }
+                    }));
                 }
             }
 
