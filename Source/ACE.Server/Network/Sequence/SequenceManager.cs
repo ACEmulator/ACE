@@ -9,6 +9,22 @@ namespace ACE.Server.Network.Sequence
     {
         private readonly Dictionary<uint, ISequence> sequenceList = new Dictionary<uint, ISequence>();
 
+        /// <summary>
+        /// The current value of a sequence that is a UShortSequence, without the byte array that GetCurrentSequence() makes
+        /// </summary>
+        public ushort GetCurrentSequenceValue(SequenceType type)
+        {
+            return ((UShortSequence)GetSequence(type, 0)).CurrentValue;
+        }
+
+        /// <summary>
+        /// The next value of a sequence that is a UShortSequence, without the byte array that GetNextSequence() makes
+        /// </summary>
+        public ushort GetNextSequenceValue(SequenceType type)
+        {
+            return ((UShortSequence)GetSequence(type, 0)).NextValue;
+        }
+
         public byte[] GetCurrentSequence(SequenceType type)
         {
             return GetSequence(type, 0).CurrentBytes;
