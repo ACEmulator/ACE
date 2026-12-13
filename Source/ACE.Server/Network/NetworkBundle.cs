@@ -12,6 +12,8 @@ namespace ACE.Server.Network
 
         public bool HasMoreMessages => messages.Count > 0;
 
+        public int MessageCount => messages.Count;
+
         private Queue<GameMessage> messages = new Queue<GameMessage>();
 
         private float clientTime = -1f;
@@ -66,6 +68,22 @@ namespace ACE.Server.Network
         public GameMessage Dequeue()
         {
             return messages.Dequeue();
+        }
+
+        /// <summary>
+        /// Makes the bundle as a new one is, so that it can be used again
+        /// </summary>
+        public void Reset()
+        {
+            messages.Clear();
+
+            propChanged = false;
+            clientTime = -1f;
+            ClientTimeReceived = 0;
+            timeSync = false;
+            ackSeq = false;
+            EncryptedChecksum = false;
+            CurrentSize = 0;
         }
     }
 }
