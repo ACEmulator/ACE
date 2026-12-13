@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 
 namespace ACE.Server.Network.GameMessages
 {
@@ -8,9 +9,53 @@ namespace ACE.Server.Network.GameMessages
 
         public GameMessageGroup Group { get; private set; }
 
-        public System.IO.MemoryStream Data { get; private set; }
+        /// <summary>
+        /// The whole message, when it was built before the constructor ran. Such a message has no stream and no writer until Data or Writer is read.<para />
+        /// Once the stream exists it is the message, because it can be written to.
+        /// </summary>
+        private readonly byte[] builtData;
 
-        protected System.IO.BinaryWriter Writer { get; private set; }
+        private System.IO.MemoryStream data;
+
+        private System.IO.BinaryWriter writer;
+
+        public System.IO.MemoryStream Data
+        {
+            get => data ?? CreateData();
+            private set => data = value;
+        }
+
+        protected System.IO.BinaryWriter Writer
+        {
+            get => writer ?? CreateWriter();
+            private set => writer = value;
+        }
+
+        /// <summary>
+        /// The message's length in bytes. The send path reads this and DataBuffer, which make no stream for a message that has none.
+        /// </summary>
+        internal int DataLength
+        {
+            get
+            {
+                var stream = data;
+
+                return stream != null ? (int)stream.Length : builtData.Length;
+            }
+        }
+
+        /// <summary>
+        /// The array that holds the message, from its first element. It can be longer than DataLength.
+        /// </summary>
+        internal byte[] DataBuffer
+        {
+            get
+            {
+                var stream = data;
+
+                return stream != null ? stream.GetBuffer() : builtData;
+            }
+        }
 
         protected GameMessage(GameMessageOpcode opCode, GameMessageGroup group)
         {
@@ -44,6 +89,70 @@ namespace ACE.Server.Network.GameMessages
 
             if (Opcode != GameMessageOpcode.None)
                 Writer.Write((uint)Opcode);
+        }
+
+        /// <summary>
+        /// For a message that is built before its constructor runs, with StartBuild and FinishBuild. That saves the stream and the writer of its own, and its array is no longer than the message.
+        /// </summary>
+        /// <param name="data">The whole message, the opcode included. The message keeps the array, so it must not change afterwards.</param>
+        protected GameMessage(GameMessageOpcode opCode, GameMessageGroup group, byte[] data)
+        {
+            ArgumentNullException.ThrowIfNull(data);
+
+            Opcode = opCode;
+
+            Group = group;
+
+            builtData = data;
+        }
+
+        [ThreadStatic]
+        private static System.IO.BinaryWriter buildWriter;
+
+        /// <summary>
+        /// Returns the thread's writer for building a message, empty but for the opcode. Write the message with it and pass FinishBuild's array to the constructor that takes one.
+        /// </summary>
+        protected static System.IO.BinaryWriter StartBuild(GameMessageOpcode opCode)
+        {
+            // The writer is out of its slot while a build has it, so a message built during that build gets another.
+            var writer = buildWriter ?? new System.IO.BinaryWriter(new System.IO.MemoryStream(256));
+            buildWriter = null;
+
+            writer.BaseStream.SetLength(0);
+
+            if (opCode != GameMessageOpcode.None)
+                writer.Write((uint)opCode);
+
+            return writer;
+        }
+
+        /// <summary>
+        /// Returns what was written since StartBuild, in an array of its length, and takes the writer back.
+        /// </summary>
+        protected static byte[] FinishBuild(System.IO.BinaryWriter writer)
+        {
+            var data = ((System.IO.MemoryStream)writer.BaseStream).ToArray();
+
+            buildWriter = writer;
+
+            return data;
+        }
+
+        private System.IO.MemoryStream CreateData()
+        {
+            // As the other constructors leave a stream: the message in it, the position at its end, and able to grow.
+            var stream = new System.IO.MemoryStream(builtData.Length);
+            stream.Write(builtData, 0, builtData.Length);
+
+            // A message queued to several sessions can get here on two threads at once. Both must get the same stream.
+            return Interlocked.CompareExchange(ref data, stream, null) ?? stream;
+        }
+
+        private System.IO.BinaryWriter CreateWriter()
+        {
+            var created = new System.IO.BinaryWriter(Data);
+
+            return Interlocked.CompareExchange(ref writer, created, null) ?? created;
         }
     }
 }

@@ -59,7 +59,7 @@ namespace ACE.Server.Network
 
         public void Enqueue(GameMessage message)
         {
-            CurrentSize += (int)message.Data.Length;
+            CurrentSize += message.DataLength;
             messages.Enqueue(message);
         }
 

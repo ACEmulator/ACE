@@ -6,11 +6,19 @@ namespace ACE.Server.Network.GameMessages.Messages
     public class GameMessageScript : GameMessage
     {
         public GameMessageScript(ObjectGuid guid, PlayScript scriptId, float speed = 1.0f)
-            : base(GameMessageOpcode.PlayEffect, GameMessageGroup.SmartboxQueue, 16)
+            : base(GameMessageOpcode.PlayEffect, GameMessageGroup.SmartboxQueue, Build(guid, scriptId, speed))
         {
-            Writer.WriteGuid(guid);
-            Writer.Write((uint)scriptId);
-            Writer.Write(speed);
+        }
+
+        private static byte[] Build(ObjectGuid guid, PlayScript scriptId, float speed)
+        {
+            var writer = StartBuild(GameMessageOpcode.PlayEffect);
+
+            writer.WriteGuid(guid);
+            writer.Write((uint)scriptId);
+            writer.Write(speed);
+
+            return FinishBuild(writer);
         }
     }
 }
