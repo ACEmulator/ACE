@@ -222,6 +222,29 @@ namespace ACE.Server.WorldObjects
             return (int)timeToExpiration.TotalSeconds;
         }
 
+        /// <summary>
+        /// For an object that is not a Creature: whether UpdateObjectPhysics() gets past its early returns.<para />
+        /// Landblock.TickPhysics() calls UpdateObjectPhysics() for such an object only while this is true, so the two must agree.
+        /// </summary>
+        public bool PhysicsCanNeedUpdate()
+        {
+            var physicsObj = PhysicsObj;
+
+            if (physicsObj == null || !physicsObj.is_active())
+                return false;
+
+            return (physicsObj.State & PhysicsState.Missile) != 0 || physicsObj.IsAnimating || physicsObj.InitialUpdates <= 1;
+        }
+
+        /// <summary>
+        /// To be called whenever PhysicsCanNeedUpdate() can have become true:
+        /// when the PhysicsObj becomes active, starts animating or becomes a missile.
+        /// </summary>
+        public void QueuePhysicsWakeUp()
+        {
+            CurrentLandblock?.QueuePhysicsWakeUp(this);
+        }
+
         private int slowUpdateObjectPhysicsHits;
 
         /// <summary>

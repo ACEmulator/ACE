@@ -972,7 +972,12 @@ namespace ACE.Server.WorldObjects
             if (PhysicsObj != null)
             {
                 if (value.HasValue && value.Value)
+                {
                     PhysicsObj.State |= state;
+
+                    if ((state & PhysicsState.Missile) != 0)
+                        QueuePhysicsWakeUp();
+                }
                 else
                     PhysicsObj.State &= ~state;   // default to false for null, should get real physics default for this field
             }

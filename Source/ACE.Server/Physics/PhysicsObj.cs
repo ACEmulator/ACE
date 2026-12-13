@@ -53,7 +53,22 @@ namespace ACE.Server.Physics
         public int NumShadowObjects;
         public Dictionary<uint, ShadowObj> ShadowObjects;
         public PhysicsState State;
-        public TransientStateFlags TransientState;
+
+        public TransientStateFlags TransientState
+        {
+            get => transientState;
+            set
+            {
+                var activated = (value & ~transientState & TransientStateFlags.Active) != 0;
+
+                transientState = value;
+
+                if (activated)
+                    WakeWorldObject();
+            }
+        }
+        private TransientStateFlags transientState;
+
         public float Elasticity;
         public float Translucency;
         public float TranslucencyOriginal;
@@ -91,7 +106,35 @@ namespace ACE.Server.Physics
         /// <summary>
         /// This is managed by MovementManager.MotionInterpreter, and should not be updated anywhere else.
         /// </summary>
-        public bool IsAnimating;
+        public bool IsAnimating
+        {
+            get => isAnimating;
+            set
+            {
+                var started = value && !isAnimating;
+
+                isAnimating = value;
+
+                if (started)
+                    WakeWorldObject();
+            }
+        }
+        private bool isAnimating;
+
+        /// <summary>
+        /// Landblock.TickPhysics() updates an object that is not a Creature only while it can need an update.<para />
+        /// Becoming active and starting to animate are two of the ways such an object comes to need one again.
+        /// </summary>
+        private void WakeWorldObject()
+        {
+            var weenieObj = WeenieObj;
+
+            // A Creature is updated on every tick
+            if (weenieObj == null || weenieObj.IsCreature)
+                return;
+
+            weenieObj.WorldObject?.QueuePhysicsWakeUp();
+        }
 
         // this is used by the 1991 branch to determine when physics updates need to be run
         public bool IsMovingOrAnimating => IsAnimating || !PartArray.Sequence.is_first_cyclic() || CachedVelocity != Vector3.Zero || Velocity != Vector3.Zero ||

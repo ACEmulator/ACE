@@ -78,6 +78,16 @@ namespace ACE.Server.Entity
         private readonly Dictionary<ObjectGuid, WorldObject> pendingAdditions = new Dictionary<ObjectGuid, WorldObject>();
         private readonly List<ObjectGuid> pendingRemovals = new List<ObjectGuid>();
 
+        // The objects that TickPhysics() updates.
+        // A Creature is in physicsCreatures for as long as it is in worldObjects.
+        // Any other object is in physicsActiveObjects only while WorldObject.PhysicsCanNeedUpdate() is true for it:
+        // it is put there when it is added to the landblock and when it wakes up, see QueuePhysicsWakeUp().
+        private readonly List<Creature> physicsCreatures = new List<Creature>();
+        private readonly HashSet<WorldObject> physicsActiveObjects = new HashSet<WorldObject>(ReferenceEqualityComparer.Instance);
+        private readonly List<WorldObject> physicsInactiveObjects = new List<WorldObject>();
+        private readonly List<WorldObject> pendingPhysicsWakeUps = new List<WorldObject>(); // A wake-up can come from any thread: lock (pendingPhysicsWakeUps)
+        private volatile bool hasPendingPhysicsWakeUps;
+
         // Cache used for Tick efficiency
         private readonly List<Player> players = new List<Player>();
         private readonly LinkedList<Creature> sortedCreaturesByNextTick = new LinkedList<Creature>();
@@ -397,6 +407,10 @@ namespace ACE.Server.Entity
         /// </summary>
         public void TickPhysics(double portalYearTicks, ConcurrentBag<WorldObject> movedObjects)
         {
+            // The objects of a dormant landblock still wake up. Left for later, their wake-ups would pile up until the landblock ticks again.
+            if (hasPendingPhysicsWakeUps)
+                ProcessPendingPhysicsWakeUps();
+
             if (IsDormant)
                 return;
 
@@ -406,13 +420,33 @@ namespace ACE.Server.Entity
 
             ProcessPendingWorldObjectAdditionsAndRemovals();
 
-            foreach (WorldObject wo in worldObjects.Values)
+            foreach (var creature in physicsCreatures)
+            {
+                // set to TRUE if object changes landblock
+                var landblockUpdate = creature.UpdateObjectPhysics();
+
+                if (landblockUpdate)
+                    movedObjects.Add(creature);
+            }
+
+            foreach (var wo in physicsActiveObjects)
             {
                 // set to TRUE if object changes landblock
                 var landblockUpdate = wo.UpdateObjectPhysics();
 
                 if (landblockUpdate)
                     movedObjects.Add(wo);
+
+                if (!wo.PhysicsCanNeedUpdate())
+                    physicsInactiveObjects.Add(wo);
+            }
+
+            if (physicsInactiveObjects.Count > 0)
+            {
+                foreach (var wo in physicsInactiveObjects)
+                    physicsActiveObjects.Remove(wo);
+
+                physicsInactiveObjects.Clear();
             }
 
             Monitor5m.Pause();
@@ -638,6 +672,35 @@ namespace ACE.Server.Entity
             }
         }
 
+        /// <summary>
+        /// Puts an object that is not a Creature back among the objects that TickPhysics() updates.<para />
+        /// To be called whenever WorldObject.PhysicsCanNeedUpdate() can have become true for it. Any thread may call this.
+        /// </summary>
+        public void QueuePhysicsWakeUp(WorldObject wo)
+        {
+            lock (pendingPhysicsWakeUps)
+            {
+                pendingPhysicsWakeUps.Add(wo);
+                hasPendingPhysicsWakeUps = true;
+            }
+        }
+
+        private void ProcessPendingPhysicsWakeUps()
+        {
+            lock (pendingPhysicsWakeUps)
+            {
+                foreach (var wo in pendingPhysicsWakeUps)
+                {
+                    // The object can have left the landblock since. One that is still a pending addition is put in the list when it is added.
+                    if (wo is not Creature && worldObjects.TryGetValue(wo.Guid, out var current) && ReferenceEquals(current, wo))
+                        physicsActiveObjects.Add(wo);
+                }
+
+                pendingPhysicsWakeUps.Clear();
+                hasPendingPhysicsWakeUps = false;
+            }
+        }
+
         private void ProcessPendingWorldObjectAdditionsAndRemovals()
         {
             if (pendingAdditions.Count > 0)
@@ -645,6 +708,11 @@ namespace ACE.Server.Entity
                 foreach (var kvp in pendingAdditions)
                 {
                     worldObjects[kvp.Key] = kvp.Value;
+
+                    if (kvp.Value is Creature physicsCreature)
+                        physicsCreatures.Add(physicsCreature);
+                    else
+                        physicsActiveObjects.Add(kvp.Value);
 
                     if (kvp.Value is Player player)
                         players.Add(player);
@@ -668,6 +736,11 @@ namespace ACE.Server.Entity
                 {
                     if (worldObjects.Remove(objectGuid, out var wo))
                     {
+                        if (wo is Creature physicsCreature)
+                            physicsCreatures.Remove(physicsCreature);
+                        else
+                            physicsActiveObjects.Remove(wo);
+
                         if (wo is Player player)
                             players.Remove(player);
                         else if (wo is Creature creature)
@@ -910,7 +983,12 @@ namespace ACE.Server.Entity
             if (!worldObjects.ContainsKey(wo.Guid))
                 pendingAdditions[wo.Guid] = wo;
             else
+            {
                 pendingRemovals.Remove(wo.Guid);
+
+                // It never left worldObjects, so it will not be put among the objects that TickPhysics() updates as a new object is
+                QueuePhysicsWakeUp(wo);
+            }
 
             // broadcast to nearby players
             wo.NotifyPlayers();
