@@ -47,8 +47,9 @@ namespace ACE.Server.Physics.Combat
             ObjectID = info.ObjectID;
             Radius = info.Radius;
             Quantum = info.Quantum;
-            TargetPosition = new Position(info.TargetPosition);
-            InterpolatedPosition = new Position(info.InterpolatedPosition);
+            // Both are null until the target's first update arrives
+            TargetPosition = info.TargetPosition != null ? new Position(info.TargetPosition) : null;
+            InterpolatedPosition = info.InterpolatedPosition != null ? new Position(info.InterpolatedPosition) : null;
             InterpolatedHeading = info.InterpolatedHeading;
             Velocity = info.Velocity;
             Status = info.Status;

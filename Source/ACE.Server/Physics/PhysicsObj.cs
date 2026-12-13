@@ -3253,6 +3253,7 @@ namespace ACE.Server.Physics
                     PartArray.RemoveParts(cell);
             }
             NumShadowObjects = 0;   // should be ShadowObjects.Count
+            ShadowObjects.Clear();
             var i = 0;
             while (true)
             {

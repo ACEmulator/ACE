@@ -322,6 +322,10 @@ namespace ACE.Server.Physics
             Vector3 diffXY = new Vector3(diff.X, diff.Y, 0);
             float groundDist = diffXY.Length();
 
+            // Straight up or down has no ground direction to aim along, and Vector3.Normalize(diffXY) would be NaN
+            if (groundDist == 0)
+                return 0;
+
             float speed2 = proj_speed * proj_speed;
             float speed4 = proj_speed * proj_speed * proj_speed * proj_speed;
             float z = diff.Z;
@@ -426,7 +430,8 @@ namespace ACE.Server.Physics
             int numTimes = SolveQuartic(c0, c1, c2, c3, c4, out times[0], out times[1], out times[2], out times[3]);
 
             // Sort so faster collision is found first
-            Array.Sort(times);
+            // Only the first numTimes are solutions. The rest are NaN, and a sort of all four would move those to the front.
+            Array.Sort(times, 0, numTimes);
 
             // Plug quartic solutions into base equations
             // There should never be more than 2 positive, real roots.
@@ -437,7 +442,7 @@ namespace ACE.Server.Physics
             for (int i = 0; i < numTimes && numSolutions < 2; ++i)
             {
                 double t = times[i];
-                if (t <= 0)
+                if (t <= 0 || double.IsNaN(t))
                     continue;
 
                 if (numSolutions == 0)

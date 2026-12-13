@@ -178,6 +178,36 @@ namespace ACE.Server.Tests.Physics
             transition.SpherePath.GlobalCurrCenter = transition.SpherePath.GlobalSphere;
         }
 
+        /// <summary>
+        /// A single sphere that touches nothing, on the pass that follows a collision (SpherePath.Collide).
+        /// Sphere_IntersectsSphere never sets Collide, so it does not get this far.
+        /// </summary>
+        [TestMethod]
+        public void Sphere_IntersectsSphere_NotTouching_OnCollidePass()
+        {
+            var sphere = new Sphere(Vector3.Zero, 5.0f);
+
+            var transition = new Transition();
+            transition.SpherePath.NumSphere = 1;
+            transition.SpherePath.Collide = true;
+            transition.SpherePath.WalkInterp = 1.0f;
+
+            // standing still, well clear of the sphere
+            transition.SpherePath.GlobalSphere.Add(new Sphere(new Vector3(10, 10, 10), 5.0f));
+            transition.SpherePath.GlobalCurrCenter.Add(new Sphere(new Vector3(10, 10, 10), 5.0f));
+            Assert.AreEqual(TransitionState.OK, sphere.IntersectsSphere(transition, false));
+
+            // moving straight at the sphere, and stopping 10 short of touching it
+            transition.SpherePath.GlobalSphere[0] = new Sphere(new Vector3(20, 0, 0), 5.0f);
+            transition.SpherePath.GlobalCurrCenter[0] = new Sphere(new Vector3(30, 0, 0), 5.0f);
+            Assert.AreEqual(TransitionState.OK, sphere.IntersectsSphere(transition, false));
+
+            // moving into the sphere is still a collision
+            transition.SpherePath.GlobalSphere[0] = new Sphere(new Vector3(8, 0, 0), 5.0f);
+            transition.SpherePath.GlobalCurrCenter[0] = new Sphere(new Vector3(30, 0, 0), 5.0f);
+            Assert.AreNotEqual(TransitionState.OK, sphere.IntersectsSphere(transition, false));
+        }
+
         [TestMethod]
         public void Sphere_LandOnSphere()
         {
