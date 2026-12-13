@@ -414,7 +414,11 @@ namespace ACE.Server.Network
                 if (packetLog.IsEnabled(LogLevel.Debug))
                     packetLog.LogDebug("[{LoggingIdentifier}] Packet {Sequence} received out of order", session.LoggingIdentifier, packet.Header.Sequence);
 
-                if (!outOfOrderPackets.ContainsKey(packet.Header.Sequence))
+                // Hold only a packet that a retransmit request can reach.
+                // DoRequestForRetransmission ends the session for one further ahead, but it runs at most once a second, and until then every such packet was held.
+                var withinReach = packet.Header.Sequence - (desiredSeq + 1) <= CryptoSystem.MaximumEffortLevel;
+
+                if (withinReach && !outOfOrderPackets.ContainsKey(packet.Header.Sequence))
                     outOfOrderPackets.TryAdd(packet.Header.Sequence, packet);
 
                 if (desiredSeq + 2 <= packet.Header.Sequence && DateTime.UtcNow - LastRequestForRetransmitTime > new TimeSpan(0, 0, 1))

@@ -373,11 +373,8 @@ namespace ACE.Server.Physics
 
             if (!CollidesWithSphere(disp, radsum))
             {
-                if (transition.SpherePath.NumSphere > 1)
-                {
-                    if (!CollidesWithSphere(disp_, radsum))
-                        return TransitionState.OK;
-                }
+                if (transition.SpherePath.NumSphere <= 1 || !CollidesWithSphere(disp_, radsum))
+                    return TransitionState.OK;
             }
 
             // handles movement interpolation
