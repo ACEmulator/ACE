@@ -123,7 +123,9 @@ namespace ACE.Server.Physics.Combat
             if (Vec.NormalizeCheckSmall(ref TargetInfo.InterpolatedHeading))
                 TargetInfo.InterpolatedHeading = Vector3.UnitZ;
 
-            PhysicsObj.HandleUpdateTarget(new TargetInfo(TargetInfo));  // ref?
+            // Not a copy: no manager keeps the TargetInfo or writes to it. StickyManager keeps its
+            // TargetPosition, and nothing writes to that Position: the next update makes a new one.
+            PhysicsObj.HandleUpdateTarget(TargetInfo);
 
             if (update.Status == TargetStatus.ExitWorld)
                 ClearTarget();
@@ -152,11 +154,18 @@ namespace ACE.Server.Physics.Combat
 
         public void SendVoyeurUpdate(TargettedVoyeurInfo voyeur, Position pos, TargetStatus status)
         {
-            voyeur.LastSentPosition = new Position(pos);    // ref?
+            if (voyeur.LastSentPosition == null)
+                voyeur.LastSentPosition = new Position(pos);
+            else
+            {
+                voyeur.LastSentPosition.ObjCellID = pos.ObjCellID;
+                voyeur.LastSentPosition.Frame = pos.Frame;
+            }
 
+            // The watcher copies both positions before it keeps anything (ReceiveUpdate)
             var info = new TargetInfo(0, PhysicsObj.ID, voyeur.Radius, voyeur.Quantum);
             info.TargetPosition = PhysicsObj.Position;
-            info.InterpolatedPosition = new Position(pos);    // ref?
+            info.InterpolatedPosition = pos;
             info.Velocity = PhysicsObj.get_velocity();
             info.Status = status;
 

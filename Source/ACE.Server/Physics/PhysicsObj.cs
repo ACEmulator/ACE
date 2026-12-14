@@ -3342,7 +3342,8 @@ namespace ACE.Server.Physics
         {
             if (CollisionTable == null || CollisionTable.Count == 0) return;
 
-            var ends = new List<uint>();
+            // most calls end no collision
+            List<uint> ends = null;
 
             foreach (var kvp in CollisionTable)
             {
@@ -3352,8 +3353,13 @@ namespace ACE.Server.Physics
                 var deltaTime = PhysicsTimer.CurrentTime - collision.TouchedTime;
 
                 if (deltaTime > 1.0f || collision.Ethereal && deltaTime > 0.0f || forceEnd)
+                {
+                    ends ??= new List<uint>();
                     ends.Add(collision_id);
+                }
             }
+
+            if (ends == null) return;
 
             foreach (var end in ends)
             {
@@ -4119,7 +4125,16 @@ namespace ACE.Server.Physics
             if (CollisionTable == null)
                 CollisionTable = new Dictionary<uint, CollisionRecord>();
 
-            CollisionTable[obj.ID] = new CollisionRecord(PhysicsTimer.CurrentTime, obj.State.HasFlag(PhysicsState.Ethereal));
+            var ethereal = obj.State.HasFlag(PhysicsState.Ethereal);
+
+            // an object that is touched again keeps its record
+            if (CollisionTable.TryGetValue(obj.ID, out var record))
+            {
+                record.TouchedTime = PhysicsTimer.CurrentTime;
+                record.Ethereal = ethereal;
+            }
+            else
+                CollisionTable.Add(obj.ID, new CollisionRecord(PhysicsTimer.CurrentTime, ethereal));
 
             return report_object_collision(obj, prev_has_contact);
         }
