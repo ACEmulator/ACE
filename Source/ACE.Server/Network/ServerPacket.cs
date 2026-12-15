@@ -45,7 +45,39 @@ namespace ACE.Server.Network
 
         public void CreateReadyToSendPacket(byte[] buffer, out int size)
         {
-            uint payloadChecksum = 0u;
+            WriteBody(buffer, out size, out var payloadChecksum);
+
+            Header.Size = (ushort)(size - PacketHeader.HeaderSize);
+
+            var headerChecksum = Header.CalculateHash32();
+            finalChecksum = headerChecksum + payloadChecksum;
+            Header.Checksum = headerChecksum + (payloadChecksum ^ issacXor);
+            Header.Pack(buffer);
+        }
+
+        /// <summary>
+        /// The packet as the bytes of its datagram, for NetworkSession to send. The header is left for the send to write.
+        /// </summary>
+        internal WirePacket ToWirePacket()
+        {
+            var size = PacketHeader.HeaderSize + (int)(Data?.Length ?? 0);
+
+            foreach (var fragment in Fragments)
+                size += fragment.Length;
+
+            var buffer = new byte[size];
+
+            WriteBody(buffer, out _, out var payloadChecksum);
+
+            return new WirePacket(buffer, Header.Flags, payloadChecksum);
+        }
+
+        /// <summary>
+        /// Writes the optional headers and the fragments to buffer, behind the place of the header
+        /// </summary>
+        private void WriteBody(byte[] buffer, out int size, out uint payloadChecksum)
+        {
+            payloadChecksum = 0u;
 
             int offset = PacketHeader.HeaderSize;
 
@@ -62,13 +94,6 @@ namespace ACE.Server.Network
                 payloadChecksum += fragment.PackAndReturnHash32(buffer, ref offset);
 
             size = offset;
-
-            Header.Size = (ushort)(size - PacketHeader.HeaderSize);
-
-            var headerChecksum = Header.CalculateHash32();
-            finalChecksum = headerChecksum + payloadChecksum;
-            Header.Checksum = headerChecksum + (payloadChecksum ^ issacXor);
-            Header.Pack(buffer);
         }
 
         public override string ToString()
