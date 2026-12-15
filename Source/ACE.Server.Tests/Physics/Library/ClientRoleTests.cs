@@ -1,0 +1,881 @@
+using System;
+
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+using ACE.Entity;
+using ACE.Entity.Enum;
+using ACE.Physics.Common;
+
+using MovementParameters = global::ACE.Physics.Common.MovementParameters;
+using InterpretedMotionState = global::ACE.Physics.Common.InterpretedMotionState;
+using PhysicsObj = global::ACE.Physics.Common.PhysicsObj;
+using TransientStateFlags = global::ACE.Physics.Common.TransientStateFlags;
+using WeenieObject = global::ACE.Physics.Common.WeenieObject;
+
+namespace ACE.Server.Tests.Physics.Library
+{
+    /// <summary>
+    /// The library in a client's world: objects follow what a server says about them.<para />
+    /// There is nothing to compare with. The code is written from the retail client, and these tests show that it does what that code
+    /// is read to do: they cannot show that the reading is right.
+    /// </summary>
+    [TestClass]
+    public class ClientRoleTests
+    {
+        private const uint NonCombat = (uint)MotionCommand.NonCombat;
+        private const uint HandCombat = (uint)MotionCommand.HandCombat;
+        private const float East = 90.0f;
+
+        private ClientRig rig;
+        private PhysicsWorld world;
+
+        private sealed class Creature : WeenieObject
+        {
+            public int MovesCompleted;
+
+            public override bool IsCreature => true;
+
+            public override void OnMoveComplete(WeenieError status)
+            {
+                MovesCompleted++;
+            }
+        }
+
+        [TestInitialize]
+        public void SetUp()
+        {
+            rig = new ClientRig(800_000_000.0, 0x80030100);
+            world = rig.World;
+        }
+
+        [TestCleanup]
+        public void TearDown()
+        {
+            rig.Dispose();
+        }
+
+        [TestMethod]
+        public void TheWorldIsAClients()
+        {
+            Assert.AreEqual(PhysicsRole.Client, world.Role);
+            Assert.IsFalse(world.IsServer);
+            Assert.IsTrue(Worlds.Require().IsServer);
+        }
+
+        [TestMethod]
+        public void AnObjectIsSteppedAsTheRetailClientStepsIt()
+        {
+            var obj = PlaceOne(96.0f);
+
+            Step(obj, 0.05);
+
+            Assert.AreEqual(now, obj.UpdateTime);
+
+            // no time to speak of: nothing happens and the time is dropped
+            Assert.IsFalse(Step(obj, 0.0001));
+            Assert.AreEqual(now, obj.UpdateTime);
+
+            // less than a thirtieth of a second is a step all the same: it is the client's loop that waits, not the object
+            Assert.IsTrue(Step(obj, 0.02));
+            Assert.AreEqual(now, obj.UpdateTime);
+
+            // longer than the longest step: steps of that length, and the rest when it is long enough
+            Assert.IsTrue(Step(obj, 0.25));
+            Assert.AreEqual(now, obj.UpdateTime, 1e-6);
+
+            // a rest that is too short waits for the next update
+            Assert.IsTrue(Step(obj, 0.22));
+            Assert.AreEqual(now - 0.02, obj.UpdateTime, 1e-6);
+
+            // too long to catch up with
+            Assert.IsFalse(Step(obj, 2.5));
+            Assert.AreEqual(now, obj.UpdateTime);
+        }
+
+        [TestMethod]
+        public void ObjectsFarFromThePlayerRest()
+        {
+            var player = PlaceOne(30.0f);
+            var far = PlaceOne(160.0f);
+            var near = PlaceOne(60.0f);
+
+            world.PlayerObject = player;
+
+            Step(far, 0.05);
+            Step(near, 0.05);
+
+            Assert.AreEqual(130.0f, far.PlayerDistance, 2.0f);
+            Assert.AreEqual(30.0f, near.PlayerDistance, 2.0f);
+            Assert.IsFalse(far.IsActive(), "an object far from the player is active");
+            Assert.IsTrue(near.IsActive(), "an object near the player rests");
+
+            // the player comes closer
+            var closer = player.Position;
+
+            closer.Frame.Origin.X += 60.0f;
+            closer.Frame.Origin.Z = world.GetLandblock(closer.Cell | 0xFFFF).GetZ(closer.Frame.Origin) + 0.05f;
+
+            Assert.AreEqual(SetPositionError.OK, player.SetPositionSimple(closer, true));
+
+            Step(far, 0.05);
+
+            Assert.AreEqual(70.0f, far.PlayerDistance, 3.0f);
+            Assert.IsTrue(far.IsActive(), "an object the player came close to still rests");
+        }
+
+        [TestMethod]
+        public void AnObjectNearThePlayerWalksToWhereTheServerHasIt()
+        {
+            var player = PlaceOne(90.0f);
+            var obj = PlaceOne(96.0f);
+
+            world.PlayerObject = player;
+
+            Step(obj, 0.05);
+
+            var goal = Ahead(obj, 3.0f);
+
+            Assert.IsTrue(obj.MoveOrTeleport(goal, 0, contact: true));
+            Assert.IsTrue(obj.IsInterpolating(), "it is not walked there");
+            Assert.IsGreaterThan(2.0f, obj.Position.Distance(goal));
+
+            Simulate(obj, 4.0);
+
+            Assert.IsFalse(obj.IsInterpolating());
+            Assert.IsLessThan(0.3f, obj.Position.Distance(goal));
+        }
+
+        [TestMethod]
+        public void AnObjectFarFromThePlayerIsPutWhereTheServerHasIt()
+        {
+            var player = PlaceOne(30.0f);
+            var obj = PlaceOne(150.0f);
+
+            world.PlayerObject = player;
+
+            Step(obj, 0.05);
+
+            var goal = Ahead(obj, 3.0f);
+
+            Assert.IsTrue(obj.MoveOrTeleport(goal, 0, contact: true));
+            Assert.IsFalse(obj.IsInterpolating());
+            Assert.IsLessThan(0.3f, obj.Position.Distance(goal));
+
+            // an object in the air is left to fall by itself
+            var next = Ahead(obj, 3.0f);
+
+            Assert.IsFalse(obj.MoveOrTeleport(next, 0, contact: false));
+            Assert.IsLessThan(0.3f, obj.Position.Distance(goal));
+        }
+
+        [TestMethod]
+        public void ATeleportIsFollowedOnce()
+        {
+            var obj = PlaceOne(60.0f);
+            var goal = Ahead(obj, 40.0f);
+
+            // the server's count of teleports has gone up: the object is there at once, on the ground or not
+            Assert.IsTrue(obj.MoveOrTeleport(goal, 1, contact: false));
+            Assert.IsLessThan(0.5f, obj.Position.Distance(goal));
+            Assert.AreEqual(1, obj.UpdateTimes[(int)PhysicsTimeStamp.Teleport]);
+
+            // a position from before the teleport comes late: it is not used
+            var stale = Ahead(obj, 10.0f);
+
+            Assert.IsFalse(obj.MoveOrTeleport(stale, 0, contact: true));
+            Assert.IsLessThan(0.5f, obj.Position.Distance(goal));
+
+            // the counter is 16 bits wide and wraps around
+            obj.UpdateTimes[(int)PhysicsTimeStamp.Teleport] = 0xFFFE;
+
+            Assert.IsTrue(obj.MoveOrTeleport(stale, 2, contact: false));
+            Assert.AreEqual(2, obj.UpdateTimes[(int)PhysicsTimeStamp.Teleport]);
+        }
+
+        [TestMethod]
+        public void AHiddenObjectCollidesWithNothing()
+        {
+            var obj = PlaceOne(96.0f);
+            var state = obj.State;
+
+            Assert.AreNotEqual((PhysicsState)0, state & PhysicsState.ReportCollisions);
+
+            Assert.IsTrue(obj.SetState(state | PhysicsState.Hidden, false));
+
+            Assert.AreEqual((state | PhysicsState.Hidden | PhysicsState.IgnoreCollisions) & ~PhysicsState.ReportCollisions, obj.State);
+
+            Assert.IsTrue(obj.SetState(state, false));
+
+            Assert.AreEqual(state, obj.State);
+
+            // a state without a change of what is hidden is taken as it is
+            Assert.IsTrue(obj.SetState(state | PhysicsState.Ethereal, false));
+
+            Assert.AreEqual(state | PhysicsState.Ethereal, obj.State);
+        }
+
+        [TestMethod]
+        public void AnObjectGoesWhereTheServerSendsIt()
+        {
+            var obj = PlaceOne(96.0f, out var weenie);
+            var goal = Ahead(obj, 6.0f);
+
+            obj.ApplyMoveToPosition(NonCombat, goal, new MovementParameters(), 1.0f);
+
+            Assert.IsTrue(obj.IsMovingTo(), "no move was started");
+
+            Simulate(obj, 12.0);
+
+            Assert.IsFalse(obj.IsMovingTo(), "the move did not end");
+            Assert.IsLessThan(1.0f, obj.Position.Distance(goal));
+
+            // the retail client tells nobody that a move has ended
+            Assert.AreEqual(0, weenie.MovesCompleted);
+        }
+
+        [TestMethod]
+        public void AnObjectGoesToWhereTheServerLastHadAnObjectItDoesNotKnow()
+        {
+            var obj = PlaceOne(96.0f);
+            var goal = Ahead(obj, 5.0f);
+
+            obj.ApplyMoveToObject(NonCombat, 0x7FFFFFF0, goal, new MovementParameters(), 1.0f);
+
+            Assert.IsTrue(obj.IsMovingTo(), "no move was started");
+
+            Simulate(obj, 12.0);
+
+            Assert.IsFalse(obj.IsMovingTo(), "the move did not end");
+            Assert.IsLessThan(1.0f, obj.Position.Distance(goal));
+        }
+
+        [TestMethod]
+        public void AnObjectGoesToAnotherAsTheServerSays()
+        {
+            var obj = PlaceOne(96.0f);
+            var other = PlaceOne(102.0f);
+
+            obj.ApplyMoveToObject(NonCombat, other.Id, other.Position, new MovementParameters(), 1.0f);
+
+            Assert.IsTrue(obj.IsMovingTo(), "no move was started");
+
+            SimulateAll(12.0);
+
+            Assert.IsFalse(obj.IsMovingTo(), "the move did not end");
+            Assert.IsLessThan(2.0f, obj.Position.Distance(other.Position));
+        }
+
+        [TestMethod]
+        public void AnObjectTurnsAsTheServerSays()
+        {
+            var obj = PlaceOne(96.0f);
+
+            var movementParams = new MovementParameters { DesiredHeading = 120.0f };
+
+            obj.ApplyTurnToHeading(NonCombat, movementParams);
+
+            Simulate(obj, 6.0);
+
+            Assert.IsFalse(obj.IsMovingTo(), "the turn did not end");
+            Assert.AreEqual(120.0f, obj.GetHeading(), 0.5f);
+
+            // to an object it does not know: the heading the server gave
+            obj.ApplyTurnToObject(NonCombat, 0x7FFFFFF1, 250.0f, new MovementParameters());
+
+            Simulate(obj, 6.0);
+
+            Assert.IsFalse(obj.IsMovingTo(), "the second turn did not end");
+            Assert.AreEqual(250.0f, obj.GetHeading(), 0.5f);
+        }
+
+        [TestMethod]
+        public void AnObjectDoesWhatTheServerSaysItDoes()
+        {
+            var obj = PlaceOne(96.0f, East);
+            var start = obj.Position;
+
+            obj.ApplyInterpretedMovement(NonCombat, new InterpretedMotionState { ForwardCommand = (uint)MotionCommand.WalkForward }, 0, false);
+
+            Simulate(obj, 2.0);
+
+            var walked = obj.Position.Distance(start);
+
+            Assert.IsGreaterThan(2.0f, walked, "it did not walk");
+
+            obj.ApplyInterpretedMovement(NonCombat, new InterpretedMotionState(), 0, false);
+
+            Simulate(obj, 1.0);
+
+            var stopped = obj.Position;
+
+            Simulate(obj, 1.0);
+
+            Assert.IsLessThan(0.05f, obj.Position.Distance(stopped), "it did not stop");
+        }
+
+        [TestMethod]
+        public void TheLeashHoldsAnObjectNearWhereTheServerHasIt()
+        {
+            var obj = PlaceOne(96.0f, East);
+            var start = obj.Position;
+
+            // the server's word, then the object walks off by itself
+            obj.ConstrainTo(start, 1.0f, 5.0f);
+
+            obj.ApplyInterpretedMovement(NonCombat, new InterpretedMotionState { ForwardCommand = (uint)MotionCommand.WalkForward }, 0, false);
+
+            Simulate(obj, 30.0);
+
+            var held = obj.Position.Distance(start);
+
+            Assert.IsGreaterThan(1.0f, held, "it could not walk at all");
+            Assert.IsLessThan(5.5f, held, "the leash did not hold");
+            Assert.IsTrue(obj.IsFullyConstrained());
+
+            // the server's next word is where the object is: it is free to go on
+            obj.ConstrainTo(obj.Position, 1.0f, 5.0f);
+
+            Assert.IsFalse(obj.IsFullyConstrained());
+
+            Simulate(obj, 1.0);
+
+            Assert.IsGreaterThan(held + 0.9f, obj.Position.Distance(start), "it did not go on");
+        }
+
+        [TestMethod]
+        public void TheServersWordOnAMovementIsUsedOnceAndInOrder()
+        {
+            var player = PlaceOne(90.0f);
+            var obj = PlaceOne(96.0f);
+
+            world.PlayerObject = player;
+
+            // a movement of another's player: used, and the object goes by the motions asked of it
+            Assert.IsTrue(obj.AcceptMovement(5, 2, autonomous: true));
+            Assert.IsTrue(obj.LastMoveWasAutonomous);
+            Assert.AreEqual(5, obj.UpdateTimes[(int)PhysicsTimeStamp.Movement]);
+            Assert.AreEqual(2, obj.UpdateTimes[(int)PhysicsTimeStamp.ServerControlledMove]);
+
+            // the same word again, or an older one, is not
+            Assert.IsFalse(obj.AcceptMovement(5, 2, autonomous: false));
+            Assert.IsFalse(obj.AcceptMovement(4, 2, autonomous: false));
+            Assert.IsTrue(obj.LastMoveWasAutonomous);
+
+            // nor one from before the server last took control of the object
+            Assert.IsFalse(obj.AcceptMovement(6, 1, autonomous: false));
+            Assert.AreEqual(6, obj.UpdateTimes[(int)PhysicsTimeStamp.Movement]);
+            Assert.AreEqual(2, obj.UpdateTimes[(int)PhysicsTimeStamp.ServerControlledMove]);
+
+            Assert.IsTrue(obj.AcceptMovement(7, 3, autonomous: false));
+            Assert.IsFalse(obj.LastMoveWasAutonomous);
+            Assert.AreEqual(3, obj.UpdateTimes[(int)PhysicsTimeStamp.ServerControlledMove]);
+
+            // the counts are 16 bits wide and wrap around
+            obj.UpdateTimes[(int)PhysicsTimeStamp.Movement] = 0xFFFE;
+
+            Assert.IsTrue(obj.AcceptMovement(1, 3, autonomous: false));
+
+            // the player's own movement comes back from the server: it is not used, though the counts are kept
+            player.LastMoveWasAutonomous = false;
+
+            Assert.IsFalse(player.AcceptMovement(1, 1, autonomous: true));
+            Assert.IsFalse(player.LastMoveWasAutonomous);
+            Assert.AreEqual(1, player.UpdateTimes[(int)PhysicsTimeStamp.Movement]);
+            Assert.AreEqual(1, player.UpdateTimes[(int)PhysicsTimeStamp.ServerControlledMove]);
+
+            // a movement the server makes the player do is
+            player.LastMoveWasAutonomous = true;
+
+            Assert.IsTrue(player.AcceptMovement(2, 1, autonomous: false));
+            Assert.IsFalse(player.LastMoveWasAutonomous);
+        }
+
+        [TestMethod]
+        public void OnlyTheClientsOwnObjectGoesByTheMotionsAskedOfIt()
+        {
+            const uint Ready = (uint)MotionCommand.Ready;
+            const uint WalkForward = (uint)MotionCommand.WalkForward;
+            const uint RunForward = (uint)MotionCommand.RunForward;
+            const uint TurnRight = (uint)MotionCommand.TurnRight;
+
+            var player = PlaceOne(90.0f);
+            var other = PlaceOne(96.0f);
+
+            // an object the server knows nothing of
+            var prop = rig.Place(102.0f);
+
+            world.PlayerObject = player;
+
+            // Another player's character runs, as its player made it. Here it goes by the motions the server gives.
+            Assert.IsTrue(other.AcceptMovement(1, 0, autonomous: true));
+
+            other.ApplyInterpretedMovement(NonCombat, new InterpretedMotionState { ForwardCommand = RunForward }, 0, false);
+
+            Assert.AreEqual(RunForward, other.InqInterpretedMotionState().ForwardCommand);
+
+            // and keeps to them when its motions are applied again, as they are when it lands
+            other.GetMotionInterp().ApplyCurrentMovement(true, true);
+
+            Assert.AreEqual(RunForward, other.InqInterpretedMotionState().ForwardCommand);
+
+            other.GetMotionInterp().ReportExhaustion();
+
+            Assert.AreEqual(RunForward, other.InqInterpretedMotionState().ForwardCommand);
+
+            foreach (var own in new[] { player, prop })
+            {
+                Assert.AreEqual(WeenieError.None, own.DoMotion(WalkForward, new MovementParameters()));
+
+                // the server stops the object: that is what it does, while the server's word is the last
+                Assert.IsTrue(own.AcceptMovement(1, 0, autonomous: false));
+
+                own.ApplyInterpretedMovement(NonCombat, new InterpretedMotionState(), 0, false);
+                own.GetMotionInterp().ApplyCurrentMovement(true, true);
+
+                Assert.AreEqual(Ready, own.InqInterpretedMotionState().ForwardCommand);
+
+                // a motion is asked of it again: it goes by all that was asked of it
+                Assert.AreEqual(WeenieError.None, own.DoMotion(TurnRight, new MovementParameters()));
+
+                own.GetMotionInterp().ApplyCurrentMovement(true, true);
+
+                Assert.AreEqual(WalkForward, own.InqInterpretedMotionState().ForwardCommand);
+
+                own.InqInterpretedMotionState().ForwardCommand = Ready;
+                own.GetMotionInterp().ReportExhaustion();
+
+                Assert.AreEqual(WalkForward, own.InqInterpretedMotionState().ForwardCommand);
+            }
+        }
+
+        [TestMethod]
+        public void ThePlayerDoesNotRepeatWhatItDidItself()
+        {
+            const uint Wave = (uint)MotionCommand.Wave;
+
+            var player = PlaceOne(90.0f);
+            var other = PlaceOne(96.0f);
+
+            world.PlayerObject = player;
+
+            // the server's word on an object lists what the object did of late: another's object does all of it
+            Assert.IsTrue(other.AcceptMovement(1, 0, autonomous: true));
+
+            other.ApplyInterpretedMovement(NonCombat, Waving(1, autonomous: true), 0, false);
+
+            Assert.AreEqual(1, other.InqInterpretedMotionState().Actions.Count);
+
+            // the player's object has done its own already
+            Assert.IsTrue(player.AcceptMovement(1, 0, autonomous: false));
+
+            player.ApplyInterpretedMovement(NonCombat, Waving(1, autonomous: true), 0, false);
+
+            Assert.AreEqual(0, player.InqInterpretedMotionState().Actions.Count);
+
+            // and does what the server made it do
+            Assert.IsTrue(player.AcceptMovement(2, 0, autonomous: false));
+
+            player.ApplyInterpretedMovement(NonCombat, Waving(1, autonomous: false), 0, false);
+
+            Assert.AreEqual(1, player.InqInterpretedMotionState().Actions.Count);
+
+            InterpretedMotionState Waving(int stamp, bool autonomous)
+            {
+                var state = new InterpretedMotionState();
+
+                state.AddAction(Wave, 1.0f, stamp, autonomous);
+
+                return state;
+            }
+        }
+
+        [TestMethod]
+        public void AnObjectInNoCellIsPutWhereTheServerHasIt()
+        {
+            var obj = PlaceOne(96.0f);
+            var goal = Ahead(obj, 5.0f);
+
+            obj.LeaveWorld();
+
+            Assert.IsNull(obj.CurCell);
+
+            // the same count of teleports, and in the air: it is put there all the same
+            Assert.IsTrue(obj.MoveOrTeleport(goal, 0, contact: false));
+            Assert.IsNotNull(obj.CurCell);
+            Assert.IsLessThan(0.5f, obj.Position.Distance(goal));
+        }
+
+        [TestMethod]
+        public void ATeleportEndsWhatTheObjectWasDoing()
+        {
+            var obj = PlaceOne(96.0f);
+            var other = PlaceOne(100.0f);
+
+            obj.ApplyMoveToPosition(NonCombat, Ahead(obj, 20.0f), new MovementParameters(), 1.0f);
+            obj.StickToObject(other.Id);
+
+            Assert.IsTrue(obj.IsMovingTo());
+            Assert.IsTrue(obj.IsSticky);
+
+            Assert.IsTrue(obj.MoveOrTeleport(Ahead(obj, 40.0f), 1, contact: true));
+
+            Assert.IsFalse(obj.IsMovingTo(), "it still goes where it went before the teleport");
+            Assert.IsFalse(obj.IsSticky, "it still stays at the other object");
+        }
+
+        [TestMethod]
+        public void AnObjectFarFromThePlayerStopsWalkingToWhereItWas()
+        {
+            var player = PlaceOne(140.0f);
+            var obj = PlaceOne(150.0f);
+
+            world.PlayerObject = player;
+
+            Step(obj, 0.05);
+
+            Assert.IsTrue(obj.MoveOrTeleport(Ahead(obj, 3.0f), 0, contact: true));
+            Assert.IsTrue(obj.IsInterpolating());
+
+            // the player goes far away
+            var away = player.Position;
+
+            away.Frame.Origin.X = 30.0f;
+            away.Frame.Origin.Z = world.GetLandblock(away.Cell | 0xFFFF).GetZ(away.Frame.Origin) + 0.05f;
+            away.Cell = LandDefs.GetOutdoorCell(away.Cell | 0xFFFF, away.Frame.Origin);
+
+            Assert.AreEqual(SetPositionError.OK, player.SetPositionSimple(away, true));
+
+            Step(obj, 0.05);
+
+            Assert.IsGreaterThan(96.0f, obj.PlayerDistance);
+
+            var next = Ahead(obj, 2.0f);
+
+            Assert.IsTrue(obj.MoveOrTeleport(next, 0, contact: true));
+            Assert.IsFalse(obj.IsInterpolating(), "it is still walked to where the server had it before");
+            Assert.IsLessThan(0.3f, obj.Position.Distance(next));
+        }
+
+        [TestMethod]
+        public void AnObjectAtRestTakesTheServersHeadingAndOneThatGoesSomewhereKeepsItsOwn()
+        {
+            var player = PlaceOne(90.0f);
+            var obj = PlaceOne(96.0f);
+
+            world.PlayerObject = player;
+
+            Step(obj, 0.05);
+
+            var turned = obj.Position;
+
+            turned.Frame.SetHeading(180.0f);
+
+            Assert.IsTrue(obj.MoveOrTeleport(turned, 0, contact: true));
+            Assert.AreEqual(180.0f, obj.GetHeading(), 0.01f);
+
+            // on its way somewhere the heading is the object's own business
+            obj.ApplyMoveToPosition(NonCombat, Ahead(obj, 6.0f), new MovementParameters(), 1.0f);
+
+            Assert.IsTrue(obj.IsMovingTo());
+
+            var heading = obj.GetHeading();
+
+            turned = obj.Position;
+            turned.Frame.SetHeading(270.0f);
+
+            Assert.IsTrue(obj.MoveOrTeleport(turned, 0, contact: true));
+            Assert.AreEqual(heading, obj.GetHeading(), 0.01f);
+        }
+
+        [TestMethod]
+        public void HidingAnObjectHidesWhatItCarries()
+        {
+            var obj = PlaceOne(96.0f);
+            var carried = rig.Carried(obj);
+
+            var state = obj.State;
+            var carriedState = carried.State;
+
+            Assert.AreEqual((PhysicsState)0, carriedState & PhysicsState.NoDraw);
+
+            obj.SetHidden(true, false);
+
+            Assert.AreEqual((state | PhysicsState.Hidden | PhysicsState.IgnoreCollisions) & ~PhysicsState.ReportCollisions, obj.State);
+            Assert.AreEqual(carriedState | PhysicsState.NoDraw, carried.State);
+
+            obj.SetHidden(false, false);
+
+            Assert.AreEqual(state, obj.State);
+            Assert.AreEqual(carriedState, carried.State);
+
+            Assert.IsTrue(obj.SetNoDraw(true, false));
+            Assert.AreEqual(state | PhysicsState.NoDraw, obj.State);
+
+            Assert.IsTrue(obj.SetNoDraw(false, false));
+            Assert.AreEqual(state, obj.State);
+        }
+
+        [TestMethod]
+        public void TheServersWordOnAMovementCarriesItsDetails()
+        {
+            var obj = PlaceOne(96.0f, East);
+            var other = PlaceOne(100.0f);
+
+            // the object it stays at, and the long jump it gathers power for
+            obj.ApplyInterpretedMovement(NonCombat, new InterpretedMotionState(), other.Id, standingLongJump: true);
+
+            Assert.IsTrue(obj.IsSticky);
+            Assert.AreEqual(other.Id, obj.GetStickyObject());
+            Assert.IsTrue(obj.GetMotionInterp().StandingLongJump);
+
+            // the next word ends both
+            obj.ApplyInterpretedMovement(NonCombat, new InterpretedMotionState(), 0, standingLongJump: false);
+
+            Assert.IsFalse(obj.IsSticky, "the server's next word left the object at the other");
+            Assert.IsFalse(obj.GetMotionInterp().StandingLongJump);
+
+            // a move carries the run rate
+            obj.ApplyMoveToPosition(NonCombat, Ahead(obj, 6.0f), new MovementParameters(), 1.5f);
+
+            Assert.AreEqual(1.5f, obj.GetMotionInterp().MyRunRate);
+            Assert.IsTrue(obj.IsMovingTo());
+
+            // and the next word ends the move
+            obj.ApplyInterpretedMovement(NonCombat, new InterpretedMotionState(), 0, standingLongJump: false);
+
+            Assert.IsFalse(obj.IsMovingTo(), "the server's next word did not end the move");
+
+            obj.ApplyMoveToObject(NonCombat, other.Id, other.Position, new MovementParameters(), 1.25f);
+
+            Assert.AreEqual(1.25f, obj.GetMotionInterp().MyRunRate);
+
+            // the stance comes with every word
+            obj.ApplyTurnToHeading(HandCombat, new MovementParameters { DesiredHeading = 10.0f });
+
+            Assert.AreEqual(HandCombat, obj.InqInterpretedMotionState().CurrentStyle);
+        }
+
+        [TestMethod]
+        public void AnObjectGoesToTheOtherAndNotToWhereTheServerLastHadIt()
+        {
+            var obj = PlaceOne(96.0f);
+            var other = PlaceOne(102.0f);
+
+            // the server's place for the other is old: it lies the other way
+            obj.ApplyMoveToObject(NonCombat, other.Id, Ahead(obj, -20.0f), new MovementParameters(), 1.0f);
+
+            SimulateAll(12.0);
+
+            Assert.IsFalse(obj.IsMovingTo(), "the move did not end");
+            Assert.IsLessThan(2.0f, obj.Position.Distance(other.Position));
+        }
+
+        [TestMethod]
+        public void AnObjectTurnsToAnotherAsTheServerSays()
+        {
+            var obj = PlaceOne(96.0f);
+            var other = PlaceOne(102.0f);
+
+            // the other is to the east: the heading that comes with the word is for a client that does not know the other
+            obj.ApplyTurnToObject(NonCombat, other.Id, 250.0f, new MovementParameters());
+
+            SimulateAll(6.0);
+
+            Assert.IsFalse(obj.IsMovingTo(), "the turn did not end");
+            Assert.AreEqual(East, obj.Position.Heading(other.Position), 1.0f);
+            Assert.AreEqual(East, obj.GetHeading(), 1.0f);
+        }
+
+        [TestMethod]
+        public void AnObjectToldToMoveIsActiveFromThenOn()
+        {
+            var obj = PlaceOne(96.0f);
+
+            // no creature: a creature is made active by the velocity that it is given when its motions begin
+            var second = rig.Place(110.0f);
+            var third = PlaceOne(84.0f);
+
+            // as objects that have not moved yet
+            obj.MovementManager = null;
+            second.MovementManager = null;
+            third.MovementManager = null;
+
+            obj.TransientState &= ~TransientStateFlags.Active;
+            second.TransientState &= ~TransientStateFlags.Active;
+
+            obj.TurnToHeading(new MovementParameters { DesiredHeading = 90.0f });
+
+            Assert.IsTrue(obj.IsActive(), "an object that was told to turn rests");
+
+            second.GetMotionInterp();
+
+            Assert.IsTrue(second.IsActive(), "an object that was asked for its motions rests");
+
+            // an object that is active keeps the time of its last update: the time since then is not lost
+            Assert.IsTrue(third.IsActive());
+
+            third.UpdateTime = now - 0.02;
+
+            var updated = third.UpdateTime;
+
+            third.TurnToHeading(new MovementParameters { DesiredHeading = 90.0f });
+
+            Assert.AreEqual(updated, third.UpdateTime);
+        }
+
+        [TestMethod]
+        public void TheServersNextWordEndsAMoveThatIsUnderWay()
+        {
+            var obj = PlaceOne(96.0f, East);
+            var goal = Ahead(obj, 30.0f);
+
+            obj.ApplyMoveToPosition(NonCombat, goal, new MovementParameters(), 1.0f);
+
+            SimulateAll(1.5);
+
+            Assert.IsTrue(obj.IsMovingTo());
+
+            var left = obj.Position.Distance(goal);
+
+            Assert.IsGreaterThan(15.0f, left);
+
+            // a turn that does not ask for a stop first
+            obj.ApplyTurnToHeading(NonCombat, new MovementParameters { DesiredHeading = 180.0f, StopCompletely = false });
+
+            SimulateAll(6.0);
+
+            Assert.IsFalse(obj.IsMovingTo(), "the turn did not end");
+            Assert.AreEqual(180.0f, obj.GetHeading(), 1.0f);
+            Assert.AreEqual(left, obj.Position.Distance(goal), 1.0f, "the object went on to where it was going");
+        }
+
+        [TestMethod]
+        public void AnObjectThatPassesItsGoalIsNotThereYet()
+        {
+            var obj = PlaceOne(96.0f, East);
+            var goal = Ahead(obj, 3.0f);
+
+            // nearer than a step is long: the object steps past the goal
+            obj.ApplyMoveToPosition(NonCombat, goal, new MovementParameters { DistanceToObject = 0.001f, UseSpheres = false }, 1.0f);
+
+            var last = obj.Position.Distance(goal);
+            var passed = false;
+
+            for (var i = 0; i < 600 && obj.IsMovingTo(); i++)
+            {
+                Simulate(obj, ClientRig.Tick);
+
+                var distance = obj.Position.Distance(goal);
+
+                if (distance > last && last < 1.0f)
+                {
+                    passed = true;
+                    break;
+                }
+
+                last = distance;
+            }
+
+            Assert.IsTrue(passed, "the object did not step past its goal");
+
+            // a server takes a monster that near for arrived; the retail client does not
+            Assert.IsTrue(obj.IsMovingTo(), "the move ended beside its goal");
+        }
+
+        [TestMethod]
+        public void AnObjectThatTurnsOnItsWayIsNotSetOnItsHeading()
+        {
+            var obj = PlaceOne(96.0f, East);
+            var goal = Ahead(obj, 30.0f);
+
+            obj.ApplyMoveToPosition(NonCombat, goal, new MovementParameters(), 1.0f);
+
+            Simulate(obj, 1.5);
+
+            Assert.IsTrue(obj.IsMovingTo());
+
+            var moveTo = obj.MovementManager.MoveToManager;
+
+            Assert.AreEqual(0u, moveTo.AuxCommand);
+
+            // pushed off its heading, it turns while it walks
+            obj.SetHeading(obj.GetHeading() + 60.0f, true);
+
+            var turned = false;
+
+            for (var i = 0; i < 600 && obj.IsMovingTo(); i++)
+            {
+                Simulate(obj, ClientRig.Tick);
+
+                if (moveTo.AuxCommand != 0)
+                    turned = true;
+                else if (turned)
+                    break;
+            }
+
+            Assert.IsTrue(turned, "the object did not turn on its way");
+            Assert.AreEqual(0u, moveTo.AuxCommand);
+
+            // The turn ends within twenty degrees of the goal. A server then sets a monster on the heading; the retail client does not.
+            var off = Math.Abs(obj.Position.Heading(goal) - obj.GetHeading());
+
+            Assert.IsGreaterThan(1.0f, off, "the object was set on the heading to its goal");
+            Assert.IsLessThan(21.0f, off);
+        }
+
+        [TestMethod]
+        public void AJumpWaitsForAMotionThatForbidsIt()
+        {
+            var obj = PlaceOne(96.0f);
+            var interp = obj.GetMotionInterp();
+
+            Assert.AreEqual(WeenieError.None, obj.DoMotion((uint)MotionCommand.Crouch, new MovementParameters()));
+
+            for (var i = 0; i < 300 && interp.PendingMotions.Count > 0; i++)
+                Simulate(obj, ClientRig.Tick);
+
+            Assert.AreEqual(0, interp.PendingMotions.Count, "the object did not get down");
+
+            // It gets up again. It is standing as far as its state goes, but the one motion that is under way began from a crouch.
+            Assert.AreEqual(WeenieError.None, obj.DoMotion((uint)MotionCommand.Ready, new MovementParameters()));
+            Assert.AreEqual(1, interp.PendingMotions.Count);
+            Assert.AreEqual((uint)MotionCommand.Ready, obj.InqInterpretedMotionState().ForwardCommand);
+
+            Assert.AreEqual(WeenieError.YouCantJumpFromThisPosition, interp.JumpIsAllowed(0.5f, 0));
+        }
+
+        private double now => rig.Now;
+
+        private bool Step(PhysicsObj obj, double seconds)
+        {
+            return rig.Step(obj, seconds);
+        }
+
+        private void Simulate(PhysicsObj obj, double seconds)
+        {
+            rig.Simulate(seconds);
+        }
+
+        private void SimulateAll(double seconds)
+        {
+            rig.Simulate(seconds);
+        }
+
+        private PhysicsObj PlaceOne(float x, float heading = 0.0f)
+        {
+            return rig.Place(x, new Creature(), heading);
+        }
+
+        private PhysicsObj PlaceOne(float x, out Creature weenie)
+        {
+            weenie = new Creature();
+
+            return rig.Place(x, weenie);
+        }
+
+        private WorldPosition Ahead(PhysicsObj obj, float distance)
+        {
+            return rig.Ahead(obj, distance);
+        }
+    }
+}
