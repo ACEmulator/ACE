@@ -413,11 +413,9 @@ namespace ACE.Server.Physics.Animation
 
             var curPos = new Position(PhysicsObj.Position);
 
-            var movementParams = new MovementParameters();
-            movementParams.CancelMoveTo = false;
-
-            movementParams.Speed = MovementParams.Speed;
-            movementParams.HoldKeyToApply = MovementParams.HoldKeyToApply;
+            // Made when this call first starts or stops a motion, which most calls do not do.
+            // It stays one object for the call: _DoMotion and _StopMotion write its Speed.
+            MovementParameters movementParams = null;
 
             if (!PhysicsObj.IsAnimating)
             {
@@ -435,21 +433,21 @@ namespace ACE.Server.Physics.Animation
                     uint motionID = diff >= 180.0f ? (uint)MotionCommand.TurnLeft : (uint)MotionCommand.TurnRight;
                     if (motionID != AuxCommand)
                     {
+                        movementParams ??= CreateMotionParams();
                         _DoMotion(motionID, movementParams);
                         AuxCommand = motionID;
                     }
                 }
-                else
+                else if (AuxCommand != 0)
                 {
                     // custom: sync for server ticrate
-                    if (AuxCommand != 0)
-                        PhysicsObj.set_heading(heading, true);
+                    PhysicsObj.set_heading(heading, true);
 
-                    stop_aux_command(movementParams);
+                    stop_aux_command(movementParams ??= CreateMotionParams());
                 }
             }
-            else
-                stop_aux_command(movementParams);
+            else if (AuxCommand != 0)
+                stop_aux_command(movementParams ??= CreateMotionParams());
 
             var dist = GetCurrentDistance();
 
@@ -476,6 +474,7 @@ namespace ACE.Server.Physics.Animation
                 if (MovingAway && dist >= MovementParams.MinDistance || !MovingAway && dist <= MovementParams.DistanceToObject || inRange)
                 {
                     PendingActions.RemoveAt(0);
+                    movementParams ??= CreateMotionParams();
                     _StopMotion(CurrentCommand, movementParams);
 
                     CurrentCommand = 0;
@@ -501,6 +500,20 @@ namespace ACE.Server.Physics.Animation
                         PhysicsObj.set_target_quantum(time);
                 }
             }
+        }
+
+        /// <summary>
+        /// The parameters that HandleMoveToPosition starts and stops its motions with
+        /// </summary>
+        private MovementParameters CreateMotionParams()
+        {
+            var movementParams = new MovementParameters();
+            movementParams.CancelMoveTo = false;
+
+            movementParams.Speed = MovementParams.Speed;
+            movementParams.HoldKeyToApply = MovementParams.HoldKeyToApply;
+
+            return movementParams;
         }
 
         /// <summary>
