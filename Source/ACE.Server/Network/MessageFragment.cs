@@ -20,7 +20,7 @@ namespace ACE.Server.Network
 
         public ushort Count { get; set; }
 
-        public int DataLength => (int)Message.Data.Length;
+        public int DataLength => Message.DataLength;
 
         public int DataRemaining { get; private set; }
 
@@ -89,7 +89,7 @@ namespace ACE.Server.Network
             // The same GameMessage is often queued to several sessions (see EnqueueBroadcast), and sessions send in parallel,
             // so the shared MemoryStream's Position must not be used here: one session's Seek would move another session's Read.
             byte[] data = new byte[dataToSend];
-            Buffer.BlockCopy(Message.Data.GetBuffer(), position, data, 0, dataToSend);
+            Buffer.BlockCopy(Message.DataBuffer, position, data, 0, dataToSend);
 
             // Build ServerPacketFragment structure
             ServerPacketFragment fragment = new ServerPacketFragment(data);
