@@ -5,6 +5,22 @@ namespace ACE.Common.Cryptography
 {
     public static class Hash32
     {
+        public static uint Calculate(ReadOnlySpan<byte> data)
+        {
+            uint checksum = (uint)data.Length << 16;
+
+            int i = 0;
+
+            for (; i + 4 <= data.Length; i += 4)
+                checksum += BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(i));
+
+            // The bytes that are left over are added from the high byte down
+            for (int shift = 24; i < data.Length; i++, shift -= 8)
+                checksum += (uint)data[i] << shift;
+
+            return checksum;
+        }
+
         public static uint Calculate(Span<byte> data, int length)
         {
             uint checksum = (uint)length << 16;
