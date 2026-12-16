@@ -74,6 +74,7 @@ namespace ACE.Networking.Server
 
         private readonly NetworkServerOptions options;
         private readonly Func<IPEndPoint, IServerConnectionHost> connectionRequested;
+        private readonly IServerConnectionHost refusalHost;
 
         /// <summary>
         /// A client's id is its index here. Only the first port's thread adds, and anybody may take away, with <see cref="Release"/>.
@@ -97,9 +98,15 @@ namespace ACE.Networking.Server
 
         /// <param name="connectionRequested">
         /// Called when a login request arrives from an address that has no connection, on the first port's thread.
-        /// It returns the host of the new connection, which hears of the login request next, or null to leave the request unanswered.
+        /// It returns the host of the new connection, which hears of the login request next, or null to give the address no connection.
         /// </param>
-        public NetworkServer(NetworkServerOptions options, Func<IPEndPoint, IServerConnectionHost> connectionRequested)
+        /// <param name="refusalHost">
+        /// The host for the login requests that get no connection, because there is no room or because <paramref name="connectionRequested"/> returned null.
+        /// Such a request goes to a connection that is not kept, and that ends when the host's OnLoginRequest returns:
+        /// in it the host accepts the login, sends the message that says why, and closes.
+        /// Without this host, those requests are left unanswered.
+        /// </param>
+        public NetworkServer(NetworkServerOptions options, Func<IPEndPoint, IServerConnectionHost> connectionRequested, IServerConnectionHost refusalHost = null)
         {
             ArgumentNullException.ThrowIfNull(options);
             ArgumentNullException.ThrowIfNull(connectionRequested);
@@ -115,6 +122,7 @@ namespace ACE.Networking.Server
 
             this.options = options;
             this.connectionRequested = connectionRequested;
+            this.refusalHost = refusalHost;
 
             peers = new Peer[options.MaxConnections];
         }
@@ -132,7 +140,7 @@ namespace ACE.Networking.Server
         public long DatagramsDropped => Volatile.Read(ref primary.Dropped) + Volatile.Read(ref secondary.Dropped);
 
         /// <summary>
-        /// Login requests that got no connection, because there was no room or because the application wanted none
+        /// Login requests that got no connection, because there was no room or because the application wanted none, answered or not
         /// </summary>
         public long ConnectionsRefused => Volatile.Read(ref connectionsRefused);
 
@@ -310,6 +318,9 @@ namespace ACE.Networking.Server
             if (packet.Has(PacketHeaderFlags.LoginRequest))
             {
                 peer = FindOrAddPeer(from);
+
+                if (peer == null)
+                    Refuse(packet, from);
             }
             else
             {
@@ -388,12 +399,18 @@ namespace ACE.Networking.Server
                 host = connectionRequested(ToEndPoint(from));
 
             if (host == null)
-            {
-                Interlocked.Increment(ref connectionsRefused);
-
                 return null;
-            }
 
+            var added = NewPeer(from, host, (ushort)free);
+
+            Volatile.Write(ref peers[free], added);
+            Interlocked.Increment(ref connectionCount);
+
+            return added;
+        }
+
+        private Peer NewPeer(SocketAddress from, IServerConnectionHost host, ushort clientId)
+        {
             // The cookie and the seeds are all that tells the client's packets from anybody else's
             Span<byte> random = stackalloc byte[16];
 
@@ -403,14 +420,28 @@ namespace ACE.Networking.Server
             var serverSeed = BinaryPrimitives.ReadUInt32LittleEndian(random.Slice(8));
             var clientSeed = BinaryPrimitives.ReadUInt32LittleEndian(random.Slice(12));
 
-            var added = new Peer(this, Copy(from));
+            var peer = new Peer(this, Copy(from));
 
-            added.Connection = new ServerConnection(added, host, options.Connection, options.ServerId, (ushort)free, cookie, serverSeed, clientSeed);
+            peer.Connection = new ServerConnection(peer, host, options.Connection, options.ServerId, clientId, cookie, serverSeed, clientSeed);
 
-            Volatile.Write(ref peers[free], added);
-            Interlocked.Increment(ref connectionCount);
+            return peer;
+        }
 
-            return added;
+        /// <summary>
+        /// A login request gets no connection. With a host for that, it is answered by a connection that is in nobody's way: it has no place among the others, and it ends here.
+        /// </summary>
+        private void Refuse(in InboundPacket packet, SocketAddress from)
+        {
+            Interlocked.Increment(ref connectionsRefused);
+
+            if (refusalHost == null)
+                return;
+
+            // The id after the last place (0 when there are 65,536 of them): what the client sends back finds no connection, by its id, its cookie or its address
+            var connection = NewPeer(from, refusalHost, (ushort)peers.Length).Connection;
+
+            connection.OnPacket(packet, Now);
+            connection.Close();
         }
 
         private void Release(int index, Peer peer)

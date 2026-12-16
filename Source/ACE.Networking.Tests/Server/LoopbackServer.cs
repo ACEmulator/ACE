@@ -11,7 +11,7 @@ namespace ACE.Networking.Tests.Server
         /// <summary>
         /// Starts a server on two free ports of this machine, for the application's one host.
         /// </summary>
-        public static NetworkServer Start(EchoApp app, out int port, Action<NetworkServerOptions> configure = null)
+        public static NetworkServer Start(EchoApp app, out int port, Action<NetworkServerOptions> configure = null, IServerConnectionHost refusalHost = null)
         {
             for (var attempt = 0; ; attempt++)
             {
@@ -21,7 +21,7 @@ namespace ACE.Networking.Tests.Server
 
                 configure?.Invoke(options);
 
-                var server = new NetworkServer(options, endPoint => app.RefuseConnections ? null : app);
+                var server = new NetworkServer(options, endPoint => app.RefuseConnections ? null : app, refusalHost);
 
                 try
                 {

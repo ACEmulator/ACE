@@ -15,6 +15,11 @@ namespace ACE.Networking.Common.Connection
         private const int InitialBytes = 4096;
         private const int InitialPackets = 16;
 
+        /// <summary>
+        /// How long a buffer has to be too large before it is given up. Given up after each burst, it would be allocated again for the next one.
+        /// </summary>
+        private const double SpareRoomSeconds = 30;
+
         private struct Entry
         {
             public int Offset;
@@ -23,6 +28,7 @@ namespace ACE.Networking.Common.Connection
         }
 
         private readonly int maxBytes;
+        private readonly int retainedBytes;
 
         /// <summary>
         /// A circle of entries. Its length is a power of two.
@@ -38,12 +44,25 @@ namespace ACE.Networking.Common.Connection
         /// </summary>
         private int tail;
 
+        /// <summary>
+        /// The most that was kept at a time since <see cref="peakSince"/>
+        /// </summary>
+        private int peakBytes;
+
+        private int peakCount;
+        private double peakSince;
+
         /// <param name="maxBytes">The most bytes that are kept. A packet that would go over that takes the place of the oldest ones.</param>
-        public SentPacketStore(int maxBytes)
+        /// <param name="retainedBytes">
+        /// A buffer larger than this, left by a burst, is given up once the packets have fitted twice into a smaller one for half a minute.
+        /// </param>
+        public SentPacketStore(int maxBytes, int retainedBytes)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(maxBytes, WireFormat.MaxDatagramSize);
+            ArgumentOutOfRangeException.ThrowIfNegative(retainedBytes);
 
             this.maxBytes = maxBytes;
+            this.retainedBytes = retainedBytes;
         }
 
         public int Count { get; private set; }
@@ -96,6 +115,12 @@ namespace ACE.Networking.Common.Connection
 
             Count++;
             Bytes += datagram.Length;
+
+            if (Bytes > peakBytes)
+                peakBytes = Bytes;
+
+            if (Count > peakCount)
+                peakCount = Count;
         }
 
         /// <summary>
@@ -126,10 +151,13 @@ namespace ACE.Networking.Common.Connection
         /// Removes every packet older than <paramref name="highestReceived"/>. The packet with that sequence itself is kept.<para />
         /// retail: SentPacketStore::Flush
         /// </summary>
-        public void Acknowledge(uint highestReceived)
+        /// <param name="now">On the clock of the times that the packets are added with</param>
+        public void Acknowledge(uint highestReceived, double now)
         {
             while (Count > 0 && WireFormat.IsNewer(highestReceived, Oldest))
                 RemoveOldest();
+
+            GiveUpSpareRoom(now);
         }
 
         /// <summary>
@@ -141,12 +169,23 @@ namespace ACE.Networking.Common.Connection
                 RemoveOldest();
         }
 
+        /// <summary>
+        /// Removes every packet, and gives up a buffer larger than the retained size.
+        /// </summary>
         public void Clear()
         {
             Count = 0;
             Bytes = 0;
             firstEntry = 0;
             tail = 0;
+            peakBytes = 0;
+            peakCount = 0;
+
+            if (bytes != null && bytes.Length > retainedBytes)
+            {
+                bytes = null;
+                entries = new Entry[InitialPackets];
+            }
         }
 
         private void RemoveOldest()
@@ -188,9 +227,6 @@ namespace ACE.Networking.Common.Connection
             return tail;
         }
 
-        /// <summary>
-        /// Moves the packets to a larger buffer, where they lie from the start.
-        /// </summary>
         private void GrowBytes(int length)
         {
             var size = bytes.Length * 2;
@@ -198,31 +234,77 @@ namespace ACE.Networking.Common.Connection
             while (size < Bytes + length)
                 size *= 2;
 
-            var larger = new byte[size];
+            MoveBytes(size);
+        }
+
+        private void GrowEntries()
+        {
+            MoveEntries(entries.Length * 2);
+        }
+
+        /// <summary>
+        /// Every half minute: when the buffer is larger than the retained size, and the packets of that time would have fitted twice into a smaller one,
+        /// they move to the smallest such buffer, of the retained size at the least.
+        /// </summary>
+        private void GiveUpSpareRoom(double now)
+        {
+            if (bytes == null || bytes.Length <= retainedBytes || now - peakSince < SpareRoomSeconds)
+                return;
+
+            var size = Math.Max(retainedBytes, InitialBytes);
+
+            while (size < peakBytes * 2)
+                size *= 2;
+
+            var packets = InitialPackets;
+
+            while (packets < peakCount * 2)
+                packets *= 2;
+
+            peakBytes = Bytes;
+            peakCount = Count;
+            peakSince = now;
+
+            if (size >= bytes.Length)
+                return;
+
+            MoveBytes(size);
+
+            if (packets < entries.Length)
+                MoveEntries(packets);
+        }
+
+        /// <summary>
+        /// Moves the packets to another buffer, where they lie from the start.
+        /// </summary>
+        private void MoveBytes(int size)
+        {
+            var moved = new byte[size];
             var offset = 0;
 
             for (var i = 0; i < Count; i++)
             {
                 ref var entry = ref entries[(firstEntry + i) & (entries.Length - 1)];
 
-                bytes.AsSpan(entry.Offset, entry.Length).CopyTo(larger.AsSpan(offset));
+                bytes.AsSpan(entry.Offset, entry.Length).CopyTo(moved.AsSpan(offset));
 
                 entry.Offset = offset;
                 offset += entry.Length;
             }
 
-            bytes = larger;
+            bytes = moved;
             tail = offset;
         }
 
-        private void GrowEntries()
+        /// <param name="length">A power of two</param>
+        private void MoveEntries(int length)
         {
-            var larger = new Entry[entries.Length * 2];
+            var moved = new Entry[length];
 
             for (var i = 0; i < Count; i++)
-                larger[i] = entries[(firstEntry + i) & (entries.Length - 1)];
+                moved[i] = entries[(firstEntry + i) & (entries.Length - 1)];
 
-            entries = larger;
+            entries = moved;
             firstEntry = 0;
         }
     }

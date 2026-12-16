@@ -44,6 +44,7 @@ namespace ACE.Networking.Client.Protocol
         private const PacketHeaderFlags Sequenced = PiggybackOnly | PacketHeaderFlags.NetErrorDisconnect;
 
         private const int MaxSentBytes = 8 * 1024 * 1024;
+        private const int RetainedSentBytes = 16 * 1024;
 
         // Latin-1 matches Windows-1252, which retail uses, for everything but 0x80-0x9F, and needs no code page provider
         private static readonly Encoding encoding = Encoding.Latin1;
@@ -101,7 +102,7 @@ namespace ACE.Networking.Client.Protocol
         private readonly byte[] sendBuffer = new byte[WireFormat.MaxDatagramSize];
 
         private readonly FragmentAssembler assembler = new FragmentAssembler(ushort.MaxValue, int.MaxValue);
-        private readonly SentPacketStore sent = new SentPacketStore(MaxSentBytes);
+        private readonly SentPacketStore sent = new SentPacketStore(MaxSentBytes, RetainedSentBytes);
 
         // Login
         private uint loginTimestamp;
@@ -538,7 +539,7 @@ namespace ACE.Networking.Client.Protocol
             }
 
             if (packet.Has(PacketHeaderFlags.AckSequence) && packet.AckSequence != 0)
-                sent.Acknowledge(packet.AckSequence);
+                sent.Acknowledge(packet.AckSequence, now);
 
             if (packet.Has(PacketHeaderFlags.NetError))
             {

@@ -77,8 +77,14 @@ namespace ACE.Networking.Server
         public int MaxHeldMessageBytes { get; set; } = 256 * 1024;
 
         /// <summary>
-        /// The largest buffer for messages waiting to be sent that a connection keeps once they are gone
+        /// The size that each of a connection's two buffers for messages waiting to be sent goes back to, half a minute after a burst
         /// </summary>
-        public int RetainedSendQueueBytes { get; set; } = 64 * 1024;
+        public int RetainedSendQueueBytes { get; set; } = 8 * 1024;
+
+        /// <summary>
+        /// The size that a connection's buffer of sent packets goes back to, half a minute after a burst that the client has acknowledged.<para />
+        /// In captures, a retail server held less than 4 KB of sent packets for a client in 92 of 100 half minutes, and 165 KB at the most.
+        /// </summary>
+        public int RetainedSentBytes { get; set; } = 16 * 1024;
     }
 }

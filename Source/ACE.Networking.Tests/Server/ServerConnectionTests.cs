@@ -920,6 +920,41 @@ namespace ACE.Networking.Tests.Server
         /// <summary>
         /// A host that keeps nothing but counts and the last datagram, so that it takes no memory itself.
         /// </summary>
+        [TestMethod]
+        public void TheBuffersOfABurst_AreGivenBackWithinAMinute()
+        {
+            connection = NewConnection();
+            Connect();
+
+            // What a client gets as it enters the world, and more: 300,000 bytes at once
+            for (var i = 0; i < 300; i++)
+                connection.Send((GameMessageGroup)9, Message(i, 1000));
+
+            connection.Update(10);
+            ToClient();
+
+            Assert.HasCount(300, client.Messages);
+            Assert.IsGreaterThan(600000, connection.BufferBytes);
+
+            // Then a small message a second, each acknowledged
+            for (var now = 11; now <= 75; now++)
+            {
+                ToServer(client.Plain((ref PacketWriter writer) => writer.WriteAck(client.FromServer.Highest)), now - 0.5);
+
+                connection.Send((GameMessageGroup)9, Message(now, 20));
+                connection.Update(now);
+                ToClient();
+
+                if (now < 30)
+                    Assert.IsGreaterThan(600000, connection.BufferBytes, $"at {now}");
+            }
+
+            Assert.HasCount(365, client.Messages);
+            // An acknowledgement leaves the packet that it names, and the last packet has none yet
+            Assert.AreEqual(2, connection.UnacknowledgedPackets);
+            Assert.IsLessThanOrEqualTo(options.RetainedSentBytes + 2 * options.RetainedSendQueueBytes, connection.BufferBytes);
+        }
+
         /// <summary>
         /// What the rounds of <see cref="NetworkServer"/> cost for connections with nothing to send: a figure, and no allocation.
         /// </summary>

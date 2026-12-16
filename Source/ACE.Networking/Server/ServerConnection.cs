@@ -114,7 +114,7 @@ namespace ACE.Networking.Server
             inbound = new InboundSequenceTracker(clientSeed, options.MaxSequenceGap, options.MaxMissingPackets);
             assembler = new FragmentAssembler(options.MaxMessageFragments, options.MaxHeldFragments);
             orderer = new InboundMessageOrderer(options.MaxHeldMessageBytes);
-            sent = new SentPacketStore(options.MaxSentBytes);
+            sent = new SentPacketStore(options.MaxSentBytes, options.RetainedSentBytes);
 
             waiting = new OutboundMessageQueue(options.RetainedSendQueueBytes);
             sending = new OutboundMessageQueue(options.RetainedSendQueueBytes);
@@ -153,6 +153,18 @@ namespace ACE.Networking.Server
         /// The packets that the client has not acknowledged yet
         /// </summary>
         public int UnacknowledgedPackets => sent.Count;
+
+        /// <summary>
+        /// The size of the connection's buffers: the one for the packets that the client has not acknowledged, and the two for the messages waiting to be sent
+        /// </summary>
+        public int BufferBytes
+        {
+            get
+            {
+                lock (outboundLock)
+                    return sent.Capacity + waiting.Capacity + sending.Capacity;
+            }
+        }
 
         /// <summary>
         /// Queues a copy of a message for the client. It goes out with the next <see cref="Update"/> once the connect request has been sent.<para />
@@ -261,7 +273,7 @@ namespace ACE.Networking.Server
             }
 
             if (packet.Has(PacketHeaderFlags.AckSequence))
-                sent.Acknowledge(packet.AckSequence);
+                sent.Acknowledge(packet.AckSequence, now);
 
             if (packet.Has(PacketHeaderFlags.EchoRequest))
             {
@@ -520,7 +532,12 @@ namespace ACE.Networking.Server
             lock (outboundLock)
             {
                 if (sending.Count == 0)
+                {
                     (waiting, sending) = (sending, waiting);
+
+                    // The one that was sent from is empty now. Each of the two has its turn at every other flush.
+                    waiting.GiveUpSpareRoom(now);
+                }
             }
 
             var writer = new PacketWriter(SendBuffer);

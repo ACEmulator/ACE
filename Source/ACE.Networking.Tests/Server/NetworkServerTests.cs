@@ -190,6 +190,86 @@ namespace ACE.Networking.Tests.Server
         }
 
         [TestMethod]
+        public void AFullServer_TellsTheClientWhy_WhenTheApplicationHasAHostForThat()
+        {
+            var reason = new byte[] { 0x59, 0xF6, 0, 0, 4, 0, 0, 0 };
+            var refusals = RefusalApp(reason);
+
+            using var server = StartServer(options => options.MaxConnections = 1, refusals);
+            using var first = new UdpTestClient(port, "first");
+            using var second = new UdpTestClient(port, "second");
+
+            first.Start();
+
+            WaitFor(() => first.State == ClientConnectionState.Connected, "the first client to connect");
+
+            second.Start();
+
+            WaitFor(() => second.MessageCount == 1, "the reason to arrive");
+
+            CollectionAssert.AreEqual(reason, second.GetMessages()[0]);
+
+            Assert.AreEqual(1, server.ConnectionsRefused);
+            Assert.AreEqual(1, server.ConnectionCount);
+            Assert.AreEqual("first", app.Logins.Single());
+            Assert.AreEqual("second", refusals.Logins.Single());
+            Assert.AreEqual(ConnectionCloseReason.ClosedByServer, refusals.Closed.Single().Reason);
+
+            // The connection that answered is in nobody's way: the first client goes on as before
+            first.Send((GameMessageGroup)3, Message(1, 1));
+
+            WaitFor(() => first.MessageCount == 1, "the first client's message to come back");
+
+            CollectionAssert.AreEqual(Message(1, 1), first.GetMessages()[0]);
+            Assert.AreEqual(1, server.ConnectionCount);
+        }
+
+        [TestMethod]
+        public void AnAddressThatGetsNoConnection_IsToldWhy_WhenTheApplicationHasAHostForThat()
+        {
+            var reason = new byte[] { 0x59, 0xF6, 0, 0, 4, 0, 0, 0 };
+            var refusals = RefusalApp(reason);
+
+            using var server = StartServer(refusalHost: refusals);
+            using var client = new UdpTestClient(port);
+
+            app.RefuseConnections = true;
+
+            client.Start();
+
+            WaitFor(() => client.MessageCount == 1, "the reason to arrive");
+
+            CollectionAssert.AreEqual(reason, client.GetMessages()[0]);
+
+            Assert.AreEqual(1, server.ConnectionsRefused);
+            Assert.AreEqual(0, server.ConnectionCount);
+            Assert.IsEmpty(app.Logins);
+            Assert.HasCount(1, refusals.Closed);
+        }
+
+        /// <summary>
+        /// The connection that hands a refused login request to the host ends there, whatever the host does with it.
+        /// </summary>
+        [TestMethod]
+        public void ARefusalHostThatDoesNothing_LeavesTheLoginRequestUnanswered()
+        {
+            var refusals = new EchoApp { OnLogin = connection => { } };
+
+            using var server = StartServer(refusalHost: refusals);
+            using var client = new UdpTestClient(port);
+
+            app.RefuseConnections = true;
+
+            client.Start();
+
+            WaitFor(() => refusals.Closed.Count == 1, "the login request to arrive");
+
+            Assert.AreEqual(ConnectionCloseReason.ClosedByServer, refusals.Closed.Single().Reason);
+            Assert.AreEqual(0, server.ConnectionCount);
+            Assert.AreEqual(ClientConnectionState.LoggingIn, client.State);
+        }
+
+        [TestMethod]
         public void ALoginThatIsTurnedDown_GetsItsReason()
         {
             var reason = new byte[] { 0x59, 0xF6, 0, 0, 4, 0, 0, 0 };
@@ -316,9 +396,25 @@ namespace ACE.Networking.Tests.Server
             Assert.ThrowsExactly<SocketException>(third.Start);
         }
 
-        private NetworkServer StartServer(Action<NetworkServerOptions> configure = null)
+        private NetworkServer StartServer(Action<NetworkServerOptions> configure = null, IServerConnectionHost refusalHost = null)
         {
-            return LoopbackServer.Start(app, out port, configure);
+            return LoopbackServer.Start(app, out port, configure, refusalHost);
+        }
+
+        /// <summary>
+        /// A host that turns every login down with a message
+        /// </summary>
+        private static EchoApp RefusalApp(byte[] reason)
+        {
+            return new EchoApp
+            {
+                OnLogin = connection =>
+                {
+                    connection.AcceptLogin();
+                    connection.Send((GameMessageGroup)4, reason);
+                    connection.Close();
+                }
+            };
         }
 
         private static void WaitFor(Func<bool> condition, string what)
