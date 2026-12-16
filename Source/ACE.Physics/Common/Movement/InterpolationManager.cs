@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Numerics;
 
 using ACE.Entity;
 
@@ -248,8 +249,13 @@ namespace ACE.Physics.Common
                     OriginalDistance = dist;
                 }
 
+                // retail: Position::subtract2. The node as the object sees it: where it lies and how it is turned.
+                // (ACE.Server's physics subtracts the frames as Frame::subtract1 does, which is right only for an object that is not turned.)
                 var target = first.Position;
-                var offset = target.Subtract(PhysicsObj.Position);
+                var position = PhysicsObj.Position;
+
+                var offset = new WorldFrame(position.LocalToLocal(target, Vector3.Zero),
+                    Quaternion.Normalize(Quaternion.Conjugate(position.Frame.Orientation) * target.Frame.Orientation));
 
                 var maxQuantum = maxSpeed * quantum;
                 var distance = offset.Origin.Length();

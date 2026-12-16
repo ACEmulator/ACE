@@ -175,7 +175,7 @@ namespace ACE.Physics.Common
 
         public void HitGround()
         {
-            if (!WeenieObj.IsCreature)
+            if (HasWeenie && !WeenieObj.IsCreature)
                 return;
 
             if ((PhysicsObj.State & PhysicsState.Gravity) == 0)
@@ -188,7 +188,7 @@ namespace ACE.Physics.Common
 
         public void LeaveGround()
         {
-            if (!WeenieObj.IsCreature)
+            if (HasWeenie && !WeenieObj.IsCreature)
                 return;
 
             if ((PhysicsObj.State & PhysicsState.Gravity) == 0)
@@ -397,7 +397,7 @@ namespace ACE.Physics.Common
         /// </summary>
         public void AdjustMotion(ref uint motion, ref float speed, HoldKey holdKey)
         {
-            if (!WeenieObj.IsCreature)
+            if (HasWeenie && !WeenieObj.IsCreature)
                 return;
 
             switch (motion)
@@ -431,8 +431,11 @@ namespace ACE.Physics.Common
                 ApplyRunToCommand(ref motion, ref speed);
         }
 
+        // An object without a weenie counts as a creature that pays nothing for a jump, as one with a null weenie does in the retail client.
+        private bool HasWeenie => !ReferenceEquals(WeenieObj, WeenieObject.None);
+
         // A client has the motions asked of one object only: its player, or an object the server knows nothing of.
-        private bool IsTheClientsOwn => ReferenceEquals(PhysicsObj, PhysicsObj.World.PlayerObject) || ReferenceEquals(WeenieObj, WeenieObject.None);
+        private bool IsTheClientsOwn => ReferenceEquals(PhysicsObj, PhysicsObj.World.PlayerObject) || !HasWeenie;
 
         /// <summary>
         /// Whether the object goes by the motions asked of it (the raw state), and not by the ones worked out or given by the server
@@ -447,7 +450,7 @@ namespace ACE.Physics.Common
 
                 // ACE.Server's physics asks whether the object is a creature, where the retail client asks whether it is the player
                 // (CWeenieObject::IsThePlayer).
-                return PhysicsObj.World.IsServer ? WeenieObj.IsCreature : IsTheClientsOwn;
+                return PhysicsObj.World.IsServer ? !HasWeenie || WeenieObj.IsCreature : IsTheClientsOwn;
             }
         }
 
@@ -602,7 +605,7 @@ namespace ACE.Physics.Common
             if (motion == (uint)MotionCommand.Dead || motion == (uint)MotionCommand.Falling || motion >= (uint)MotionCommand.TurnRight && motion <= (uint)MotionCommand.TurnLeft)
                 return true;
 
-            if (!WeenieObj.IsCreature)
+            if (HasWeenie && !WeenieObj.IsCreature)
                 return true;
 
             if ((PhysicsObj.State & PhysicsState.Gravity) == 0)
@@ -655,6 +658,9 @@ namespace ACE.Physics.Common
 
             if (extent > 1.0f)
                 extent = 1.0f;
+
+            if (!HasWeenie)
+                return 10.0f;
 
             if (WeenieObj.InqJumpVelocity(extent, out var velocityZ))
                 return velocityZ;
@@ -759,7 +765,7 @@ namespace ACE.Physics.Common
         {
             const TransientStateFlags onGround = TransientStateFlags.Contact | TransientStateFlags.OnWalkable;
 
-            if (!WeenieObj.IsCreature || (PhysicsObj.State & PhysicsState.Gravity) == 0 || (PhysicsObj.TransientState & onGround) == onGround)
+            if (HasWeenie && !WeenieObj.IsCreature || (PhysicsObj.State & PhysicsState.Gravity) == 0 || (PhysicsObj.TransientState & onGround) == onGround)
             {
                 if (PhysicsObj.IsFullyConstrained())
                     return WeenieError.GeneralMovementFailure;
@@ -774,7 +780,7 @@ namespace ACE.Physics.Common
                 {
                     jumpError = MotionAllowsJump(InterpretedState.ForwardCommand);
 
-                    if (jumpError == WeenieError.None && WeenieObj.JumpStaminaCost(extent, staminaCost) == 0)
+                    if (jumpError == WeenieError.None && HasWeenie && WeenieObj.JumpStaminaCost(extent, staminaCost) == 0)
                         jumpError = WeenieError.GeneralMovementFailure;
                 }
 

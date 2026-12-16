@@ -73,7 +73,12 @@ namespace ACE.Physics.Common
         /// </summary>
         public Vector3 CachedVelocity;
 
+        /// <summary>
+        /// Never null: an object that no host stands behind, such as one from the dat files, has <see cref="WeenieObject.None"/>.
+        /// </summary>
         public WeenieObject WeenieObj = WeenieObject.None;
+
+        public bool HasWeenie => !ReferenceEquals(WeenieObj, WeenieObject.None);
 
         /// <summary>
         /// The surface the object stands on or last touched. It counts while the transient state says there is contact.
@@ -155,12 +160,10 @@ namespace ACE.Physics.Common
         // a creature is updated on every tick anyway
         private void WakeHost()
         {
-            var weenie = WeenieObj;
-
-            if (weenie == null || weenie.IsCreature)
+            if (WeenieObj.IsCreature)
                 return;
 
-            weenie.OnActivated();
+            WeenieObj.OnActivated();
         }
 
         /// <summary>
@@ -168,7 +171,7 @@ namespace ACE.Physics.Common
         /// </summary>
         public int[] UpdateTimes => updateTimes ??= new int[UpdateTimeLength];
 
-        public string Name => WeenieObj == null ? "NULL" : WeenieObj.Name;
+        public string Name => WeenieObj.Name;
 
         public bool IsPlayer => Id >= 0x50000001 && Id <= 0x5FFFFFFF;
 
@@ -304,6 +307,8 @@ namespace ACE.Physics.Common
 
         public void SetWeenieObj(WeenieObject weenie)
         {
+            weenie ??= WeenieObject.None;
+
             WeenieObj = weenie;
             ManagersSetWeenieObj(weenie);
         }

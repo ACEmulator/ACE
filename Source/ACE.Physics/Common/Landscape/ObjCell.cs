@@ -190,11 +190,11 @@ namespace ACE.Physics.Common
 
             var weenie = mover.WeenieObj;
 
-            if (weenie != null && RestrictionObj != 0 && !weenie.CanBypassMoveRestrictions)
+            if (RestrictionObj != 0 && !weenie.CanBypassMoveRestrictions)
             {
                 var restrictionObj = mover.World.GetObject(RestrictionObj);
 
-                if (restrictionObj?.WeenieObj == null)
+                if (restrictionObj == null || !restrictionObj.HasWeenie)
                     return TransitionState.Collided;
 
                 if (!restrictionObj.WeenieObj.CanMoveInto(weenie))

@@ -68,8 +68,7 @@ namespace ACE.Physics.Common
                     if (PendingAnimations.First != null)
                         PendingAnimations.RemoveFirst();
 
-                    if (PhysicsObj.WeenieObj != null)
-                        PhysicsObj.WeenieObj.OnMotionDone(motionId, success);
+                    PhysicsObj.WeenieObj.OnMotionDone(motionId, success);
 
                     node = PendingAnimations.First;
                 }
@@ -102,8 +101,7 @@ namespace ACE.Physics.Common
                 if (PendingAnimations.First != null)
                     PendingAnimations.Remove(pendingAnimation);
 
-                if (PhysicsObj.WeenieObj != null)
-                    PhysicsObj.WeenieObj.OnMotionDone(motionId, true);
+                PhysicsObj.WeenieObj.OnMotionDone(motionId, true);
             }
         }
 

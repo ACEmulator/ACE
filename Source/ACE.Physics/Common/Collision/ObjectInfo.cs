@@ -35,20 +35,17 @@ namespace ACE.Physics.Common
 
             var weenie = Object.WeenieObj;
 
-            if (weenie != null)
-            {
-                if (weenie.IsImpenetrable)
-                    State |= ObjectInfoState.IsImpenetrable;
+            if (weenie.IsImpenetrable)
+                State |= ObjectInfoState.IsImpenetrable;
 
-                if (weenie.IsPlayer)
-                    State |= ObjectInfoState.IsPlayer;
+            if (weenie.IsPlayer)
+                State |= ObjectInfoState.IsPlayer;
 
-                if (weenie.IsPK)
-                    State |= ObjectInfoState.IsPK;
+            if (weenie.IsPK)
+                State |= ObjectInfoState.IsPK;
 
-                if (weenie.IsPKLite)
-                    State |= ObjectInfoState.IsPKLite;
-            }
+            if (weenie.IsPKLite)
+                State |= ObjectInfoState.IsPKLite;
 
             if (obj.ProjectileTarget != null)
                 TargetId = obj.ProjectileTarget.Id;
@@ -77,7 +74,7 @@ namespace ACE.Physics.Common
 
             if ((Object.State & PhysicsState.Missile) != 0)
             {
-                if (collideObj.WeenieObj != null && collideObj.Id != TargetId)
+                if (collideObj.HasWeenie && collideObj.Id != TargetId)
                 {
                     if ((collideObj.State & PhysicsState.Ethereal) != 0 || TargetId != 0 && collideObj.WeenieObj.IsCreature)
                         return true;

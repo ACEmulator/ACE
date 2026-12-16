@@ -26,7 +26,7 @@ namespace ACE.Physics.Common
             if ((State & PhysicsState.Ethereal) != 0 && (State & PhysicsState.IgnoreCollisions) != 0)
                 return TransitionState.OK;
 
-            if (WeenieObj != null && (transition.ObjectInfo.State & ObjectInfoState.IsViewer) != 0 && WeenieObj.IsCreature)
+            if ((transition.ObjectInfo.State & ObjectInfoState.IsViewer) != 0 && WeenieObj.IsCreature)
                 return TransitionState.OK;
 
             if ((State & PhysicsState.Ethereal) != 0 || (State & PhysicsState.Static) == 0 && transition.ObjectInfo.Ethereal)
@@ -48,7 +48,7 @@ namespace ACE.Physics.Common
 
             var missileIgnore = transition.ObjectInfo.MissileIgnore(this);
 
-            var isCreature = (State & PhysicsState.Missile) != 0 || WeenieObj != null && WeenieObj.IsCreature;
+            var isCreature = (State & PhysicsState.Missile) != 0 || WeenieObj.IsCreature;
 
             if ((State & PhysicsState.HasPhysicsBSP) == 0 || missileIgnore || exemption)
             {
@@ -430,7 +430,7 @@ namespace ACE.Physics.Common
 
             var result = false;
 
-            if ((State & PhysicsState.ReportCollisions) != 0 && WeenieObj != null)
+            if ((State & PhysicsState.ReportCollisions) != 0 && HasWeenie)
             {
                 WeenieObj.DoCollision(new EnvCollisionProfile { Velocity = Velocity, MyContact = prevHasContact });
                 result = true;
@@ -454,7 +454,7 @@ namespace ACE.Physics.Common
 
             if ((obj.State & PhysicsState.IgnoreCollisions) == 0)
             {
-                if ((State & PhysicsState.ReportCollisions) != 0 && WeenieObj != null)
+                if ((State & PhysicsState.ReportCollisions) != 0 && HasWeenie)
                 {
                     var profile = BuildCollisionProfile(obj, prevHasContact, velocityCollide);
 
@@ -466,7 +466,7 @@ namespace ACE.Physics.Common
                     State &= ~(PhysicsState.Missile | PhysicsState.AlignPath | PhysicsState.PathClipped);
             }
 
-            if ((obj.State & PhysicsState.ReportCollisions) != 0 && (State & PhysicsState.IgnoreCollisions) == 0 && obj.WeenieObj != null)
+            if ((obj.State & PhysicsState.ReportCollisions) != 0 && (State & PhysicsState.IgnoreCollisions) == 0 && obj.HasWeenie)
             {
                 var profile = obj.BuildCollisionProfile(this, (obj.TransientState & TransientStateFlags.Contact) != 0, velocityCollide);
 
@@ -485,10 +485,10 @@ namespace ACE.Physics.Common
             if (collision == null || (collision.State & PhysicsState.ReportCollisionsAsEnvironment) != 0)
                 return;
 
-            if ((State & PhysicsState.ReportCollisions) != 0 && WeenieObj != null)
+            if ((State & PhysicsState.ReportCollisions) != 0 && HasWeenie)
                 WeenieObj.DoCollisionEnd(objectId);
 
-            if ((collision.State & PhysicsState.ReportCollisions) != 0 && collision.WeenieObj != null)
+            if ((collision.State & PhysicsState.ReportCollisions) != 0 && collision.HasWeenie)
                 collision.WeenieObj.DoCollisionEnd(Id);
         }
 
@@ -497,7 +497,7 @@ namespace ACE.Physics.Common
             if ((State & PhysicsState.Missile) != 0)
                 return new AtkCollisionProfile(obj.Id, -1, obj.Position.DetermineQuadrant(obj.GetHeight(), Position));
 
-            if (WeenieObj == null)
+            if (!HasWeenie)
                 return null;
 
             var profile = new ObjCollisionProfile(obj.Id, velocityCollide, (obj.State & PhysicsState.Missile) != 0, (obj.TransientState & TransientStateFlags.Contact) != 0, amIInContact);

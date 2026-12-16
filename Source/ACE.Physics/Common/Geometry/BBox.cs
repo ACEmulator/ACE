@@ -65,7 +65,7 @@ namespace ACE.Physics.Common
         }
 
         /// <summary>
-        /// Half the box's size on each axis. The client calls it the centre, and it is one only for a box that starts at the origin.
+        /// Half the box's size on each axis, as in ACE.Server's physics. The retail client's is the middle of the two corners.
         /// </summary>
         public readonly Vector3 GetCenter()
         {

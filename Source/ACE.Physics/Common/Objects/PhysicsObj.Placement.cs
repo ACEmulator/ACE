@@ -127,7 +127,7 @@ namespace ACE.Physics.Common
                 return SetPositionError.OK;
             }
 
-            if (WeenieObj != null && (WeenieObj.IsStorage || WeenieObj.IsCorpse))
+            if (WeenieObj.IsStorage || WeenieObj.IsCorpse)
                 return ForceIntoCell(newCell, pos);
 
             if (!CheckPositionInternal(newCell, ref pos, transition, flags))

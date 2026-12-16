@@ -66,7 +66,8 @@ namespace ACE.Server.Tests.Physics.Library
         /// </summary>
         private sealed class Pair
         {
-            public RigObject WorldObject;
+            public WorldObject WorldObject;
+            public List<string> OldEvents;
             public OldPhysicsObj Old;
             public PhysicsObj New;
             public RigWeenie Weenie;
@@ -96,6 +97,57 @@ namespace ACE.Server.Tests.Physics.Library
         }
 
         /// <summary>
+        /// The server's corpse, which its physics puts where it is told to be.
+        /// </summary>
+        private sealed class RigCorpse : Corpse
+        {
+            public readonly List<string> Events = new List<string>();
+
+            public RigCorpse(Weenie weenie, ObjectGuid guid) : base(weenie, guid)
+            {
+            }
+
+            public override void OnCollideObject(WorldObject target)
+            {
+                Events.Add($"hit {target.Guid.Full:X8}");
+            }
+
+            public override void OnCollideEnvironment()
+            {
+                Events.Add("hit the environment");
+            }
+        }
+
+        /// <summary>
+        /// The server's storage chest, which its physics puts where it is told to be.
+        /// </summary>
+        private sealed class RigStorage : Storage
+        {
+            public readonly List<string> Events = new List<string>();
+
+            public RigStorage(Weenie weenie, ObjectGuid guid) : base(weenie, guid)
+            {
+            }
+
+            public override void OnCollideObject(WorldObject target)
+            {
+                Events.Add($"hit {target.Guid.Full:X8}");
+            }
+
+            public override void OnCollideEnvironment()
+            {
+                Events.Add("hit the environment");
+            }
+        }
+
+        private enum Kind
+        {
+            Object,
+            Corpse,
+            Storage,
+        }
+
+        /// <summary>
         /// The library's host object, which answers as the server's does for an object that is no creature, and notes the same things.
         /// </summary>
         private sealed class RigWeenie : WeenieObject
@@ -103,13 +155,19 @@ namespace ACE.Server.Tests.Physics.Library
             public readonly List<string> Events = new List<string>();
 
             private readonly uint id;
+            private readonly Kind kind;
 
-            public RigWeenie(uint id)
+            public RigWeenie(uint id, Kind kind)
             {
                 this.id = id;
+                this.kind = kind;
             }
 
             public override string Name => "rig";
+
+            public override bool IsCorpse => kind == Kind.Corpse;
+
+            public override bool IsStorage => kind == Kind.Storage;
 
             public override void DoCollision(ObjCollisionProfile profile, PhysicsObj target)
             {
@@ -234,6 +292,287 @@ namespace ACE.Server.Tests.Physics.Library
             RunAll(inputs);
         }
 
+        /// <summary>
+        /// A corpse and a storage chest are put where they are told to be, with no search for room: in the air, in the ground, where another
+        /// object is. They enter the world that way, and are put somewhere else that way.
+        /// </summary>
+        [TestMethod]
+        public void CorpsesAndStorage_ArePutWhereTheyAreTold()
+        {
+            var inputs = new Inputs(43);
+            var setups = ChooseSetups();
+            var forced = 0;
+
+            // outdoors, in threes at one place: an object that looks for room, and a corpse and a chest that do not
+            var outdoors = Worlds.Samples().OrderByDescending(s => s.Buildings).First();
+            var landblock = world.GetLandblock(outdoors.Id);
+
+            for (var i = 0; i < 40; i++)
+            {
+                var point = new Vector3(inputs.Plain(2.0f, 190.0f), inputs.Plain(2.0f, 190.0f), 0);
+
+                point.Z = landblock.GetZ(point) + (inputs.Chance(3) ? inputs.Plain(-1.5f, -0.2f) : inputs.Plain(0.05f, 3.0f));
+
+                var cellId = LandDefs.GetOutdoorCell(outdoors.Id, point);
+                var heading = inputs.Upright();
+
+                foreach (var kind in new[] { Kind.Object, Kind.Corpse, Kind.Storage })
+                    Place(new Position(cellId, point.X, point.Y, point.Z, heading.X, heading.Y, heading.Z, heading.W), inputs, setups, kind);
+            }
+
+            // indoors, off the middle of the cell, which can be in a wall
+            var indoors = Worlds.Samples().Where(s => s.Buildings == 0 && s.Cells > 100).OrderByDescending(s => s.Cells).First();
+            var stride = Math.Max(1, indoors.Cells / 40);
+
+            for (var i = 0; i < indoors.Cells; i += stride)
+            {
+                var cell = world.GetLandCell((indoors.Id & 0xFFFF0000) | (uint)(0x100 + i)) as EnvCell;
+
+                if (cell == null || cell.CellStructure == null)
+                    continue;
+
+                var place = Middle(cell) + new Vector3(inputs.Plain(-3.0f, 3.0f), inputs.Plain(-3.0f, 3.0f), inputs.Plain(-1.0f, 1.0f));
+
+                foreach (var kind in new[] { Kind.Object, Kind.Corpse, Kind.Storage })
+                    Place(new Position(cell.Id, place.X, place.Y, place.Z, 0, 0, 0, 1), inputs, setups, kind);
+            }
+
+            // a place where the object that looks for room found none, or was moved from
+            for (var i = 0; i + 2 < pairs.Count; i += 3)
+            {
+                var searched = pairs[i];
+
+                foreach (var told in new[] { pairs[i + 1], pairs[i + 2] })
+                {
+                    // a place that is in no cell is no place for a corpse either
+                    if (told.New == null)
+                        continue;
+
+                    if (searched.New == null || Vector3.Distance(searched.New.Position.Frame.Origin, told.New.Position.Frame.Origin) > 0.01f)
+                        forced++;
+                }
+            }
+
+            Console.WriteLine($"{pairs.Count} objects, {pairs.Count(p => p.New == null)} found no place, {forced} corpses and chests put where an object had no room or was moved from");
+
+            Assert.IsGreaterThan(40, forced);
+
+            pairs.RemoveAll(p => p.Old == null);
+
+            var updates = Simulate(2.0, inputs, throwObjects: false);
+
+            var (teleports, noRoom) = Teleport(inputs, rounds: 4);
+
+            updates += Simulate(2.0, inputs, throwObjects: false);
+
+            var (moves, noWay, cellChanges) = Step(inputs, rounds: 6);
+
+            Console.WriteLine($"{updates} updates that ran, {teleports} placements, {noRoom} without room, {moves} steps, {noWay} without a way, {cellChanges} into another cell");
+
+            Assert.IsGreaterThan(100, teleports);
+
+            // into no cell: it stays where it is
+            var corpse = pairs.First(p => p.WorldObject is Corpse && p.New.CurCell != null);
+
+            Assert.AreEqual((int)corpse.Old.ForceIntoCell(null, corpse.Old.Position), (int)corpse.New.ForceIntoCell(null, corpse.New.Position), corpse.What + " forced into no cell");
+
+            AssertSame(corpse, "after it was forced into no cell");
+        }
+
+        /// <summary>
+        /// An object that enters the world on the edge of a landblock, where there is no room for it, is not put into the next landblock:
+        /// it does not enter.
+        /// </summary>
+        [TestMethod]
+        public void ObjectsThatEnterOnAnEdge_StayInTheirLandblock()
+        {
+            var inputs = new Inputs(44);
+            var setups = ChooseSetups();
+            var sample = Worlds.Samples().OrderByDescending(s => s.Buildings).First();
+            var landblock = world.GetLandblock(sample.Id);
+
+            for (var i = 0; i < 40; i++)
+            {
+                var along = inputs.Plain(2.0f, 190.0f);
+                var across = inputs.Chance(2) ? inputs.Plain(0.05f, 0.4f) : inputs.Plain(191.6f, 191.95f);
+                var point = inputs.Chance(2) ? new Vector3(across, along, 0) : new Vector3(along, across, 0);
+
+                point.Z = landblock.GetZ(point) + 0.05f;
+
+                var cellId = LandDefs.GetOutdoorCell(sample.Id, point);
+
+                // several at one place: all but the first have to look for room
+                for (var j = 0; j < 5; j++)
+                    Place(new Position(cellId, point.X, point.Y, point.Z, 0, 0, 0, 1), inputs, setups);
+            }
+
+            var entered = pairs.Where(p => p.New != null).ToList();
+
+            Console.WriteLine($"{pairs.Count} objects, {entered.Count} entered");
+
+            foreach (var pair in entered)
+                Assert.AreEqual(sample.Id >> 16, pair.New.Position.Cell >> 16, pair.What + " entered another landblock");
+
+            Assert.IsGreaterThan(10, pairs.Count - entered.Count);
+        }
+
+        /// <summary>
+        /// An object that no host stands behind is moved as a creature is, as the retail client moves one with a null weenie
+        /// (CMotionInterp::adjust_motion, contact_allows_move, get_jump_v_z). One with a host that is no creature is not.
+        /// </summary>
+        [TestMethod]
+        public void AnObjectWithoutAHost_IsMovedAsACreature()
+        {
+            const uint WalkForward = (uint)MotionCommand.WalkForward;
+
+            var withHost = new RigWeenie(0x80050011, Kind.Object);
+
+            foreach (var host in new WeenieObject[] { null, withHost })
+            {
+                var obj = new PhysicsObj(world);
+
+                obj.MakeAnimObject(0x02000001, true);
+                obj.SetObjectId(0x80050010);
+
+                if (host != null)
+                    obj.SetWeenieObj(host);
+
+                obj.SetMotionTableId(0x09000001);
+                obj.State |= PhysicsState.Gravity;
+
+                Assert.AreEqual(host != null, obj.HasWeenie);
+
+                var interp = obj.MovementManager.MotionInterpreter;
+
+                // the run key makes a walk a run
+                var motion = WalkForward;
+                var speed = 1.0f;
+
+                interp.AdjustMotion(ref motion, ref speed, HoldKey.Run);
+                Assert.AreEqual(host == null ? (uint)MotionCommand.RunForward : WalkForward, motion);
+
+                // in the air it cannot start to walk
+                Assert.IsTrue((obj.TransientState & TransientStateFlags.Contact) == 0);
+                Assert.AreEqual(host != null, interp.ContactAllowsMove(WalkForward));
+
+                interp.JumpExtent = 0.5f;
+                Assert.AreEqual(host == null ? 10.0f : 0.0f, interp.GetJumpVelocityZ());
+
+                obj.DestroyObject();
+            }
+        }
+
+        /// <summary>
+        /// A missile passes over an ethereal object only when a host stands behind that object (retail: OBJECTINFO::missile_ignore).
+        /// </summary>
+        [TestMethod]
+        public void AMissile_PassesOverAnEtherealObjectOnlyWhenItHasAHost()
+        {
+            var missile = new PhysicsObj(world);
+
+            missile.MakeAnimObject(0x02000001, true);
+            missile.SetObjectId(0x80050020);
+            missile.State |= PhysicsState.Missile;
+
+            var info = new ObjectInfo();
+
+            info.Init(missile, ObjectInfoState.Default);
+
+            var ethereal = new PhysicsObj(world);
+
+            ethereal.MakeAnimObject(0x02000001, true);
+            ethereal.SetObjectId(0x80050021);
+            ethereal.State |= PhysicsState.Ethereal;
+
+            Assert.IsFalse(info.MissileIgnore(ethereal), "an object without a host");
+
+            ethereal.SetWeenieObj(new RigWeenie(0x80050021, Kind.Object));
+
+            Assert.IsTrue(info.MissileIgnore(ethereal), "an object with a host");
+
+            ethereal.State &= ~PhysicsState.Ethereal;
+
+            Assert.IsFalse(info.MissileIgnore(ethereal), "an object that is not ethereal");
+
+            missile.DestroyObject();
+            ethereal.DestroyObject();
+        }
+
+        /// <summary>
+        /// An object under way allocates nothing: its entries in the cells it reaches into are kept from one step to the next.
+        /// </summary>
+        [TestMethod]
+        public void AnObjectUnderWay_AllocatesNothing()
+        {
+            const uint Id = 0x80050001;
+
+            var sample = Worlds.Samples().First(s => s.Buildings == 0 && s.Cells == 0);
+            var landblock = world.GetLandblock(sample.Id);
+
+            // half a metre from the border of a cell
+            var point = new Vector3(71.5f, 96.0f, 0);
+
+            point.Z = landblock.GetZ(point) + 0.05f;
+
+            var cellId = LandDefs.GetOutdoorCell(sample.Id, point);
+            var obj = PhysicsObj.MakeObject(world, 0x02000001, Id, true);
+
+            obj.SetObjectId(Id);
+            obj.SetMotionTableId(0);
+            obj.State = PhysicsState.Gravity | PhysicsState.ReportCollisions;
+            obj.Position.Cell = cellId;
+
+            try
+            {
+                Assert.IsTrue(obj.EnterWorld(new WorldPosition(cellId, point, Quaternion.Identity)) && obj.CurCell != null, "the object found no place");
+
+                // until every path has run once
+                Walk(obj, 1800, out _, out _);
+
+                var before = GC.GetAllocatedBytesForCurrentThread();
+
+                Walk(obj, 1800, out var moved, out var cellChanges);
+
+                var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+                Console.WriteLine($"{moved} updates that moved the object, {cellChanges} into another cell, {bytes} bytes allocated");
+
+                Assert.IsGreaterThan(400, moved);
+                Assert.IsGreaterThan(3, cellChanges);
+                Assert.AreEqual(0, bytes, "bytes allocated by the updates of an object under way");
+            }
+            finally
+            {
+                obj.DestroyObject();
+            }
+        }
+
+        // pushed every half second: east for five seconds, then west
+        private void Walk(PhysicsObj obj, int steps, out int moved, out int cellChanges)
+        {
+            moved = 0;
+            cellChanges = 0;
+
+            for (var step = 0; step < steps; step++)
+            {
+                now += Tick;
+                world.CurrentTime = now;
+
+                if (step % 30 == 0)
+                    obj.SetVelocity(new Vector3(step / 300 % 2 == 0 ? 4.0f : -4.0f, 0, 0), true);
+
+                var from = obj.Position;
+
+                obj.UpdateObject();
+
+                if (obj.Position.Frame.Origin != from.Frame.Origin)
+                    moved++;
+
+                if (obj.Position.Cell != from.Cell)
+                    cellChanges++;
+            }
+        }
+
         private static Vector3 Middle(EnvCell cell)
         {
             return cell.Pos.Frame.LocalToGlobal(cell.CellStructure.PhysicsBsp.GetSphere().Center);
@@ -343,7 +682,7 @@ namespace ACE.Server.Tests.Physics.Library
         /// <summary>
         /// Makes an object in both worlds as the server makes the physics object of a world object, and puts both into their worlds.
         /// </summary>
-        private void Place(Position location, Inputs inputs, List<uint> setups)
+        private void Place(Position location, Inputs inputs, List<uint> setups, Kind kind = Kind.Object)
         {
             var guid = nextGuid++;
             var setupId = setups[inputs.Int(setups.Count)];
@@ -354,7 +693,7 @@ namespace ACE.Server.Tests.Physics.Library
             {
                 WeenieClassId = 1,
                 ClassName = "rig",
-                WeenieType = WeenieType.Generic,
+                WeenieType = kind == Kind.Corpse ? WeenieType.Corpse : kind == Kind.Storage ? WeenieType.Storage : WeenieType.Generic,
                 PropertiesDID = new Dictionary<PropertyDataId, uint> { [PropertyDataId.Setup] = setupId },
                 PropertiesInt = new Dictionary<PropertyInt, int> { [PropertyInt.PhysicsState] = (int)state },
                 PropertiesFloat = new Dictionary<PropertyFloat, double> { [PropertyFloat.DefaultScale] = scale },
@@ -362,10 +701,40 @@ namespace ACE.Server.Tests.Physics.Library
                 PropertiesBool = new Dictionary<PropertyBool, bool>(),
             };
 
-            var pair = new Pair { What = $"object {guid:X8} of setup {setupId:X8}" };
+            var pair = new Pair { What = $"{(kind == Kind.Object ? "object" : kind == Kind.Corpse ? "corpse" : "storage")} {guid:X8} of setup {setupId:X8}" };
 
             // the server: as Landblock.AddWorldObjectInternal does
-            var wo = new RigObject(weenie, new ObjectGuid(guid));
+            WorldObject wo;
+
+            switch (kind)
+            {
+                case Kind.Corpse:
+                {
+                    var corpse = new RigCorpse(weenie, new ObjectGuid(guid));
+
+                    pair.OldEvents = corpse.Events;
+                    wo = corpse;
+                    break;
+                }
+
+                case Kind.Storage:
+                {
+                    var storage = new RigStorage(weenie, new ObjectGuid(guid));
+
+                    pair.OldEvents = storage.Events;
+                    wo = storage;
+                    break;
+                }
+
+                default:
+                {
+                    var generic = new RigObject(weenie, new ObjectGuid(guid));
+
+                    pair.OldEvents = generic.Events;
+                    wo = generic;
+                    break;
+                }
+            }
 
             // the cell of a place in a dungeon is corrected by the server before the physics sees it; the library gets the corrected place
             WorldObject.AdjustDungeon(location);
@@ -378,13 +747,17 @@ namespace ACE.Server.Tests.Physics.Library
             // the library: the calls of WorldObject.InitPhysicsObj
             var obj = PhysicsObj.MakeObject(world, setupId, guid, true);
 
-            pair.Weenie = new RigWeenie(guid);
+            pair.Weenie = new RigWeenie(guid, kind);
 
             obj.SetObjectId(guid);
             obj.SetWeenieObj(pair.Weenie);
             obj.SetMotionTableId(0);
             obj.SetScaleStatic(scale);
             obj.State = old.State;
+
+            // a storage chest is given a little speed by its host, so that it falls to the ground
+            if (wo.BumpVelocity)
+                obj.Velocity = new Vector3(0, 0, 0.5f);
 
             SameObjects.Assert(old, obj, pair.What + " when made");
 
@@ -423,7 +796,7 @@ namespace ACE.Server.Tests.Physics.Library
         {
             SameObjects.Assert(pair.Old, pair.New, $"{pair.What} {when}");
 
-            var expected = string.Join(", ", pair.WorldObject.Events);
+            var expected = string.Join(", ", pair.OldEvents);
             var actual = string.Join(", ", pair.Weenie.Events);
 
             SameBits.Assert(expected, actual, $"{pair.What} {when}: what its host was told");

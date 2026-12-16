@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Reflection;
+using System.Threading;
 
 using HarmonyLib;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
+using ACE.Common;
 using ACE.Entity;
 using ACE.Entity.Enum;
 using ACE.Entity.Enum.Properties;
@@ -17,11 +19,14 @@ using ACE.Server.WorldObjects;
 
 using OldInterpretedMotionState = global::ACE.Server.Physics.Animation.InterpretedMotionState;
 using OldLandblock = global::ACE.Server.Physics.Common.Landblock;
+using OldLScape = global::ACE.Server.Physics.Common.LScape;
 using OldMovementParamFlags = global::ACE.Server.Physics.Animation.MovementParamFlags;
 using OldObjectMaint = global::ACE.Server.Physics.Common.ObjectMaint;
 using OldMovementParameters = global::ACE.Server.Physics.Animation.MovementParameters;
 using OldPhysicsObj = global::ACE.Server.Physics.PhysicsObj;
 using OldRawMotionState = global::ACE.Server.Physics.Animation.RawMotionState;
+using OldSetPosition = global::ACE.Server.Physics.Common.SetPosition;
+using OldSetPositionFlags = global::ACE.Server.Physics.Common.SetPositionFlags;
 using OldTransientStateFlags = global::ACE.Server.Physics.TransientStateFlags;
 using EnvCell = global::ACE.Physics.Common.EnvCell;
 using InterpretedMotionState = global::ACE.Physics.Common.InterpretedMotionState;
@@ -48,6 +53,28 @@ namespace ACE.Server.Tests.Physics.Library
         private static readonly MethodInfo SetOldTime = typeof(Timers).GetProperty(nameof(Timers.PortalYearTicks), BindingFlags.Public | BindingFlags.Static).GetSetMethod(true);
 
         private static readonly FieldInfo OldAdjacents = typeof(OldLandblock).GetField("adjacents", BindingFlags.NonPublic | BindingFlags.Instance);
+
+        private static readonly FieldInfo RandomOfThread = typeof(ThreadSafeRandom).GetField("random", BindingFlags.NonPublic | BindingFlags.Static);
+
+        /// <summary>
+        /// The choices a placement has, alone and together. A request with Scatter is tried around the place when the place itself has no room.
+        /// </summary>
+        private static readonly SetPositionFlags[] PlacementFlags =
+        {
+            SetPositionFlags.Placement,
+            SetPositionFlags.Teleport,
+            SetPositionFlags.Restore,
+            SetPositionFlags.Placement | SetPositionFlags.Slide,
+            SetPositionFlags.Teleport | SetPositionFlags.Slide | SetPositionFlags.SendPositionEvent,
+            SetPositionFlags.Teleport | SetPositionFlags.DontCreateCells,
+            SetPositionFlags.Placement | SetPositionFlags.Scatter,
+            SetPositionFlags.Teleport | SetPositionFlags.Scatter | SetPositionFlags.Slide,
+            SetPositionFlags.Placement | SetPositionFlags.RandomScatter,
+            SetPositionFlags.Teleport | SetPositionFlags.Line,
+            SetPositionFlags.Placement | SetPositionFlags.Teleport | SetPositionFlags.Restore | SetPositionFlags.Slide | SetPositionFlags.DontCreateCells |
+                SetPositionFlags.Scatter | SetPositionFlags.RandomScatter | SetPositionFlags.Line | SetPositionFlags.SendPositionEvent,
+            0,
+        };
 
         /// <summary>
         /// The setup and the motion table of creatures: a human, and a spread of the monsters of the world.
@@ -98,6 +125,9 @@ namespace ACE.Server.Tests.Physics.Library
         private readonly List<PhysicsObj> visible = new List<PhysicsObj>();
         private readonly List<KeyValuePair<PhysicsObj, double>> queued = new List<KeyValuePair<PhysicsObj, double>>();
         private readonly List<string> trail = new List<string>();
+        private readonly Dictionary<string, int> placements = new Dictionary<string, int>();
+        private bool placing;
+        private bool staling;
         private int visibleCompared;
         private int visibleChecks;
 
@@ -120,6 +150,11 @@ namespace ACE.Server.Tests.Physics.Library
             /// Taken out of the world for good.
             /// </summary>
             public bool Destroyed;
+
+            /// <summary>
+            /// How many others listed it as a player they know when its host object was freed.
+            /// </summary>
+            public int ListedWhenFreed;
             public OldPhysicsObj Old;
             public PhysicsObj New;
             public RigWeenie Weenie;
@@ -282,6 +317,12 @@ namespace ACE.Server.Tests.Physics.Library
             public CreatureType? Foe;
             public CreatureType? Kind;
             public PlayerKillerStatus Pk;
+            public bool Teleporting;
+            public bool Stale;
+
+            public override bool IsTeleporting => Teleporting;
+
+            public override bool IsStale => Stale;
 
             public override bool IsMonster => Monster;
 
@@ -291,7 +332,7 @@ namespace ACE.Server.Tests.Physics.Library
 
             public override CreatureType? FoeType => Foe;
 
-            public override CreatureType? CreatureType => Kind;
+            public override CreatureType? CreatureType => Stale ? null : Kind;
 
             public override PlayerKillerStatus PlayerKillerStatus => Pk;
 
@@ -326,7 +367,8 @@ namespace ACE.Server.Tests.Physics.Library
 
             public override bool InqRunRate(ref float rate)
             {
-                rate = (float)MovementSystem.GetRunRate(0.0f, (int)runSkill, 1.0f);
+                // the server reads the skill from its host object, and takes none when that is gone
+                rate = (float)MovementSystem.GetRunRate(0.0f, Stale ? 0 : (int)runSkill, 1.0f);
 
                 return true;
             }
@@ -532,6 +574,91 @@ namespace ACE.Server.Tests.Physics.Library
         {
             var inputs = new Inputs(53);
             var kinds = ChooseKinds();
+
+            PlaceInAndAroundBuildings(inputs, kinds);
+
+            RunAll(inputs, seconds: 30.0);
+        }
+
+        /// <summary>
+        /// The creatures are also put somewhere by their hosts, one decision in three: at a place with each choice a placement has, scattered
+        /// around a place, and moved as the server moves a player to where its client says it is. And one is made the watcher of another directly.
+        /// </summary>
+        [TestMethod]
+        public void CreaturesThatArePut_AreWhereTheServersAre()
+        {
+            var inputs = new Inputs(54);
+            var kinds = ChooseKinds();
+
+            placing = true;
+
+            PlaceInAndAroundBuildings(inputs, kinds);
+
+            try
+            {
+                RunAll(inputs, seconds: 30.0);
+            }
+            finally
+            {
+                ((ThreadLocal<Random>)RandomOfThread.GetValue(null)).Value = new Random();
+            }
+
+            Console.WriteLine("placements: " + string.Join(", ", placements.OrderBy(p => p.Key).Select(p => $"{p.Key} {p.Value}")));
+
+            foreach (var name in new[] { "SetPosition", "SetPosition scattered", "UpdateObjectServer", "UpdateObjectServerNew", "add_voyeur" })
+                Assert.IsGreaterThan(40, calls.GetValueOrDefault(name), name + " was seldom called");
+
+            Assert.IsGreaterThan(20, placements.GetValueOrDefault("SetPosition OK"));
+            Assert.IsGreaterThan(20, placements.Where(p => p.Key.StartsWith("SetPosition ", StringComparison.Ordinal) && !p.Key.EndsWith(" OK", StringComparison.Ordinal)).Sum(p => p.Value));
+            Assert.IsGreaterThan(10, placements.GetValueOrDefault("scattered to another place"));
+            Assert.IsGreaterThan(5, placements.GetValueOrDefault("UpdateObjectServer teleporting"));
+            Assert.IsGreaterThan(5, placements.GetValueOrDefault("UpdateObjectServerNew teleporting"));
+            Assert.IsGreaterThan(0, placements.GetValueOrDefault("UpdateObjectServer False") + placements.GetValueOrDefault("UpdateObjectServerNew False"));
+
+            foreach (var name in new[] { "on the edge of a landblock", "two landblocks away", "a late update", "frozen" })
+                Assert.IsGreaterThan(3, placements.GetValueOrDefault(name), name + " was seldom tried");
+        }
+
+        /// <summary>
+        /// A creature that is destroyed stays on the lists of the monsters that were given it without its knowing. When the server has freed
+        /// its host object, each of them drops it the next time it looks around.
+        /// </summary>
+        [TestMethod]
+        public void CreaturesThatNoLongerExist_AreDroppedAsTheServerDropsThem()
+        {
+            var inputs = new Inputs(55);
+            var kinds = ChooseKinds();
+
+            staling = true;
+
+            PlaceInAndAroundBuildings(inputs, kinds);
+
+            RunAll(inputs, seconds: 30.0);
+
+            var freed = actors.Where(a => a.Weenie.Stale).ToList();
+            var listedWhenFreed = freed.Sum(a => a.ListedWhenFreed);
+            var listedStill = freed.Sum(a => actors.Count(other => other != a && ListsAsPlayer(other, a.New)));
+
+            Console.WriteLine($"{freed.Count} creatures no longer exist ({freed.Count(a => a.New.IsPlayer)} players): on {listedWhenFreed} lists of known players when freed, on {listedStill} at the end");
+
+            Assert.IsGreaterThan(3, freed.Count(a => a.New.IsPlayer));
+            Assert.IsGreaterThan(10, listedWhenFreed);
+            Assert.IsLessThan(listedWhenFreed, listedStill);
+        }
+
+        private static bool ListsAsPlayer(Actor actor, PhysicsObj player)
+        {
+            foreach (var known in actor.New.ObjMaint.GetKnownPlayers())
+            {
+                if (ReferenceEquals(known, player))
+                    return true;
+            }
+
+            return false;
+        }
+
+        private void PlaceInAndAroundBuildings(Inputs inputs, List<(uint Setup, uint MotionTable)> kinds)
+        {
             var rooms = 0;
             var roomsThatLookOut = 0;
 
@@ -585,8 +712,6 @@ namespace ACE.Server.Tests.Physics.Library
 
             Assert.IsGreaterThan(5, roomsThatLookOut);
             Assert.IsGreaterThan(5, rooms - roomsThatLookOut);
-
-            RunAll(inputs, seconds: 30.0);
         }
 
         /// <summary>
@@ -1308,6 +1433,18 @@ namespace ACE.Server.Tests.Physics.Library
                 return;
             }
 
+            if (placing && inputs.Chance(3))
+            {
+                Put(actor, inputs);
+                return;
+            }
+
+            if (staling && inputs.Chance(2))
+            {
+                Track(actor, inputs);
+                return;
+            }
+
             switch (inputs.Int(50))
             {
                 case 0:
@@ -1887,17 +2024,363 @@ namespace ACE.Server.Tests.Physics.Library
                 default:
                 {
                     // now and then a creature is gone for good, as when it dies or its landblock is unloaded
-                    if (!inputs.Chance(3))
+                    if (!(staling && obj.IsPlayer) && !inputs.Chance(3))
                         break;
+
+                    if (staling && obj.IsPlayer)
+                    {
+                        // Some monsters know the player without its knowing them: it forgot them, as when their time on its list of objects
+                        // to forget came, and they were given it as a target after. Those keep it on their lists when it is destroyed.
+                        foreach (var monster in actor.Others)
+                        {
+                            if (monster == actor || monster.Destroyed || monster.New.IsPlayer || !inputs.Chance(2))
+                                continue;
+
+                            Both(actor, "RemoveObject", () => old.ObjMaint.RemoveObject(monster.Old), () => obj.ObjMaint.RemoveObject(monster.New));
+
+                            Both(monster, "AddVisibleTargets", () => monster.Old.ObjMaint.AddVisibleTargets(new List<OldPhysicsObj> { old }), () => monster.New.ObjMaint.AddVisibleTargets(new List<PhysicsObj> { obj }));
+
+                            // and some of them it attacked
+                            if (inputs.Chance(2))
+                                Both(monster, "AddRetaliateTarget", () => monster.Old.ObjMaint.AddRetaliateTarget(old), () => monster.New.ObjMaint.AddRetaliateTarget(obj));
+                        }
+                    }
 
                     Both(actor, "DestroyObject", () => old.DestroyObject(), () => obj.DestroyObject());
 
                     actor.Destroyed = true;
+
+                    if (staling)
+                    {
+                        // The server holds the host object weakly, and it is freed some time after. From then on the creature is one that
+                        // no longer exists, and has no kind.
+                        actor.ListedWhenFreed = actors.Count(a => a != actor && ListsAsPlayer(a, obj));
+
+                        old.WeenieObj.WorldObjectInfo.WorldObjectRef.SetTarget(null);
+                        actor.Weenie.Stale = true;
+
+                        // a monster can still be given it: the rules of who attacks whom then ask a creature without a kind
+                        foreach (var monster in actor.Others)
+                        {
+                            if (monster == actor || monster.Destroyed || monster.New.IsPlayer || !inputs.Chance(3))
+                                continue;
+
+                            Both(monster, "AddVisibleTargets", () => monster.Old.ObjMaint.AddVisibleTargets(new List<OldPhysicsObj> { old }), () => monster.New.ObjMaint.AddVisibleTargets(new List<PhysicsObj> { obj }));
+                        }
+                    }
+
                     break;
                 }
             }
 
             AssertSame(other, $"after {actor.What} changed its tables at {now:R}");
+        }
+
+        /// <summary>
+        /// Both sides draw the same random numbers: the thread's generator starts again from a seed before each side's call.
+        /// </summary>
+        private static void SeedRandom(int seed)
+        {
+            ((ThreadLocal<Random>)RandomOfThread.GetValue(null)).Value = new Random(seed);
+        }
+
+        private void Count(string what)
+        {
+            placements[what] = placements.GetValueOrDefault(what) + 1;
+        }
+
+        /// <summary>
+        /// A place for a creature to be put: where another one stands, its own home, where it is, or a little off any of them, now and then in the air or in the ground.
+        /// </summary>
+        private WorldPosition PlaceToBePut(Actor actor, Inputs inputs)
+        {
+            var pos = actor.New.CurCell != null ? actor.New.Position : actor.Home;
+
+            switch (inputs.Int(6))
+            {
+                case 0:
+                case 1:
+                {
+                    var other = actor.Others[inputs.Int(actor.Others.Count)];
+
+                    if (other.New.CurCell != null)
+                        pos = other.New.Position;
+
+                    break;
+                }
+
+                case 2:
+                    pos = actor.Home;
+                    break;
+
+                case 3:
+                {
+                    // any creature of the test, which may be in another landblock
+                    var other = actors[inputs.Int(actors.Count)];
+
+                    if (other.New.CurCell != null)
+                        pos = other.New.Position;
+
+                    break;
+                }
+
+                case 4:
+                    // on the edge of its landblock, where a place scattered around it can be over the edge
+                    if ((pos.Cell & 0xFFFF) < 0x100)
+                    {
+                        var edge = inputs.Chance(2) ? 0.7f : 191.3f;
+
+                        if (inputs.Chance(2))
+                            pos.Frame.Origin.X = edge;
+                        else
+                            pos.Frame.Origin.Y = edge;
+
+                        pos.Cell = LandDefs.GetOutdoorCell(pos.Cell, pos.Frame.Origin);
+                        pos.Frame.Origin.Z = world.GetLandblock(pos.Cell | 0xFFFF).GetZ(pos.Frame.Origin);
+
+                        Count("on the edge of a landblock");
+                    }
+
+                    break;
+            }
+
+            pos.Frame.Origin += new Vector3(inputs.Plain(-0.6f, 0.6f), inputs.Plain(-0.6f, 0.6f), inputs.Chance(4) ? inputs.Plain(-1.5f, 4.0f) : inputs.Plain(0.0f, 0.3f));
+
+            return pos;
+        }
+
+        /// <summary>
+        /// The creature is put somewhere by its host, or made the watcher of another directly.
+        /// </summary>
+        private void Put(Actor actor, Inputs inputs)
+        {
+            var old = actor.Old;
+            var obj = actor.New;
+
+            switch (inputs.Int(10))
+            {
+                case 0:
+                case 1:
+                case 2:
+                {
+                    var pos = PlaceToBePut(actor, inputs);
+                    var flags = PlacementFlags[inputs.Int(PlacementFlags.Length)];
+
+                    // a request with a radius is tried twenty times around the place, one without is not tried at all
+                    var radius = inputs.Chance(3) ? -1.0f : inputs.Plain(0.5f, 6.0f);
+                    var seed = inputs.Int(1 << 20);
+                    var what = $"{actor.What} set position {flags} radius {radius} at {pos.Cell:X8} {pos.Frame.Origin}";
+
+                    Both(actor, "SetPosition",
+                        () =>
+                        {
+                            var oldRequest = radius < 0 ? new OldSetPosition(Inputs.Old(pos), (OldSetPositionFlags)(int)flags) : new OldSetPosition(Inputs.Old(pos), (OldSetPositionFlags)(int)flags, radius);
+                            var request = radius < 0 ? new SetPosition(pos, flags) : new SetPosition(pos, flags, radius);
+
+                            SeedRandom(seed);
+
+                            var expected = old.SetPosition(oldRequest);
+
+                            SeedRandom(seed);
+
+                            var actual = obj.SetPosition(request);
+
+                            SameBits.Assert((uint)expected, (uint)actual, what + " result");
+                            SameBits.Assert(oldRequest.Pos, request.Pos, what + ": the place of the request after");
+
+                            Count("SetPosition " + actual);
+
+                            if (actual == SetPositionError.OK && (flags & SetPositionFlags.Scatter) != 0 && radius > 0 && obj.CurCell != null && Vector3.Distance(obj.Position.Frame.Origin, request.Pos.Frame.Origin) > 0.3f)
+                                Count("scattered to another place");
+                        },
+                        () => { });
+
+                    foreach (var other in actor.Others)
+                        AssertSame(other, $"after {what} at {now:R}");
+
+                    break;
+                }
+
+                case 3:
+                case 4:
+                {
+                    // as a generator that scatters what it makes: the host keeps the request, and a placement goes to it and not to the place asked for
+                    var pos = PlaceToBePut(actor, inputs);
+                    var radius = inputs.Plain(0.5f, 6.0f);
+                    var flags = inputs.Chance(4) ? SetPositionFlags.Placement | SetPositionFlags.Slide : SetPositionFlags.Placement;
+                    var seed = inputs.Int(1 << 20);
+                    var home = actor.Home;
+                    var what = $"{actor.What} scattered within {radius} of {pos.Cell:X8} {pos.Frame.Origin}";
+
+                    Both(actor, "SetPosition scattered",
+                        () =>
+                        {
+                            actor.WorldObject.ScatterPos = new OldSetPosition(Inputs.Old(pos), OldSetPositionFlags.RandomScatter, radius);
+                            obj.ScatterPos = new SetPosition(pos, SetPositionFlags.RandomScatter, radius);
+
+                            try
+                            {
+                                SeedRandom(seed);
+
+                                var expected = old.SetPosition(new OldSetPosition(Inputs.Old(home), (OldSetPositionFlags)(int)flags));
+
+                                SeedRandom(seed);
+
+                                var actual = obj.SetPosition(new SetPosition(home, flags));
+
+                                SameBits.Assert((uint)expected, (uint)actual, what + " result");
+                                SameBits.Assert((int)actor.WorldObject.ScatterPos.Flags, (int)obj.ScatterPos.Flags, what + ": the flags the host's request has after");
+
+                                Count("scattered " + actual);
+
+                                if (actual == SetPositionError.OK && obj.CurCell != null && Vector3.Distance(obj.Position.Frame.Origin, pos.Frame.Origin) > 0.3f)
+                                    Count("scattered to another place");
+                            }
+                            finally
+                            {
+                                actor.WorldObject.ScatterPos = null;
+                                obj.ScatterPos = null;
+                            }
+                        },
+                        () => { });
+
+                    foreach (var other in actor.Others)
+                        AssertSame(other, $"after {what} at {now:R}");
+
+                    break;
+                }
+
+                case 5:
+                case 6:
+                case 7:
+                {
+                    // as Player.UpdatePlayerPosition: the client says where its player is, and the server moves it there
+                    var pos = obj.Position;
+
+                    if (inputs.Chance(10))
+                        pos = PlaceToBePut(actor, inputs);
+                    else
+                    {
+                        var length = inputs.Chance(8) ? inputs.Plain(3.0f, 12.0f) : inputs.Plain(0.0f, 1.2f);
+                        var angle = inputs.Plain(0.0f, MathF.Tau);
+
+                        pos.Frame.Origin += new Vector3(MathF.Cos(angle) * length, MathF.Sin(angle) * length, inputs.Chance(6) ? inputs.Plain(-0.5f, 2.0f) : 0);
+                        pos.Frame.Orientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, angle);
+                    }
+
+                    var teleporting = inputs.Chance(6);
+                    var forcePos = !inputs.Chance(5);
+                    var stepped = inputs.Chance(2);
+                    var nameTheCell = !inputs.Chance(4);
+                    var blockCell = obj.Position.Cell;
+                    var name = stepped ? "UpdateObjectServerNew" : "UpdateObjectServer";
+
+                    // a place that is too far to be moved to
+                    var far = inputs.Chance(12) && !teleporting && (pos.Cell & 0xFFFF) < 0x100 && pos.Cell >> 24 < 0xFD;
+
+                    if (far)
+                    {
+                        pos.Cell += 0x02000000;
+                        nameTheCell = true;
+                    }
+
+                    // the object was last updated some time ago, as one that was not active is
+                    var late = inputs.Chance(3) ? inputs.Plain(0.15f, 1.5f) : 0.0f;
+
+                    var frozen = stepped && inputs.Chance(8);
+
+                    var what = $"{actor.What} {name} (force {forcePos}, teleporting {teleporting}, cell named {nameTheCell}, far {far}, late {late}, frozen {frozen}) to {pos.Cell:X8} {pos.Frame.Origin}";
+
+                    Both(actor, name,
+                        () =>
+                        {
+                            var oldCell = OldLScape.get_landcell(pos.Cell);
+                            var cell = world.GetLandCell(pos.Cell);
+
+                            SameBits.Assert(oldCell != null, cell != null, what + ": the cell of the place is there");
+
+                            // the server does nothing for a place whose cell it does not have
+                            if (cell == null)
+                                return;
+
+                            actor.WorldObject.Teleporting = teleporting;
+                            actor.Weenie.Teleporting = teleporting;
+
+                            var wasFrozen = (obj.State & PhysicsState.Frozen) != 0;
+
+                            if (frozen)
+                            {
+                                old.State |= PhysicsState.Frozen;
+                                obj.State |= PhysicsState.Frozen;
+
+                                Count("frozen");
+                            }
+
+                            old.UpdateTime -= late;
+                            obj.UpdateTime -= late;
+
+                            if (late > 0)
+                                Count("a late update");
+
+                            if (far)
+                                Count("two landblocks away");
+
+                            try
+                            {
+                                old.set_request_pos(pos.Frame.Origin, pos.Frame.Orientation, nameTheCell ? oldCell : null, blockCell);
+                                obj.SetRequestPos(pos.Frame.Origin, pos.Frame.Orientation, nameTheCell ? cell : null, blockCell);
+
+                                SameBits.Assert(old.RequestPos, obj.RequestPos, what + ": the requested place");
+
+                                var expected = stepped ? old.update_object_server_new(forcePos) : old.update_object_server(forcePos);
+                                var actual = stepped ? obj.UpdateObjectServerNew(forcePos) : obj.UpdateObjectServer(forcePos);
+
+                                SameBits.Assert(expected, actual, what + " reached the place");
+                                SameBits.Assert(old.UpdateTime, obj.UpdateTime, what + " update time");
+                                SameBits.Assert(old.RequestPos, obj.RequestPos, what + ": the requested place after");
+
+                                Count($"{name} {actual}");
+
+                                if (teleporting)
+                                    Count(name + " teleporting");
+                            }
+                            finally
+                            {
+                                actor.WorldObject.Teleporting = false;
+                                actor.Weenie.Teleporting = false;
+
+                                if (frozen && !wasFrozen)
+                                {
+                                    old.State &= ~PhysicsState.Frozen;
+                                    obj.State &= ~PhysicsState.Frozen;
+                                }
+                            }
+                        },
+                        () => { });
+
+                    foreach (var other in actor.Others)
+                        AssertSame(other, $"after {what} at {now:R}");
+
+                    break;
+                }
+
+                default:
+                {
+                    // as the managers of a move or a hold make one object the watcher of another, but directly
+                    var other = OtherOf(actor, inputs);
+
+                    if (other == null)
+                        break;
+
+                    var radius = inputs.Plain(0.1f, 3.0f);
+                    var quantum = inputs.Chance(3) ? 0.0 : inputs.Plain(0.1f, 2.0f);
+
+                    Both(actor, "add_voyeur", () => old.add_voyeur(other.Old.ID, radius, quantum), () => obj.AddVoyeur(other.New.Id, radius, quantum));
+
+                    AssertSame(other, $"after it was made a watcher of {actor.What} at {now:R}");
+                    break;
+                }
+            }
         }
 
         /// <summary>

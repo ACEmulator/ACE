@@ -13,6 +13,9 @@ namespace ACE.Physics.Common
         // the object's entry in each cell it reaches into
         private readonly List<ShadowObj> shadowObjects = new List<ShadowObj>(1);
 
+        // entries taken out of their cells, for the next cells: a moving object leaves its cells and enters them again at every step
+        private List<ShadowObj> spareShadows;
+
         public bool EnteringWorld { get; private set; }
 
         /// <summary>
@@ -44,7 +47,7 @@ namespace ACE.Physics.Common
                 if (cell == null)
                     continue;
 
-                var shadowObj = new ShadowObj(this, cell);
+                var shadowObj = TakeShadow(cell);
 
                 var existing = FindShadow(cell.Id);
 
@@ -61,6 +64,20 @@ namespace ACE.Physics.Common
                 foreach (var child in Children.Objects)
                     child.AddShadowsToCell(cells);
             }
+        }
+
+        private ShadowObj TakeShadow(ObjCell cell)
+        {
+            if (spareShadows == null || spareShadows.Count == 0)
+                return new ShadowObj(this, cell);
+
+            var last = spareShadows.Count - 1;
+            var shadowObj = spareShadows[last];
+
+            spareShadows.RemoveAt(last);
+            shadowObj.Cell = cell;
+
+            return shadowObj;
         }
 
         private int FindShadow(uint cellId)
@@ -92,6 +109,9 @@ namespace ACE.Physics.Common
                 if (shadowObj.Cell != null)
                     shadowObj.Cell.RemoveShadowObject(shadowObj);
             }
+
+            if (shadowObjects.Count > 0)
+                (spareShadows ??= new List<ShadowObj>(shadowObjects.Count)).AddRange(shadowObjects);
 
             shadowObjects.Clear();
 

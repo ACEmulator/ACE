@@ -42,7 +42,7 @@ namespace ACE.Physics.Common
         // for a monster the players, combat pets and foes it may attack, for a combat pet the monsters
         private Dictionary<uint, PhysicsObj> visibleTargets;
 
-        // what a monster attacks though it would not by itself; each is among the visible targets too
+        // what a monster attacks though it would not by itself; each is added to the visible targets too, and can leave them alone
         private Dictionary<uint, PhysicsObj> retaliateTargets;
 
         // Copies that are read without the lock. A change to a table clears its copies under the write lock; the next reader makes them

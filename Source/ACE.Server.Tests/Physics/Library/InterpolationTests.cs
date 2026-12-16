@@ -89,6 +89,61 @@ namespace ACE.Server.Tests.Physics.Library
             Assert.IsGreaterThan(trials * 8 / 10, arrived);
         }
 
+        /// <summary>
+        /// The way to the place is worked out in the object's own space, so it must hold for an object that faces any way.
+        /// </summary>
+        [TestMethod]
+        public void AnObjectThatIsTurned_WalksToAPlaceNearby()
+        {
+            var trials = 0;
+            var arrived = 0;
+            var heading = 40.0f;
+
+            foreach (var obj in PlaceOnOpenLand(20))
+            {
+                var place = Ahead(obj, 3.0f);
+
+                if (place == null)
+                    continue;
+
+                trials++;
+
+                // the object faces one way, and the place is reported with a heading of its own
+                heading += 67.0f;
+                obj.SetHeading(heading, true);
+
+                var goal = place.Value;
+
+                goal.Frame.SetHeading(heading + 120.0f);
+
+                obj.InterpolateTo(goal, keepHeading: false);
+
+                var before = obj.Position.Distance(goal);
+
+                Simulate(obj, 0.2);
+
+                // it walks towards the place, and is not put there
+                Assert.IsLessThan(before - 0.2f, obj.Position.Distance(goal), $"heading {heading % 360.0f}");
+                Assert.IsGreaterThan(0.5f, obj.Position.Distance(goal));
+
+                Simulate(obj, 4.0);
+
+                if (!obj.IsInterpolating() && obj.Position.Distance(goal) < 0.25f)
+                {
+                    arrived++;
+
+                    var turn = Math.Abs(obj.GetHeading() - goal.Frame.GetHeading());
+
+                    Assert.IsLessThan(0.5f, Math.Min(turn, 360.0f - turn), "it does not face as the place was reported");
+                }
+            }
+
+            Console.WriteLine($"{arrived} of {trials} arrived");
+
+            Assert.IsGreaterThan(9, trials);
+            Assert.IsGreaterThan(trials * 8 / 10, arrived);
+        }
+
         [TestMethod]
         public void AnObjectIsPutAtAPlaceFarAway()
         {
