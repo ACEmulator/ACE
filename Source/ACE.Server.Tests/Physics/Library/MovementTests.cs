@@ -46,7 +46,7 @@ namespace ACE.Server.Tests.Physics.Library
     /// The calls are the ones ACE.Server's game code makes, in the way it makes them, and the calls of the motion interpreter that only a client makes.
     /// </summary>
     [TestClass]
-    public class MovementTests
+    public partial class MovementTests
     {
         private const double Tick = 1.0 / 60;
 
@@ -162,6 +162,16 @@ namespace ACE.Server.Tests.Physics.Library
             public MotionChoices Motions;
             public WorldPosition Home;
             public List<Actor> Others;
+
+            /// <summary>
+            /// The server's side is a Player. A creature of the role Player has a player's id and is none.
+            /// </summary>
+            public bool RealPlayer;
+
+            /// <summary>
+            /// A player whose physics the server steps: a player killer or a player killer lite.
+            /// </summary>
+            public bool FastTick;
             public double NextAt;
             public bool Gone;
             public int EventsCompared;
@@ -258,7 +268,7 @@ namespace ACE.Server.Tests.Physics.Library
 
         private static readonly CreatureType[] CreatureTypes = { CreatureType.Olthoi, CreatureType.Banderling, CreatureType.Drudge };
 
-        // What the server tells a player's client of, which it does only for a real player: noted before the server's methods give up.
+        // What the server tells a player's client of: noted in place of the server's methods, which send it to the player's session.
         private static readonly List<string> OldTold = new List<string>();
         private static readonly List<string> NewTold = new List<string>();
         private static int toldCompared;
@@ -281,24 +291,28 @@ namespace ACE.Server.Tests.Physics.Library
             patched = true;
         }
 
-        private static void OldEnqueueObjs(OldPhysicsObj __instance, IEnumerable<OldPhysicsObj> newlyVisible)
+        private static bool OldEnqueueObjs(OldPhysicsObj __instance, IEnumerable<OldPhysicsObj> newlyVisible)
         {
             var ids = newlyVisible.Select(o => o.ID.ToString("X8")).ToList();
 
             // the library does not tell of nothing
             if (ids.Count > 0)
                 OldTold.Add($"{__instance.ID:X8} is told of {string.Join(" ", ids)}");
+
+            return false;
         }
 
-        private static void OldEnqueueObj(OldPhysicsObj __instance, OldPhysicsObj newlyVisible)
+        private static bool OldEnqueueObj(OldPhysicsObj __instance, OldPhysicsObj newlyVisible)
         {
             OldTold.Add($"{__instance.ID:X8} is told of {newlyVisible.ID:X8}");
+
+            return false;
         }
 
         /// <summary>
         /// The library's host object, which answers as the server's does for a creature that is no player, and notes the same things.
         /// </summary>
-        private sealed class RigWeenie : WeenieObject
+        private class RigWeenie : WeenieObject
         {
             public readonly List<string> Events = new List<string>();
 
@@ -971,7 +985,9 @@ namespace ACE.Server.Tests.Physics.Library
             Console.WriteLine("roles: " + string.Join(", ", actors.GroupBy(a => a.Role).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}")) + $", {actors.Count(a => a.Destroyed)} destroyed");
             Console.WriteLine($"{tableEntries} table entries compared, {NewTold.Count} times a client was told of objects");
 
-            Assert.AreEqual(Enum.GetValues<Role>().Length, actors.Select(a => a.Role).Distinct().Count(), "a role is missing");
+            if (!players)
+                Assert.AreEqual(Enum.GetValues<Role>().Length, actors.Select(a => a.Role).Distinct().Count(), "a role is missing");
+
             Assert.IsGreaterThan(100_000, tableEntries);
             Assert.IsGreaterThan(5, NewTold.Count);
             Console.WriteLine("calls: " + string.Join(", ", calls.OrderBy(c => c.Key).Select(c => $"{c.Key} {c.Value}")));
@@ -1051,7 +1067,10 @@ namespace ACE.Server.Tests.Physics.Library
 
                         actor.Patience = 0;
 
-                        Decide(actor, inputs);
+                        if (actor.RealPlayer)
+                            DecideAsAPlayer(actor, inputs);
+                        else
+                            Decide(actor, inputs);
 
                         actor.NextAt = now + (actor.Patience > 0 ? actor.Patience : inputs.Plain(0.05f, 2.5f));
                     }
@@ -1059,8 +1078,8 @@ namespace ACE.Server.Tests.Physics.Library
 
                 foreach (var actor in actors)
                 {
-                    var expected = actor.Old.update_object();
-                    var actual = actor.New.UpdateObject();
+                    var expected = OldDue(actor) && actor.Old.update_object();
+                    var actual = NewDue(actor) && actor.New.UpdateObject();
 
                     SameBits.Assert(expected, actual, $"{actor.What} update at {now:R} ran");
                     SameBits.Assert(actor.Old.UpdateTime, actor.New.UpdateTime, $"{actor.What} update time at {now:R}");
