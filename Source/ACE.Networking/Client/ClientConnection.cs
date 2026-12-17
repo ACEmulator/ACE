@@ -96,6 +96,7 @@ namespace ACE.Networking.Client
         /// <summary>
         /// Whole messages from the server, in the order in which they became whole. It ends when the connection closes.<para />
         /// Nothing limits how many can wait here, so keep reading.
+        /// None come here when the options have a <see cref="ClientConnectionOptions.MessageHandler"/>.
         /// </summary>
         public ChannelReader<InboundMessage> Messages => messages.Reader;
 
@@ -271,8 +272,27 @@ namespace ACE.Networking.Client
 
         void IClientProtocolHost.OnMessage(GameMessageGroup queue, ReadOnlySpan<byte> message)
         {
-            // The span is the protocol's own buffer, and the reader is on another thread
-            messages.Writer.TryWrite(new InboundMessage(queue, message.ToArray()));
+            var handler = options.MessageHandler;
+
+            if (handler == null)
+            {
+                // The span is the protocol's own buffer, and the reader is on another thread
+                messages.Writer.TryWrite(new InboundMessage(queue, message.ToArray()));
+
+                return;
+            }
+
+            try
+            {
+                handler(queue, message);
+            }
+            catch (Exception exception)
+            {
+                // One message that the application fails on must not end the receive loop
+                MessageHeader.TryReadOpcode(message, out var opcode);
+
+                logger.LogError(exception, "A message was not handled: queue {Queue}, opcode {Opcode:X}, {Length} bytes", queue, (uint)opcode, message.Length);
+            }
         }
 
         void IClientProtocolHost.OnStateChanged(ClientConnectionState state, ConnectionClosed closedWith)

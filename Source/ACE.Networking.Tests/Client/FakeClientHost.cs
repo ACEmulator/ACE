@@ -19,14 +19,28 @@ namespace ACE.Networking.Tests.Client
         public double Now;
         public ConnectionClosed Closed;
 
+        /// <summary>
+        /// Called for each datagram, from inside the protocol's send
+        /// </summary>
+        public Action Sending;
+
+        /// <summary>
+        /// Called for each message, after it is in <see cref="Messages"/>, from inside the protocol's receive
+        /// </summary>
+        public Action Receiving;
+
         public void SendDatagram(ReadOnlySpan<byte> datagram, ServerPort port)
         {
             Sent.Add(new SentDatagram { Data = datagram.ToArray(), Port = port, Time = Now });
+
+            Sending?.Invoke();
         }
 
         public void OnMessage(GameMessageGroup queue, ReadOnlySpan<byte> message)
         {
             Messages.Add(((ushort)queue, message.ToArray()));
+
+            Receiving?.Invoke();
         }
 
         public void OnStateChanged(ClientConnectionState state, ConnectionClosed closed)

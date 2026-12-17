@@ -252,7 +252,7 @@ namespace ACE.Networking.Common.Messages
 
         /// <summary>
         /// Reads a hash table: its count and its number of buckets, in 16 bits each, then its entries in the order that they were sent in.
-        /// The number of buckets is the sender's, and nothing needs it.<para />
+        /// The number of buckets is the size of the sender's own table, which a reader here doesn't need.<para />
         /// retail: PackableHashTable::UnPack
         /// </summary>
         /// <returns>Never null.</returns>

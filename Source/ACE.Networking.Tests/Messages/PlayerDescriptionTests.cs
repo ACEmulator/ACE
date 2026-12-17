@@ -208,7 +208,7 @@ namespace ACE.Networking.Tests.Messages
 
             foreach (var property in optional)
             {
-                object boxed = new GameEventPlayerDescription { WeenieType = WeenieType.Creature, HasHealth = true };
+                object boxed = new GameEventPlayerDescription { WeenieType = WeenieType.Creature, ClassId = 43480 };
 
                 property.SetValue(boxed, MessageDefinitions.CreateSample(property.PropertyType));
 
@@ -228,7 +228,7 @@ namespace ACE.Networking.Tests.Messages
                     Assert.AreEqual(other == property, other.GetValue(back) != null, $"{other.Name}, when {property.Name} is set");
 
                 Assert.AreEqual(WeenieType.Creature, back.WeenieType);
-                Assert.IsTrue(back.HasHealth);
+                Assert.AreEqual(43480u, back.ClassId);
                 Assert.IsEmpty(back.Inventory);
                 Assert.IsEmpty(back.Equipped);
                 Assert.AreEqual(Convert.ToHexString(written), Convert.ToHexString(Write(back)), property.Name);
@@ -381,6 +381,10 @@ namespace ACE.Networking.Tests.Messages
             Assert.HasCount(4 + 4 + 4 + 8, written);
             Assert.AreEqual(0x8u, BitConverter.ToUInt32(written, 0));
 
+            // One entry, and the 8 buckets of the retail client's table
+            Assert.AreEqual((ushort)1, BitConverter.ToUInt16(written, 4));
+            Assert.AreEqual((ushort)8, BitConverter.ToUInt16(written, 6));
+
             var back = Read<GenericQualities>(written);
 
             Assert.IsNull(back.Ints);
@@ -391,6 +395,9 @@ namespace ACE.Networking.Tests.Messages
             var all = (GenericQualities)MessageDefinitions.CreateSample(typeof(GenericQualities));
 
             Assert.AreEqual(0xFu, BitConverter.ToUInt32(Write(all), 0));
+
+            // The table of whole numbers comes first, and has 16
+            Assert.AreEqual((ushort)16, BitConverter.ToUInt16(Write(all), 6));
 
             BitConverter.TryWriteBytes(written.AsSpan(0), 0x18u);
 

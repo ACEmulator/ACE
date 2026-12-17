@@ -270,6 +270,164 @@ namespace ACE.Networking.Tests.Client
         }
 
         [TestMethod]
+        public void Send_KeepsEachMessageWhole_WhenTheirBufferGrowsAndIsUsedAgain()
+        {
+            var harness = new ClientHarness();
+
+            harness.Connect();
+
+            var random = new Random(2);
+            var sequence = 1u;
+
+            // Queued together, with a long one that makes the buffer grow under the first; then again, once those have gone out
+            foreach (var lengths in new[] { new[] { 700, 40000, 24 }, new[] { 60, 2000 }, new[] { 12 } })
+            {
+                var messages = new Dictionary<uint, byte[]>();
+
+                foreach (var length in lengths)
+                {
+                    var message = new byte[length];
+
+                    random.NextBytes(message);
+
+                    messages.Add(sequence++, message);
+                    harness.Protocol.Send(GameMessageGroup.WeenieQueue, message);
+                }
+
+                harness.Protocol.Update(harness.Now);
+
+                // A short last fragment can leave in an earlier packet than the fragments before it
+                var received = messages.Keys.ToDictionary(key => key, key => new SortedDictionary<ushort, byte[]>());
+
+                foreach (var datagram in harness.Host.TakeSent())
+                {
+                    foreach (var fragment in Fragments(datagram))
+                        received[fragment.Sequence].Add(fragment.Index, fragment.Data);
+                }
+
+                foreach (var (key, message) in messages)
+                    CollectionAssert.AreEqual(message, received[key].Values.SelectMany(data => data).ToArray());
+            }
+        }
+
+        [TestMethod]
+        public void Send_FromInsideASend_WaitsWholeForTheNextUpdate()
+        {
+            var harness = new ClientHarness();
+
+            harness.Connect();
+
+            var first = new byte[] { 1, 1, 1, 1, 1, 1, 1, 1 };
+            var inside = new byte[] { 2, 2, 2, 2, 2, 2, 2, 2 };
+            var later = Enumerable.Repeat((byte)3, 24).ToArray();
+
+            harness.Host.Sending = () =>
+            {
+                harness.Host.Sending = null;
+                harness.Protocol.Send(GameMessageGroup.WeenieQueue, inside);
+            };
+
+            harness.Send(first, WeenieQueue);
+
+            CollectionAssert.AreEqual(first, SingleFragment(harness.Host.TakeSent().Single()).Data);
+
+            // The one queued from inside the send is still waiting when the next is queued
+            harness.Send(later, WeenieQueue);
+
+            var fragments = Fragments(harness.Host.TakeSent().Single());
+
+            Assert.HasCount(2, fragments);
+            CollectionAssert.AreEqual(inside, fragments.Single(fragment => fragment.Sequence == 2).Data);
+            CollectionAssert.AreEqual(later, fragments.Single(fragment => fragment.Sequence == 3).Data);
+        }
+
+        [TestMethod]
+        public void TheServersFirstPacket_Connects_BeforeItsMessagesAreHandedOut()
+        {
+            var harness = new ClientHarness();
+            var states = new List<ClientConnectionState>();
+
+            harness.Host.Receiving = () => states.Add(harness.Protocol.State);
+
+            harness.Start();
+            harness.Deliver(harness.Server.ConnectRequest());
+
+            Assert.AreEqual(ClientConnectionState.Connecting, harness.Protocol.State);
+
+            harness.Deliver(harness.Server.SendMessage(1, LoginQueue, new byte[] { 1, 0, 0, 0 }));
+
+            CollectionAssert.AreEqual(new[] { ClientConnectionState.Connected }, states);
+            CollectionAssert.AreEqual(new[] { ClientConnectionState.LoggingIn, ClientConnectionState.Connecting, ClientConnectionState.Connected }, harness.Host.States);
+        }
+
+        [TestMethod]
+        public void AMessage_CanBeAnswered_FromInsideTheCallThatHandsItOut()
+        {
+            var harness = new ClientHarness();
+
+            harness.Start();
+            harness.Deliver(harness.Server.ConnectRequest());
+
+            // Each message goes straight back
+            harness.Host.Receiving = () =>
+            {
+                harness.Protocol.Send(GameMessageGroup.WeenieQueue, harness.Host.Messages[^1].Data);
+                harness.Protocol.Update(harness.Now);
+            };
+
+            var first = new byte[] { 1, 1, 1, 1 };
+            var second = new byte[] { 2, 2, 2, 2, 2, 2, 2, 2 };
+            var third = Enumerable.Repeat((byte)3, 12).ToArray();
+            var fourth = new byte[1000];
+
+            new Random(4).NextBytes(fourth);
+
+            // The server's first packet, which is what connects
+            harness.Deliver(harness.Server.SendMessage(1, UIQueue, first));
+
+            // Two messages in one packet
+            harness.Deliver(harness.Server.Send((ref PacketWriter writer) =>
+            {
+                writer.WriteFragment(2, 0x80000000, count: 1, index: 0, UIQueue, second);
+                writer.WriteFragment(3, 0x80000000, count: 1, index: 0, UIQueue, third);
+            }));
+
+            // One message in three packets
+            harness.Deliver(harness.Server.SendFragment(4, 3, 0, UIQueue, fourth.AsSpan(0, 448).ToArray()));
+            harness.Deliver(harness.Server.SendFragment(4, 3, 1, UIQueue, fourth.AsSpan(448, 448).ToArray()));
+            harness.Deliver(harness.Server.SendFragment(4, 3, 2, UIQueue, fourth.AsSpan(896).ToArray()));
+
+            var expected = new[] { first, second, third, fourth };
+
+            Assert.HasCount(expected.Length, harness.Host.Messages);
+
+            // The answers, each put together from its fragments, by the number that the client gave it
+            var answers = new SortedDictionary<uint, SortedDictionary<ushort, byte[]>>();
+
+            foreach (var datagram in harness.Host.TakeSent())
+            {
+                if (!InboundPacket.TryParse(datagram.Data, out var packet) || !packet.Has(PacketHeaderFlags.BlobFragments))
+                    continue;
+
+                foreach (var fragment in Fragments(datagram))
+                {
+                    if (!answers.TryGetValue(fragment.Sequence, out var parts))
+                        answers[fragment.Sequence] = parts = new SortedDictionary<ushort, byte[]>();
+
+                    parts.Add(fragment.Index, fragment.Data);
+                }
+            }
+
+            Assert.HasCount(expected.Length, answers);
+
+            for (var i = 0; i < expected.Length; i++)
+            {
+                CollectionAssert.AreEqual(expected[i], harness.Host.Messages[i].Data);
+                CollectionAssert.AreEqual(expected[i], answers[(uint)i + 1].Values.SelectMany(part => part).ToArray());
+            }
+        }
+
+        [TestMethod]
         public void Receive_ReassemblesFragmentsInAnyOrder()
         {
             var harness = new ClientHarness();
@@ -832,6 +990,65 @@ namespace ACE.Networking.Tests.Client
             Assert.IsGreaterThanOrEqualTo(19, host.Datagrams - sent);
             Assert.AreEqual(0, connection.DatagramsDropped);
             Assert.IsLessThanOrEqualTo(4, connection.UnacknowledgedPackets);
+            Assert.AreEqual(0, allocated);
+        }
+
+        [TestMethod]
+        public void SendingMessages_AllocatesNothing()
+        {
+            var host = new CountingHost();
+            var server = new TestServer();
+            var connection = new ClientProtocol(host, "testaccount", "testpassword");
+
+            connection.Start(0, 1700000000);
+            connection.OnDatagram(server.ConnectRequest(), 0);
+            connection.OnDatagram(server.Send((ref PacketWriter writer) => writer.WriteTimeSync(TestServer.StartTime)), 0);
+
+            Assert.AreEqual(ClientConnectionState.Connected, connection.State);
+
+            var body = new byte[1500];
+            var now = 0.0;
+            var allocated = 0L;
+
+            // A client that sends three messages every tenth of a second, one of them long enough for four fragments.
+            // The server acknowledges twice a second, and its header counts the seconds.
+            void Run(int rounds)
+            {
+                for (var round = 0; round < rounds; round++)
+                {
+                    now += 0.1;
+                    server.Interval = (ushort)(1 + now);
+
+                    var ack = round % 5 == 0 ? host.HighestSequence : 0;
+                    var acknowledgement = ack != 0 ? server.Send((ref PacketWriter writer) => writer.WriteAck(ack)) : null;
+
+                    var before = GC.GetAllocatedBytesForCurrentThread();
+
+                    if (acknowledgement != null)
+                        connection.OnDatagram(acknowledgement, now);
+
+                    connection.Send((GameMessageGroup)WeenieQueue, body.AsSpan(0, 60));
+                    connection.Send((GameMessageGroup)WeenieQueue, body.AsSpan(0, 24));
+                    connection.Send((GameMessageGroup)LoginQueue, body);
+                    connection.Update(now);
+
+                    allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+                }
+            }
+
+            Run(700);
+
+            var sent = host.Datagrams;
+
+            allocated = 0;
+
+            Run(3000);
+
+            // Four fragments of the long message, in four packets at the least
+            Assert.IsGreaterThanOrEqualTo(3000 * 4, host.Datagrams - sent);
+            Assert.AreEqual(0, connection.DatagramsDropped);
+            Assert.AreEqual(0, connection.PacketsResent);
+            Assert.IsLessThanOrEqualTo(40, connection.UnacknowledgedPackets);
             Assert.AreEqual(0, allocated);
         }
 

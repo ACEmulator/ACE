@@ -15,8 +15,9 @@ namespace ACE.Networking.Common.Messages.Structures
         /// </summary>
         public const uint TimestampFormat = 1;
 
-        // The size that every table says it has. A reader doesn't use it.
-        private const ushort Buckets = 32;
+        // The sizes that the retail client makes these tables with, and so sends (GenericQualitiesData::UnPack, GenericQualitiesData::SetString)
+        private const ushort IntBuckets = 16;
+        private const ushort Buckets = 8;
 
         private const uint IntFlag = 0x1;
         private const uint BoolFlag = 0x2;
@@ -52,7 +53,7 @@ namespace ACE.Networking.Common.Messages.Structures
             writer.WriteUInt32(flags);
 
             if (Ints != null)
-                writer.WriteTable(Ints, Buckets);
+                writer.WriteTable(Ints, IntBuckets);
 
             if (Bools != null)
                 writer.WriteTable(Bools, Buckets);

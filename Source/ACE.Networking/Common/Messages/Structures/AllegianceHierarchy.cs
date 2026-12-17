@@ -21,7 +21,7 @@ namespace ACE.Networking.Common.Messages.Structures
         /// </summary>
         public const int MaxRecords = 0xFFFF;
 
-        // The size of the officers' hash table as retail sent it. The client doesn't use it.
+        // The size of the officers' hash table as retail sent it
         private const ushort OfficerBuckets = 256;
 
         public static int MinSize => 80;

@@ -155,14 +155,20 @@ namespace ACE.Networking.Common.Messages
         /// A null table is written as an empty one. <see cref="TableOrder"/> has the order that retail's servers sent.<para />
         /// retail: PackableHashTable::Pack
         /// </summary>
-        /// <param name="buckets">The number that retail's servers sent for this kind of table. The client doesn't use it.</param>
-        /// <exception cref="ArgumentException">There are more than 65,535 entries.</exception>
+        /// <param name="buckets">
+        /// The number that retail sent for this kind of table. The retail client makes its own table with as many, and sends that number back.
+        /// It refuses a table that has entries and no buckets.
+        /// </param>
+        /// <exception cref="ArgumentException">There are more than 65,535 entries, or entries and no buckets.</exception>
         public void WriteTable<T>(IReadOnlyList<T> table, ushort buckets) where T : IMessageStructure<T>
         {
             var count = table?.Count ?? 0;
 
             if (count > ushort.MaxValue)
                 throw new ArgumentException($"A table can have at most {ushort.MaxValue} entries.", nameof(table));
+
+            if (count > 0 && buckets == 0)
+                throw new ArgumentException("A table with entries needs buckets.", nameof(buckets));
 
             WriteUInt16((ushort)count);
             WriteUInt16(buckets);

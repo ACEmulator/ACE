@@ -3,7 +3,7 @@ using System.Net;
 namespace ACE.Networking.Client
 {
     /// <summary>
-    /// What a <see cref="ClientConnection"/> needs to log in to a server
+    /// What a <see cref="ClientConnection"/> needs to log in to a server, and where the server's messages go
     /// </summary>
     public sealed class ClientConnectionOptions
     {
@@ -35,5 +35,12 @@ namespace ACE.Networking.Client
         /// For testing: the share of datagrams, in each direction, to throw away as if the network had lost them. From 0, the default, to 1.
         /// </summary>
         public double SimulatedPacketLoss { get; init; }
+
+        /// <summary>
+        /// When set, each whole message from the server goes to this handler, and none to <see cref="ClientConnection.Messages"/>.
+        /// That saves the copy of each message, and the hop to the thread that reads the channel.<para />
+        /// An exception that the handler throws is logged, and the connection goes on with the next message.
+        /// </summary>
+        public ClientMessageHandler MessageHandler { get; init; }
     }
 }

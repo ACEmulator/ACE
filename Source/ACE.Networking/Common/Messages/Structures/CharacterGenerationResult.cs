@@ -6,6 +6,7 @@ namespace ACE.Networking.Common.Messages.Structures
 {
     /// <summary>
     /// The character that a player made on the client's screens of character creation.<para />
+    /// It ends with a sum of some of its fields, which is written from them and checked when it is read.<para />
     /// retail: ACCharGenResult::CG_Pack, ACCharGenResult::CG_UnPack
     /// </summary>
     /// <param name="Gender">1 or 2.</param>
@@ -36,7 +37,7 @@ namespace ACE.Networking.Common.Messages.Structures
         // The only layout that the client and the server know
         private const uint Layout = 1;
 
-        public static int MinSize => 172;
+        public static int MinSize => 176;
 
         public void Write(ref MessageWriter writer)
         {
@@ -65,6 +66,7 @@ namespace ACE.Networking.Common.Messages.Structures
             writer.WriteUInt32(StartArea);
             writer.WriteUInt32(IsAdmin ? 1u : 0u);
             writer.WriteUInt32(IsEnvoy ? 1u : 0u);
+            writer.WriteUInt32(Checksum());
         }
 
         public static CharacterGenerationResult Read(ref MessageReader reader)
@@ -95,8 +97,28 @@ namespace ACE.Networking.Common.Messages.Structures
             var isAdmin = reader.ReadUInt32() != 0;
             var isEnvoy = reader.ReadUInt32() != 0;
 
-            return new CharacterGenerationResult(
+            var character = new CharacterGenerationResult(
                 heritage, gender, appearance, template, strength, endurance, coordination, quickness, focus, self, slot, classId, skills, name, startArea, isAdmin, isEnvoy);
+
+            if (reader.ReadUInt32() != character.Checksum())
+                reader.Fail();
+
+            return character;
+        }
+
+        /// <summary>
+        /// The heritage, the gender, the profession, the six attributes and the choices of the appearance,
+        /// without the colours of the clothes and without the shades.
+        /// </summary>
+        private uint Checksum()
+        {
+            unchecked
+            {
+                return (uint)Heritage + Gender
+                    + Appearance.Eyes + Appearance.Nose + Appearance.Mouth + Appearance.HairColor + Appearance.EyeColor + Appearance.HairStyle
+                    + Appearance.HeadgearStyle + Appearance.ShirtStyle + Appearance.TrousersStyle + Appearance.FootwearStyle
+                    + (uint)Template + Strength + Endurance + Coordination + Quickness + Focus + Self;
+            }
         }
     }
 }

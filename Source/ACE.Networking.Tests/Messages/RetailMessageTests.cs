@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -118,7 +119,7 @@ namespace ACE.Networking.Tests.Messages
 
                 if (read != fields.Length)
                     failures.Add($"{where}: {read} of {fields.Length} bytes read, leaving {Convert.ToHexString(fields.Slice(read, Math.Min(24, fields.Length - read)))}");
-                else if (!fields.SequenceEqual(rewritten))
+                else if (!fields.SequenceEqual(rewritten) && !IsASquelchListOfRetailsOtherSize(kind, id, fields, rewritten))
                     failures.Add($"{where}: {DescribeDifference(fields, rewritten)}");
             }
 
@@ -140,6 +141,23 @@ namespace ACE.Networking.Tests.Messages
                 Console.WriteLine("  FAILED " + (failure.Length > 400 ? failure.Substring(0, 400) + "..." : failure));
 
             Assert.IsEmpty(failures, $"{failures.Count} messages were not read and written again as they were.");
+        }
+
+        /// <summary>
+        /// Retail's servers sent a squelch list's table of characters with 32 buckets in two lists of three and with 128 in the others.
+        /// The library writes 32, as today's server does, so a list with 128 comes out with that one number changed.
+        /// </summary>
+        private static bool IsASquelchListOfRetailsOtherSize(MessageKind kind, uint id, ReadOnlySpan<byte> was, ReadOnlySpan<byte> now)
+        {
+            // Behind the empty table of accounts (4 bytes) and the number of characters (2)
+            const int BucketsAt = 6;
+
+            if (kind != MessageKind.GameEvent || id != (uint)GameEventType.SetSquelchDB || was.Length != now.Length || was.Length < BucketsAt + 2)
+                return false;
+
+            return BinaryPrimitives.ReadUInt16LittleEndian(was.Slice(BucketsAt)) == 128
+                && was.Slice(0, BucketsAt).SequenceEqual(now.Slice(0, BucketsAt))
+                && was.Slice(BucketsAt + 2).SequenceEqual(now.Slice(BucketsAt + 2));
         }
 
         /// <summary>

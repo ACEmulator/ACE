@@ -3,7 +3,9 @@ using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 using ACE.Entity.Enum;
+using ACE.Entity.Enum.Properties;
 using ACE.Networking.Common.Messages;
+using ACE.Networking.Common.Messages.GameEvents;
 using ACE.Networking.Common.Messages.GameMessages;
 using ACE.Networking.Common.Messages.Structures;
 
@@ -290,6 +292,112 @@ namespace ACE.Networking.Tests.Messages
                 Assert.AreEqual(size, written.Length, $"{expected.Type}");
                 Assert.AreEqual(expected, Unpack<GameMoveData>(written), $"{expected.Type}");
             }
+        }
+
+        [TestMethod]
+        public void ANewCharacter_EndsWithTheSumOfNineteenFields()
+        {
+            // Not in the sum: the colours of the clothes, the shades, the slot, the class, the skills, the name and the town
+            var appearance = new CharacterAppearance(1, 2, 3, 4, 5, 6, 7, 1000, 8, 2000, 9, 3000, 10, 4000, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6);
+            var character = new CharacterGenerationResult(
+                (HeritageGroup)11, 12, appearance, 13, 14, 15, 16, 17, 18, 19, 5000, 6000, new[] { SkillAdvancementClass.Trained }, "Name", 7000, true, true);
+
+            var written = Pack(character);
+
+            Assert.AreEqual(190u, BitConverter.ToUInt32(written, written.Length - 4));
+            Assert.AreEqual("Name", Unpack<CharacterGenerationResult>(written).Name);
+
+            // The heritage changed, and the sum left as it was
+            written[4]++;
+
+            Assert.IsTrue(Refused<CharacterGenerationResult>(written));
+        }
+
+        [TestMethod]
+        public void ASquelchList_GivesItsAccountsBuckets_OnlyWhenItHasAccounts()
+        {
+            var nobody = new SquelchInfo(Array.Empty<uint>(), "", false);
+            var characters = new[] { new SquelchedCharacter(0x50000001, new SquelchInfo(new uint[] { 1 }, "Ann", false)) };
+
+            // The table of accounts as retail servers sent it: no entries and no buckets
+            var written = Pack(new SquelchList(null, characters, nobody));
+
+            Assert.AreEqual(0u, BitConverter.ToUInt32(written, 0));
+            Assert.AreEqual((ushort)1, BitConverter.ToUInt16(written, 4));
+            Assert.AreEqual((ushort)32, BitConverter.ToUInt16(written, 6));
+
+            // The retail client refuses a table that has entries and no buckets
+            written = Pack(new SquelchList(new[] { new SquelchedAccount("account", 1) }, characters, nobody));
+
+            Assert.AreEqual((ushort)1, BitConverter.ToUInt16(written, 0));
+            Assert.AreEqual((ushort)32, BitConverter.ToUInt16(written, 2));
+            Assert.HasCount(1, Unpack<SquelchList>(written).Accounts);
+        }
+
+        [TestMethod]
+        public void ATableWithEntries_NeedsBuckets()
+        {
+            static byte[] Table(HouseGuest[] guests, ushort buckets)
+            {
+                var writer = new MessageWriter(new byte[64], growable: true);
+
+                try
+                {
+                    writer.WriteTable(guests, buckets);
+
+                    return writer.WrittenSpan.ToArray();
+                }
+                finally
+                {
+                    writer.Dispose();
+                }
+            }
+
+            Assert.ThrowsExactly<ArgumentException>(() => Table(new[] { new HouseGuest(0x50000001, false) }, 0));
+
+            Assert.AreEqual("00000000", Convert.ToHexString(Table(null, 0)));
+            Assert.AreEqual("01004000", Convert.ToHexString(Table(new[] { new HouseGuest(0x50000001, false) }, 64).AsSpan(0, 4)));
+        }
+
+        /// <summary>
+        /// retail: CM_Qualities::DispatchUI_PrivateUpdateSkillAC, DispatchUI_UpdateSkillAC and DispatchUI_PrivateRemoveInstanceIDEvent
+        /// read a byte and then 32-bit values that are not aligned.
+        /// </summary>
+        [TestMethod]
+        public void TheKindsThatOnlyRetailServersSent_HaveTheClientsLayout()
+        {
+            Assert.AreEqual(
+                "07" + "06000000" + "03000000",
+                Convert.ToHexString(Write(new GameMessagePrivateUpdateSkillAC(7, Skill.MeleeDefense, SkillAdvancementClass.Specialized))));
+
+            Assert.AreEqual(
+                "07" + "01000050" + "06000000" + "02000000",
+                Convert.ToHexString(Write(new GameMessagePublicUpdateSkillAC(7, 0x50000001, Skill.MeleeDefense, SkillAdvancementClass.Trained))));
+
+            Assert.AreEqual(
+                "07" + "02000000",
+                Convert.ToHexString(Write(new GameMessagePrivateRemovePropertyInstanceID(7, PropertyInstanceId.Container))));
+
+            // The restrictions of a house are the same fields as a message of its own, which retail sent, and as an event, which ACE.Server sends
+            var restrictions = new HouseRestrictions(1, 0x50000002, new[] { new HouseGuest(0x50000003, true) });
+
+            CollectionAssert.AreEqual(
+                Write(new GameEventHouseUpdateRestrictions(7, 0x70000001, restrictions)),
+                Write(new GameMessageHouseUpdateRestrictions(7, 0x70000001, restrictions)));
+        }
+
+        /// <summary>
+        /// retail: CPlayerSystem::RestoreCharacter sends the character and two empty texts, through Proto_UI::SendAdminRestoreCharacter
+        /// </summary>
+        [TestMethod]
+        public void ARestoreRequest_CarriesTwoTexts_ThatAPlayersClientLeavesEmpty()
+        {
+            Assert.AreEqual("01000050" + "00000000" + "00000000", Convert.ToHexString(Write(new GameMessageCharacterRestore(0x50000001, null, null))));
+
+            var asAdmin = Read<GameMessageCharacterRestore>(Write(new GameMessageCharacterRestore(0x50000001, "Ann", "account")));
+
+            Assert.AreEqual("Ann", asAdmin.Name);
+            Assert.AreEqual("account", asAdmin.Account);
         }
 
         private static byte[] Write<T>(T message) where T : IMessageBody<T>

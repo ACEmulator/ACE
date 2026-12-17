@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 using ACE.Networking.Client;
@@ -91,6 +93,111 @@ namespace ACE.Networking.Tests.Client
 
             Assert.AreEqual(ConnectionCloseReason.ClientDisconnected, app.Closed.Single().Reason);
             Assert.ThrowsExactly<InvalidOperationException>(() => connection.Send(GameMessageGroup.WeenieQueue, message));
+        }
+
+        [TestMethod]
+        public async Task AMessageHandler_TakesEveryMessage_AndTheChannelGetsNone()
+        {
+            using var server = LoopbackServer.Start(app, out var port);
+
+            // The handler runs on the connection's threads
+            var taken = new ConcurrentQueue<(GameMessageGroup Queue, byte[] Data)>();
+
+            await using var connection = new ClientConnection(Options(port, handler: (queue, message) => taken.Enqueue((queue, message.ToArray()))));
+
+            await connection.ConnectAsync().WaitAsync(Patience);
+
+            var message = new byte[] { 0xC8, 0xF7, 0, 0, 1, 2, 3 };
+            var longMessage = new byte[3000];
+
+            new Random(5).NextBytes(longMessage);
+
+            connection.Send(GameMessageGroup.WeenieQueue, message);
+            connection.Send(GameMessageGroup.LoginQueue, longMessage);
+
+            await WaitFor(() => taken.Count == 2, "both messages to come back");
+
+            var both = taken.ToArray();
+
+            Assert.AreEqual(GameMessageGroup.UIQueue, both[0].Queue);
+            CollectionAssert.AreEqual(message, both[0].Data);
+            CollectionAssert.AreEqual(longMessage, both[1].Data);
+
+            Assert.IsFalse(connection.Messages.TryRead(out _));
+
+            connection.LogOff();
+
+            await connection.Completion.WaitAsync(Patience);
+
+            // The channel still ends with the connection
+            Assert.IsFalse(await connection.Messages.WaitToReadAsync().AsTask().WaitAsync(Patience));
+        }
+
+        [TestMethod]
+        public async Task AMessageHandler_CanSendAndLogOff_FromInsideItsCall()
+        {
+            // The server speaks first, so its first message comes in the packet that connects
+            app.Greeting = new byte[] { 1, 0, 0, 0 };
+
+            using var server = LoopbackServer.Start(app, out var port);
+
+            var taken = new ConcurrentQueue<byte>();
+            ClientConnection connection = null;
+
+            // Each message goes back with its number raised, and the server echoes it, up to the fifth
+            ClientMessageHandler handler = (queue, message) =>
+            {
+                taken.Enqueue(message[0]);
+
+                if (message[0] < 5)
+                    connection.Send(GameMessageGroup.WeenieQueue, new byte[] { (byte)(message[0] + 1), 0, 0, 0 });
+                else
+                    connection.LogOff();
+            };
+
+            await using (connection = new ClientConnection(Options(port, handler: handler)))
+            {
+                await connection.ConnectAsync().WaitAsync(Patience);
+
+                var closed = await connection.Completion.WaitAsync(Patience);
+
+                Assert.AreEqual(DisconnectReason.LoggedOff, closed.Reason);
+                CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5 }, taken.ToArray());
+
+                await WaitFor(() => app.Closed.Count == 1, "the server to hear that the client left");
+
+                Assert.AreEqual(ConnectionCloseReason.ClientDisconnected, app.Closed.Single().Reason);
+            }
+        }
+
+        [TestMethod]
+        public async Task AMessageHandler_ThatThrows_LosesOnlyThatMessage()
+        {
+            using var server = LoopbackServer.Start(app, out var port);
+
+            var log = new ErrorLog();
+            var taken = new ConcurrentQueue<byte>();
+
+            ClientMessageHandler handler = (queue, message) =>
+            {
+                if (message[0] == 1)
+                    throw new InvalidOperationException("A handler that fails");
+
+                taken.Enqueue(message[0]);
+            };
+
+            await using var connection = new ClientConnection(Options(port, handler: handler), logger: log);
+
+            await connection.ConnectAsync().WaitAsync(Patience);
+
+            connection.Send(GameMessageGroup.WeenieQueue, new byte[] { 1, 0, 0, 0 });
+            connection.Send(GameMessageGroup.WeenieQueue, new byte[] { 2, 0, 0, 0 });
+
+            await WaitFor(() => taken.Count == 1, "the message after the one that failed");
+
+            Assert.AreEqual((byte)2, taken.Single());
+            Assert.IsInstanceOfType<InvalidOperationException>(log.Errors.Single());
+            Assert.AreEqual(ClientConnectionState.Connected, connection.State);
         }
 
         [TestMethod]
@@ -194,9 +301,24 @@ namespace ACE.Networking.Tests.Client
             Assert.ThrowsExactly<ArgumentException>(() => new ClientConnection(new ClientConnectionOptions { Host = "127.0.0.1", Account = new string('a', 256), Password = "p" }));
         }
 
-        private static ClientConnectionOptions Options(int port, double loss = 0)
+        private static ClientConnectionOptions Options(int port, double loss = 0, ClientMessageHandler handler = null)
         {
-            return new ClientConnectionOptions { Host = "127.0.0.1", Port = port, Account = "testaccount", Password = "testpassword", SimulatedPacketLoss = loss };
+            return new ClientConnectionOptions { Host = "127.0.0.1", Port = port, Account = "testaccount", Password = "testpassword", SimulatedPacketLoss = loss, MessageHandler = handler };
+        }
+
+        private sealed class ErrorLog : ILogger
+        {
+            public readonly ConcurrentQueue<Exception> Errors = new ConcurrentQueue<Exception>();
+
+            public IDisposable BeginScope<TState>(TState state) where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
+            {
+                if (logLevel == LogLevel.Error)
+                    Errors.Enqueue(exception);
+            }
         }
 
         private static async Task WaitFor(Func<bool> condition, string what)

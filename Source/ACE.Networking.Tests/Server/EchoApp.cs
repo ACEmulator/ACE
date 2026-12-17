@@ -32,6 +32,11 @@ namespace ACE.Networking.Tests.Server
         /// </summary>
         public volatile bool RefuseConnections;
 
+        /// <summary>
+        /// When set, sent to each client as soon as it has connected.
+        /// </summary>
+        public byte[] Greeting;
+
         public int EchoRequests;
 
         public double ServerTime => 536068983.5 + clock.Elapsed.TotalSeconds;
@@ -49,6 +54,9 @@ namespace ACE.Networking.Tests.Server
         public void OnConnected(ServerConnection connection)
         {
             Connected[connection.ClientId] = connection;
+
+            if (Greeting != null)
+                connection.Send((GameMessageGroup)9, Greeting);
         }
 
         public void OnMessage(ServerConnection connection, ReadOnlySpan<byte> message)

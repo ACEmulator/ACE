@@ -37,7 +37,12 @@ namespace ACE.Networking.Common.Messages.GameEvents
 
         public IReadOnlyList<PositionPropertyValue> Positions { get; init; }
 
-        public bool HasHealth { get; init; }
+        /// <summary>
+        /// The weenie class of the character: 1 for a human, 43480 and 43481 for the two Olthoi that a player can be.
+        /// The client makes its description of the character with it.<para />
+        /// retail: the id of the CACQualities, which is a DBObj (CACQualities::CACQualities takes a wcid)
+        /// </summary>
+        public uint ClassId { get; init; }
 
         public AttributeSet? Attributes { get; init; }
 
@@ -135,7 +140,7 @@ namespace ACE.Networking.Common.Messages.GameEvents
                 parts |= 0x200;
 
             writer.WriteUInt32(parts);
-            writer.WriteUInt32((uint)(HasHealth ? 1 : 0));
+            writer.WriteUInt32(ClassId);
 
             if (Attributes != null)
                 Attributes.GetValueOrDefault().Write(ref writer);
@@ -169,7 +174,7 @@ namespace ACE.Networking.Common.Messages.GameEvents
             IReadOnlyList<PositionPropertyValue> positions = (properties & 0x20) != 0 ? reader.ReadTable<PositionPropertyValue>() : null;
 
             var parts = reader.ReadUInt32();
-            var hasHealth = reader.ReadUInt32() != 0;
+            var classId = reader.ReadUInt32();
 
             if ((parts & ~CharacterParts) != 0)
                 reader.Fail();
@@ -190,7 +195,7 @@ namespace ACE.Networking.Common.Messages.GameEvents
                 DataIds = dataIds,
                 InstanceIds = instanceIds,
                 Positions = positions,
-                HasHealth = hasHealth,
+                ClassId = classId,
                 Attributes = attributes,
                 Skills = skills,
                 Spells = spells,

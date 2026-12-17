@@ -46,24 +46,26 @@ namespace ACE.Networking.Client.Protocol
         private const int MaxSentBytes = 8 * 1024 * 1024;
         private const int RetainedSentBytes = 16 * 1024;
 
+        /// <summary>
+        /// The largest buffer for waiting messages that is kept once they have gone out
+        /// </summary>
+        private const int RetainedOutboundBytes = 16 * 1024;
+
         // Latin-1 matches Windows-1252, which retail uses, for everything but 0x80-0x9F, and needs no code page provider
         private static readonly Encoding encoding = Encoding.Latin1;
 
-        private sealed class OutboundMessage
+        /// <summary>
+        /// A message waiting to be sent. Its bytes are in <see cref="outboundBytes"/>.
+        /// </summary>
+        private struct OutboundMessage
         {
-            public byte[] Data;
+            public int Offset;
+            public int Length;
             public ushort Queue;
             public uint Sequence;
             public uint Id;
 
-            public int FragmentCount => (Data.Length + WireFormat.MaxFragmentDataSize - 1) / WireFormat.MaxFragmentDataSize;
-
-            public ReadOnlySpan<byte> GetFragment(int index)
-            {
-                var start = index * WireFormat.MaxFragmentDataSize;
-
-                return Data.AsSpan(start, Math.Min(WireFormat.MaxFragmentDataSize, Data.Length - start));
-            }
+            public int FragmentCount => (Length + WireFormat.MaxFragmentDataSize - 1) / WireFormat.MaxFragmentDataSize;
         }
 
         private struct PlannedFragment
@@ -152,6 +154,10 @@ namespace ACE.Networking.Client.Protocol
         private readonly Queue<EchoReply> pendingEchoResponses = new Queue<EchoReply>();
         private readonly Queue<FlowReport> pendingFlow = new Queue<FlowReport>();
         private readonly SendQueue<OutboundMessage> outbound = new SendQueue<OutboundMessage>();
+
+        // The bytes of the messages in the send queue, one after the other. The room is free again once they have all gone out.
+        private byte[] outboundBytes = Array.Empty<byte>();
+        private int outboundUsed;
 
         // retail: Proto_UI::SendBlob numbers every message from one counter and stamps it from another. Both start at 1.
         private uint nextMessageSequence = 1;
@@ -286,13 +292,43 @@ namespace ACE.Networking.Client.Protocol
             // retail: Proto_UI::SendBlob marks the messages of these queues for the logon connection
             var logon = queue == GameMessageGroup.LoginQueue || queue == GameMessageGroup.DatabaseQueue || queue == GameMessageGroup.SecureLoginQueue;
 
+            if (message.Length > outboundBytes.Length - outboundUsed)
+                GrowOutboundBytes(message.Length);
+
+            message.CopyTo(outboundBytes.AsSpan(outboundUsed));
+
             outbound.Insert(MessagePriority, new OutboundMessage
             {
-                Data = message.ToArray(),
+                Offset = outboundUsed,
+                Length = message.Length,
                 Queue = (ushort)queue,
                 Sequence = nextMessageSequence++,
                 Id = (logon ? 0x23000000u : 0x03000000u) | nextMessageStamp++
             });
+
+            outboundUsed += message.Length;
+        }
+
+        private void GrowOutboundBytes(int length)
+        {
+            var needed = (long)outboundUsed + length;
+
+            if (needed > Array.MaxLength)
+                throw new InvalidOperationException("Too many messages are waiting to be sent.");
+
+            long size = Math.Max(outboundBytes.Length, 1024);
+
+            while (size < needed)
+                size *= 2;
+
+            Array.Resize(ref outboundBytes, (int)Math.Min(size, Array.MaxLength));
+        }
+
+        private ReadOnlySpan<byte> GetFragment(in OutboundMessage message, int index)
+        {
+            var start = index * WireFormat.MaxFragmentDataSize;
+
+            return outboundBytes.AsSpan(message.Offset + start, Math.Min(WireFormat.MaxFragmentDataSize, message.Length - start));
         }
 
         /// <summary>
@@ -437,6 +473,11 @@ namespace ACE.Networking.Client.Protocol
             if (State == ClientConnectionState.Closed)
                 return DropReason.None;
 
+            // retail: ClientNet::ProcessPacket. The first packet after the connect request means that the server took the response.
+            // The host hears of it before it gets that packet's messages, so that it can answer them.
+            if (State == ClientConnectionState.Connecting)
+                SetState(ClientConnectionState.Connected);
+
             // No key stands behind a plain checksum, so messages are taken only from the packets that have one. Servers send them in no other.
             if (encrypted)
             {
@@ -455,10 +496,6 @@ namespace ACE.Networking.Client.Protocol
                         return DropReason.None;
                 }
             }
-
-            // retail: ClientNet::ProcessPacket. The first packet after the connect request means that the server took the response.
-            if (State == ClientConnectionState.Connecting)
-                SetState(ClientConnectionState.Connected);
 
             return DropReason.None;
         }
@@ -802,6 +839,15 @@ namespace ACE.Networking.Client.Protocol
                 sentHeaders |= plan.Headers;
             }
 
+            // Every message taken from the queue is in a packet by now. A host may have queued another from inside a send.
+            if (outbound.Count == 0)
+            {
+                outboundUsed = 0;
+
+                if (outboundBytes.Length > RetainedOutboundBytes)
+                    outboundBytes = Array.Empty<byte>();
+            }
+
             if ((sentHeaders & PacketHeaderFlags.RequestRetransmit) != 0)
                 pendingRetransmitRequest.Clear();
 
@@ -855,7 +901,7 @@ namespace ACE.Networking.Client.Protocol
             {
                 var message = planned.Message;
 
-                writer.WriteFragment(message.Sequence, message.Id, (ushort)message.FragmentCount, (ushort)planned.Index, message.Queue, message.GetFragment(planned.Index));
+                writer.WriteFragment(message.Sequence, message.Id, (ushort)message.FragmentCount, (ushort)planned.Index, message.Queue, GetFragment(message, planned.Index));
             }
 
             // Fragments, or a header that isn't disposable, give the packet a sequence of its own and an encrypted checksum.
@@ -897,9 +943,9 @@ namespace ACE.Networking.Client.Protocol
             added.Size = size;
         }
 
-        private void PlanFragment(OutboundMessage message, int index)
+        private void PlanFragment(in OutboundMessage message, int index)
         {
-            var size = WireFormat.FragmentHeaderSize + message.GetFragment(index).Length;
+            var size = WireFormat.FragmentHeaderSize + GetFragment(message, index).Length;
 
             PacketPlan target = null;
 
