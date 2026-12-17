@@ -212,7 +212,9 @@ namespace ACE.Server.Tests.Physics.Library
                 }
             }
 
-            SetOldTime.Invoke(null, new object[] { oldTimeBefore });
+            // without the dat files SetUp ends before it reads the server's time
+            if (world != null)
+                SetOldTime.Invoke(null, new object[] { oldTimeBefore });
         }
 
         private void SetTime()

@@ -51,7 +51,8 @@ namespace ACE.Server.Tests.Physics.Library
         [TestCleanup]
         public void TearDown()
         {
-            rig.Dispose();
+            // without the dat files SetUp ends before there is a rig
+            rig?.Dispose();
         }
 
         [TestMethod]

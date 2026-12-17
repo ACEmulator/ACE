@@ -46,6 +46,10 @@ namespace ACE.Server.Tests.Physics.Library
         [TestCleanup]
         public void TearDown()
         {
+            // without the dat files SetUp ends before there is a list
+            if (objects == null)
+                return;
+
             foreach (var obj in objects)
                 obj.DestroyObject();
         }
