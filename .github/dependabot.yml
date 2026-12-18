@@ -20,12 +20,14 @@ updates:
     #open-pull-requests-limit: 15
     ignore:
       # Ignore major version updates for the following
+      - dependency-name: "Microsoft.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microting.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Serilog.*"
+        update-types: ["version-update:semver-major"]
       - dependency-name: "System.*"
         update-types: ["version-update:semver-major"]
-      - dependency-name: "Microsoft.EntityFrameworkCore"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "Microting.EntityFrameworkCore.MySql"
-        update-types: ["version-update:semver-major"]  
 
   # Maintain dependencies for Docker
   - package-ecosystem: "docker"
