@@ -21,7 +21,8 @@ namespace ACE.Networking.Server
     public sealed class ServerConnection : IMessageSender
     {
         /// <summary>
-        /// The id of every message's fragments: the mark of an ephemeral message, with no ordering stamp
+        /// The id of every message's fragments: the mark of an ephemeral message, with no ordering stamp.<para />
+        /// Deliberately not a retail server's id (those begin with 0x03 or 0x83): it says that this server is not a retail one.
         /// </summary>
         private const uint MessageId = 0x80000000;
 
@@ -82,6 +83,12 @@ namespace ACE.Networking.Server
         /// </summary>
         private double lastTime;
 
+        /// <summary>
+        /// What the timeouts count from: the last packet with a valid checksum, and until there is one, the first packet of any kind.
+        /// A connection whose packets all fail their checksum has to end too, or it would keep its place for good.
+        /// </summary>
+        private double lastHeardTime = double.NaN;
+
         private bool pendingAck;
         private bool pendingRetransmitRequest;
         private bool pendingTimeSync;
@@ -131,7 +138,7 @@ namespace ACE.Networking.Server
         public ulong Cookie { get; }
 
         /// <summary>
-        /// When the last packet with a valid checksum arrived. The timeouts count from it, so there is none before the first packet.
+        /// When the last packet with a valid checksum arrived: NaN before the first one
         /// </summary>
         public double LastReceiveTime { get; private set; } = double.NaN;
 
@@ -199,6 +206,9 @@ namespace ACE.Networking.Server
 
             lastTime = now;
 
+            if (double.IsNaN(lastHeardTime))
+                lastHeardTime = now;
+
             var encrypted = packet.Has(PacketHeaderFlags.EncryptedChecksum);
 
             if (encrypted)
@@ -233,6 +243,7 @@ namespace ACE.Networking.Server
             }
 
             LastReceiveTime = now;
+            lastHeardTime = now;
 
             if (packet.Has(PacketHeaderFlags.LoginRequest))
             {
@@ -380,7 +391,7 @@ namespace ACE.Networking.Server
 
             lastTime = now;
 
-            if (now - LastReceiveTime > (State == ServerConnectionState.Connected ? options.ReceiveTimeout : options.HandshakeTimeout))
+            if (now - lastHeardTime > (State == ServerConnectionState.Connected ? options.ReceiveTimeout : options.HandshakeTimeout))
             {
                 Close(ConnectionCloseReason.TimedOut, now);
 

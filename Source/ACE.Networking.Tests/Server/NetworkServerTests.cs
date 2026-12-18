@@ -365,6 +365,39 @@ namespace ACE.Networking.Tests.Server
         }
 
         [TestMethod]
+        public void ALoginRequestWithAWrongChecksum_GivesItsPlaceBack()
+        {
+            using var server = StartServer(options =>
+            {
+                options.MaxConnections = 1;
+                options.Connection.HandshakeTimeout = 0.5;
+            });
+
+            var datagram = new TestClient().LoginRequest("stranger", "password");
+
+            datagram[8] ^= 0x55;
+
+            using (var other = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp))
+                other.SendTo(datagram, new IPEndPoint(IPAddress.Loopback, port));
+
+            // It took the only place. No valid packet follows, and the place must not stay taken.
+            WaitFor(() => app.Closed.Count == 1, "the connection without a valid packet to time out");
+
+            Assert.AreEqual(ConnectionCloseReason.TimedOut, app.Closed.Single().Reason);
+            Assert.IsEmpty(app.Logins);
+
+            WaitFor(() => server.ConnectionCount == 0, "the connection to be cleared away");
+
+            using var client = new UdpTestClient(port);
+
+            client.Start();
+
+            WaitFor(() => client.State == ClientConnectionState.Connected, "the client to connect");
+
+            Assert.AreEqual(0, server.ConnectionsRefused);
+        }
+
+        [TestMethod]
         public void Stop_EndsTheThreadsAndFreesThePorts()
         {
             var server = StartServer();

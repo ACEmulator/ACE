@@ -500,6 +500,33 @@ namespace ACE.Networking.Tests.Server
         }
 
         [TestMethod]
+        public void AConnectionWithoutAValidPacket_IsTimedOut()
+        {
+            connection = NewConnection();
+
+            // The login request that the connection was made for fails its checksum, so no packet counts
+            var loginRequest = client.LoginRequest("testaccount", "testpassword");
+
+            loginRequest[8] ^= 0x55;
+
+            ToServer(loginRequest, 3000);
+
+            Assert.AreEqual(1, connection.ChecksumFailures);
+            Assert.IsTrue(double.IsNaN(connection.LastReceiveTime));
+            Assert.IsEmpty(host.Logins);
+
+            // The time counts from the connection's first packet
+            connection.Update(3000 + options.HandshakeTimeout);
+
+            Assert.AreEqual(ServerConnectionState.AwaitingLogin, connection.State);
+
+            connection.Update(3000.1 + options.HandshakeTimeout);
+
+            Assert.AreEqual(ServerConnectionState.Closed, connection.State);
+            Assert.AreEqual(ConnectionCloseReason.TimedOut, host.Closed);
+        }
+
+        [TestMethod]
         public void AConnectRequestThatIsNotAnswered_IsTimedOut()
         {
             connection = NewConnection();

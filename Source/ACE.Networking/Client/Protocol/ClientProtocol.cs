@@ -556,7 +556,7 @@ namespace ACE.Networking.Client.Protocol
         private void ProcessOptionalHeaders(in InboundPacket packet, double now)
         {
             // Referral, ServerSwitch and LogonServerAddr move a client between servers.
-            // ACE runs as one server and never sends them, so for now they are read and ignored.
+            // That is not supported and not planned: ACE runs as one server and never sends them, so they are read and ignored.
 
             if (packet.Has(PacketHeaderFlags.RequestRetransmit))
             {
