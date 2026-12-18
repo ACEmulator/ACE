@@ -72,7 +72,7 @@ namespace ACE.Physics.Common
             return Setup.Dat.AllowFreeHeading;
         }
 
-        public WeenieError DoInterpretedMotion(uint motion, MovementParameters movementParameters)
+        public WeenieError DoInterpretedMotion(uint motion, in MovementParameters movementParameters)
         {
             if (MotionTableManager == null)
                 return WeenieError.NoAnimationTable;
@@ -80,7 +80,7 @@ namespace ACE.Physics.Common
             return MotionTableManager.PerformMovement(MovementType.InterpretedCommand, motion, movementParameters.Speed, Sequence);
         }
 
-        public WeenieError StopInterpretedMotion(uint motion, MovementParameters movementParameters)
+        public WeenieError StopInterpretedMotion(uint motion, in MovementParameters movementParameters)
         {
             if (MotionTableManager == null)
                 return WeenieError.NoAnimationTable;

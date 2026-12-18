@@ -525,6 +525,25 @@ namespace ACE.Server.Tests.Physics.Library
         }
 
         [TestMethod]
+        public void AnObjectWhoseGoalTeleportsNeitherGoesToItNorStaysAtIt()
+        {
+            var obj = PlaceOne(96.0f);
+            var other = PlaceOne(100.0f);
+
+            obj.ApplyMoveToObject(NonCombat, other.Id, other.Position, new MovementParameters(), 1.0f);
+            obj.StickToObject(other.Id);
+
+            Assert.IsTrue(obj.IsMovingTo());
+            Assert.IsTrue(obj.IsSticky);
+
+            // one telling for both: the move ends first and forgets the goal, and the hold must still hear whose word it was
+            Assert.IsTrue(other.MoveOrTeleport(Ahead(other, 40.0f), 1, contact: true));
+
+            Assert.IsFalse(obj.IsMovingTo(), "it still goes to the object that teleported");
+            Assert.IsFalse(obj.IsSticky, "it still stays at the object that teleported");
+        }
+
+        [TestMethod]
         public void AnObjectFarFromThePlayerStopsWalkingToWhereItWas()
         {
             var player = PlaceOne(140.0f);
@@ -614,6 +633,30 @@ namespace ACE.Server.Tests.Physics.Library
 
             Assert.IsTrue(obj.SetNoDraw(false, false));
             Assert.AreEqual(state, obj.State);
+        }
+
+        [TestMethod]
+        public void AnObjectWithoutACellLeavesWhatItCarriesAlone()
+        {
+            var obj = PlaceOne(96.0f);
+            var carried = rig.Carried(obj);
+
+            carried.RemoveShadowsFromCells();
+
+            Assert.AreEqual(0, carried.ShadowObjects.Count);
+
+            var cellId = obj.Position.Cell;
+
+            // No path of the library leaves an object without a cell id while what it carries has one, so it is set by hand.
+            obj.Position.Cell = 0;
+            obj.RecalcCrossCells();
+            obj.Position.Cell = cellId;
+
+            Assert.AreEqual(0, carried.ShadowObjects.Count, "the carried object was put into cells again");
+
+            obj.RecalcCrossCells();
+
+            Assert.AreNotEqual(0, carried.ShadowObjects.Count, "the carried object was not put into cells with the one that carries it");
         }
 
         [TestMethod]

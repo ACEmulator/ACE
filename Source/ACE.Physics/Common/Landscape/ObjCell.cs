@@ -274,8 +274,7 @@ namespace ACE.Physics.Common
 
             if (!cellArray.LoadCells && (position.Cell & 0xFFFF) >= 0x100)
             {
-                List<ObjCell> hiddenCells = null;
-
+                // removing from a dictionary does not end a walk through it
                 foreach (var cell in cellArray.Cells.Values)
                 {
                     if (cell == null)
@@ -285,15 +284,6 @@ namespace ACE.Physics.Common
                         continue;
 
                     if (!((EnvCell)visibleCell).HasVisibleCell(cell.Id))
-                    {
-                        hiddenCells ??= new List<ObjCell>();
-                        hiddenCells.Add(cell);
-                    }
-                }
-
-                if (hiddenCells != null)
-                {
-                    foreach (var cell in hiddenCells)
                         cellArray.RemoveCell(cell);
                 }
             }

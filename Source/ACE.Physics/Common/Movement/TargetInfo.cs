@@ -7,7 +7,7 @@ namespace ACE.Physics.Common
     /// <summary>
     /// What an object knows of the object it watches, as that object last told it.
     /// </summary>
-    public sealed class TargetInfo
+    public struct TargetInfo
     {
         public uint ContextId;
         public uint ObjectId;
@@ -29,31 +29,15 @@ namespace ACE.Physics.Common
         public TargetStatus Status;
         public double LastUpdateTime;
 
-        public TargetInfo()
-        {
-        }
-
         public TargetInfo(uint contextId, uint objectId, float radius, double quantum, double currentTime)
         {
+            this = default;
+
             ContextId = contextId;
             ObjectId = objectId;
             Radius = radius;
             Quantum = quantum;
             LastUpdateTime = currentTime;
-        }
-
-        public TargetInfo(TargetInfo info)
-        {
-            ContextId = info.ContextId;
-            ObjectId = info.ObjectId;
-            Radius = info.Radius;
-            Quantum = info.Quantum;
-            TargetPosition = info.TargetPosition;
-            InterpolatedPosition = info.InterpolatedPosition;
-            InterpolatedHeading = info.InterpolatedHeading;
-            Velocity = info.Velocity;
-            Status = info.Status;
-            LastUpdateTime = info.LastUpdateTime;
         }
     }
 }

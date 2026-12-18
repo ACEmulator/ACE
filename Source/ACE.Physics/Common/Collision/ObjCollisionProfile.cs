@@ -7,7 +7,7 @@ namespace ACE.Physics.Common
     /// <summary>
     /// What an object learns about another object it has run into.
     /// </summary>
-    public class ObjCollisionProfile
+    public struct ObjCollisionProfile
     {
         /// <summary>
         /// The id of the other object.
@@ -23,12 +23,10 @@ namespace ACE.Physics.Common
         public ItemType ItemType;
         public ObjCollisionProfileFlags Flags;
 
-        public ObjCollisionProfile()
-        {
-        }
-
         public ObjCollisionProfile(uint id, Vector3 velocity, bool missile, bool contact, bool myContact)
         {
+            this = default;
+
             Id = id;
             Velocity = velocity;
 

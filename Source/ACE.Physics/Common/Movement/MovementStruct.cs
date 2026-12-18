@@ -23,7 +23,7 @@ namespace ACE.Physics.Common
             Type = type;
         }
 
-        public MovementStruct(MovementType type, uint motion, MovementParameters movementParams)
+        public MovementStruct(MovementType type, uint motion, in MovementParameters movementParams)
         {
             this = default;
             Type = type;

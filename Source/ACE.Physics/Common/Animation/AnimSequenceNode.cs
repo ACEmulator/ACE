@@ -7,7 +7,7 @@ namespace ACE.Physics.Common
     /// <summary>
     /// An animation in a <see cref="Sequence"/>: the frames of it to play, and how fast.
     /// </summary>
-    public sealed class AnimSequenceNode
+    public struct AnimSequenceNode
     {
         /// <summary>
         /// The dat's own object. An animation that the portal dat does not have has no frames, and 0 for its id.
@@ -49,7 +49,7 @@ namespace ACE.Physics.Common
         /// <summary>
         /// The frame number at which the animation starts: just under the end of the high frame when it plays backwards.
         /// </summary>
-        public float GetStartingFrame()
+        public readonly float GetStartingFrame()
         {
             if (Framerate >= 0.0f)
                 return LowFrame;
@@ -57,7 +57,7 @@ namespace ACE.Physics.Common
                 return HighFrame + 1 - PhysicsGlobals.Epsilon;
         }
 
-        public float GetEndingFrame()
+        public readonly float GetEndingFrame()
         {
             if (Framerate >= 0.0f)
                 return HighFrame + 1 - PhysicsGlobals.Epsilon;
@@ -68,7 +68,7 @@ namespace ACE.Physics.Common
         /// <summary>
         /// The parts in a frame, or null for a frame that the animation does not have.
         /// </summary>
-        public AnimationFrame GetPartFrame(int frameIdx)
+        public readonly AnimationFrame GetPartFrame(int frameIdx)
         {
             if (frameIdx < 0 || frameIdx >= Anim.NumFrames)
                 return null;
@@ -79,7 +79,7 @@ namespace ACE.Physics.Common
         /// <summary>
         /// How the object moves in a frame. A frame that the animation does not have moves nothing.
         /// </summary>
-        public WorldFrame GetPosFrame(int frameIdx)
+        public readonly WorldFrame GetPosFrame(int frameIdx)
         {
             if (frameIdx < 0 || frameIdx >= Anim.PosFrames.Count)
                 return WorldFrame.Identity;

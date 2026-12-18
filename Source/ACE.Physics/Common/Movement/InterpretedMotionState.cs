@@ -25,7 +25,7 @@ namespace ACE.Physics.Common
             Actions.Add(new ActionNode(action, speed, stamp, autonomous));
         }
 
-        public void ApplyMotion(uint motion, MovementParameters movementParams)
+        public void ApplyMotion(uint motion, in MovementParameters movementParams)
         {
             switch (motion)
             {

@@ -49,7 +49,7 @@ namespace ACE.Physics.Common
             ClearTarget();
         }
 
-        public void HandleUpdateTarget(TargetInfo targetInfo)
+        public void HandleUpdateTarget(in TargetInfo targetInfo)
         {
             if (targetInfo.ObjectId != TargetId)
                 return;

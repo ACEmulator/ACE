@@ -164,11 +164,11 @@ namespace ACE.Physics.Common
 
         public void RecalcCrossCells()
         {
-            if (PartArray == null)
+            // retail: without a cell id it stops here, unless it is a particle emitter being examined, which the library does not have
+            if (PartArray == null || Position.Cell == 0)
                 return;
 
-            if (Position.Cell != 0)
-                CalcCrossCells();
+            CalcCrossCells();
 
             if (Children != null)
             {

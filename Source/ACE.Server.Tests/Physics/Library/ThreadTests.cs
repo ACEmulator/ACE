@@ -43,7 +43,12 @@ namespace ACE.Server.Tests.Physics.Library
 
             public override bool IsMonster => Monster;
 
-            public override void DoCollision(ObjCollisionProfile profile, PhysicsObj target)
+            public override void DoCollision(in ObjCollisionProfile profile, PhysicsObj target)
+            {
+                Events.Add($"hit {target.Id:X8}");
+            }
+
+            public override void DoCollision(in AtkCollisionProfile profile, PhysicsObj target)
             {
                 Events.Add($"hit {target.Id:X8}");
             }

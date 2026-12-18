@@ -66,7 +66,7 @@ namespace ACE.Physics.Common
                     AnimationCounter -= entry.NumAnims;
 
                     if (PendingAnimations.First != null)
-                        PendingAnimations.RemoveFirst();
+                        NodePool<AnimNode>.Remove(PendingAnimations, PendingAnimations.First);
 
                     PhysicsObj.WeenieObj.OnMotionDone(motionId, success);
 
@@ -98,8 +98,9 @@ namespace ACE.Physics.Common
 
                 PhysicsObj.MotionDone(motionId, true);
 
+                // the head as it is now, as in the retail client: telling of the motion can change the queue
                 if (PendingAnimations.First != null)
-                    PendingAnimations.Remove(pendingAnimation);
+                    NodePool<AnimNode>.Remove(PendingAnimations, PendingAnimations.First);
 
                 PhysicsObj.WeenieObj.OnMotionDone(motionId, true);
             }
@@ -199,7 +200,7 @@ namespace ACE.Physics.Common
 
         private void AddToQueue(uint motion, uint numAnims, Sequence sequence)
         {
-            PendingAnimations.AddLast(new AnimNode(motion, numAnims));
+            NodePool<AnimNode>.AddLast(PendingAnimations, new AnimNode(motion, numAnims));
             RemoveRedundantLinks(sequence);
         }
 
@@ -282,7 +283,7 @@ namespace ACE.Physics.Common
                     return;
 
                 totalAnims += entry.Value.NumAnims;
-                entry.Value.NumAnims = 0;
+                entry.ValueRef.NumAnims = 0;
                 entry = entry.Previous;
             }
 

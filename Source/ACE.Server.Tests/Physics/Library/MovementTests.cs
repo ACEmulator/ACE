@@ -387,7 +387,17 @@ namespace ACE.Server.Tests.Physics.Library
                 return true;
             }
 
-            public override void DoCollision(ObjCollisionProfile profile, PhysicsObj target)
+            public override void DoCollision(in ObjCollisionProfile profile, PhysicsObj target)
+            {
+                Hit(target);
+            }
+
+            public override void DoCollision(in AtkCollisionProfile profile, PhysicsObj target)
+            {
+                Hit(target);
+            }
+
+            private void Hit(PhysicsObj target)
             {
                 // the server's host object drops a collision of an object with itself
                 if (target.Id != id)

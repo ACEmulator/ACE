@@ -35,7 +35,7 @@ namespace ACE.Physics.Common
             MotionInterpreter.HandleExitWorld();
         }
 
-        public void HandleUpdateTarget(TargetInfo targetInfo)
+        public void HandleUpdateTarget(in TargetInfo targetInfo)
         {
             MoveToManager.HandleUpdateTarget(targetInfo);
         }

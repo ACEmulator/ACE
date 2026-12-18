@@ -3,9 +3,10 @@ using ACE.Entity.Enum;
 namespace ACE.Physics.Common
 {
     /// <summary>
-    /// How a motion or a move to a place is to be made.
+    /// How a motion or a move to a place is to be made.<para />
+    /// <c>new MovementParameters()</c> sets the defaults. <c>default</c> has none: no flag is set and every value is 0.
     /// </summary>
-    public sealed class MovementParameters
+    public struct MovementParameters
     {
         public const float DefaultDistanceToObject = 0.6f;
         public const float DefaultFailDistance = float.MaxValue;
@@ -49,35 +50,26 @@ namespace ACE.Physics.Common
             HoldKeyToApply = HoldKey.Invalid;
         }
 
-        /// <param name="onlyBits">Whether only the flags are taken over. The distances, the speed and the rest are then all 0.</param>
-        public MovementParameters(MovementParameters other, bool onlyBits = false)
-        {
-            Flags = other.Flags;
+        public bool CanWalk { readonly get => Has(MovementParams.CanWalk); set => Set(MovementParams.CanWalk, value); }
+        public bool CanRun { readonly get => Has(MovementParams.CanRun); set => Set(MovementParams.CanRun, value); }
+        public bool CanSidestep { readonly get => Has(MovementParams.CanSideStep); set => Set(MovementParams.CanSideStep, value); }
+        public bool CanWalkBackwards { readonly get => Has(MovementParams.CanWalkBackwards); set => Set(MovementParams.CanWalkBackwards, value); }
+        public bool CanCharge { readonly get => Has(MovementParams.CanCharge); set => Set(MovementParams.CanCharge, value); }
+        public bool FailWalk { readonly get => Has(MovementParams.FailWalk); set => Set(MovementParams.FailWalk, value); }
+        public bool UseFinalHeading { readonly get => Has(MovementParams.UseFinalHeading); set => Set(MovementParams.UseFinalHeading, value); }
+        public bool Sticky { readonly get => Has(MovementParams.Sticky); set => Set(MovementParams.Sticky, value); }
+        public bool MoveAway { readonly get => Has(MovementParams.MoveAway); set => Set(MovementParams.MoveAway, value); }
+        public bool MoveTowards { readonly get => Has(MovementParams.MoveTowards); set => Set(MovementParams.MoveTowards, value); }
+        public bool UseSpheres { readonly get => Has(MovementParams.UseSpheres); set => Set(MovementParams.UseSpheres, value); }
+        public bool SetHoldKey { readonly get => Has(MovementParams.SetHoldKey); set => Set(MovementParams.SetHoldKey, value); }
+        public bool Autonomous { readonly get => Has(MovementParams.Autonomous); set => Set(MovementParams.Autonomous, value); }
+        public bool ModifyRawState { readonly get => Has(MovementParams.ModifyRawState); set => Set(MovementParams.ModifyRawState, value); }
+        public bool ModifyInterpretedState { readonly get => Has(MovementParams.ModifyInterpretedState); set => Set(MovementParams.ModifyInterpretedState, value); }
+        public bool CancelMoveTo { readonly get => Has(MovementParams.CancelMoveTo); set => Set(MovementParams.CancelMoveTo, value); }
+        public bool StopCompletely { readonly get => Has(MovementParams.StopCompletely); set => Set(MovementParams.StopCompletely, value); }
+        public bool DisableJumpDuringLink { readonly get => Has(MovementParams.DisableJumpDuringLink); set => Set(MovementParams.DisableJumpDuringLink, value); }
 
-            if (!onlyBits)
-                CopyNonFlag(other);
-        }
-
-        public bool CanWalk { get => Has(MovementParams.CanWalk); set => Set(MovementParams.CanWalk, value); }
-        public bool CanRun { get => Has(MovementParams.CanRun); set => Set(MovementParams.CanRun, value); }
-        public bool CanSidestep { get => Has(MovementParams.CanSideStep); set => Set(MovementParams.CanSideStep, value); }
-        public bool CanWalkBackwards { get => Has(MovementParams.CanWalkBackwards); set => Set(MovementParams.CanWalkBackwards, value); }
-        public bool CanCharge { get => Has(MovementParams.CanCharge); set => Set(MovementParams.CanCharge, value); }
-        public bool FailWalk { get => Has(MovementParams.FailWalk); set => Set(MovementParams.FailWalk, value); }
-        public bool UseFinalHeading { get => Has(MovementParams.UseFinalHeading); set => Set(MovementParams.UseFinalHeading, value); }
-        public bool Sticky { get => Has(MovementParams.Sticky); set => Set(MovementParams.Sticky, value); }
-        public bool MoveAway { get => Has(MovementParams.MoveAway); set => Set(MovementParams.MoveAway, value); }
-        public bool MoveTowards { get => Has(MovementParams.MoveTowards); set => Set(MovementParams.MoveTowards, value); }
-        public bool UseSpheres { get => Has(MovementParams.UseSpheres); set => Set(MovementParams.UseSpheres, value); }
-        public bool SetHoldKey { get => Has(MovementParams.SetHoldKey); set => Set(MovementParams.SetHoldKey, value); }
-        public bool Autonomous { get => Has(MovementParams.Autonomous); set => Set(MovementParams.Autonomous, value); }
-        public bool ModifyRawState { get => Has(MovementParams.ModifyRawState); set => Set(MovementParams.ModifyRawState, value); }
-        public bool ModifyInterpretedState { get => Has(MovementParams.ModifyInterpretedState); set => Set(MovementParams.ModifyInterpretedState, value); }
-        public bool CancelMoveTo { get => Has(MovementParams.CancelMoveTo); set => Set(MovementParams.CancelMoveTo, value); }
-        public bool StopCompletely { get => Has(MovementParams.StopCompletely); set => Set(MovementParams.StopCompletely, value); }
-        public bool DisableJumpDuringLink { get => Has(MovementParams.DisableJumpDuringLink); set => Set(MovementParams.DisableJumpDuringLink, value); }
-
-        private bool Has(MovementParams flag)
+        private readonly bool Has(MovementParams flag)
         {
             return (Flags & flag) != 0;
         }
@@ -94,7 +86,7 @@ namespace ACE.Physics.Common
         /// Takes over what a motion needs. The fail-walk, final-heading, sticky, move-away, autonomous and no-jump flags stay as they are here,
         /// and so do the desired heading, the context and the action stamp.
         /// </summary>
-        public void CopySome(MovementParameters other)
+        public void CopySome(in MovementParameters other)
         {
             Flags = (Flags & ~SomeFlags) | (other.Flags & SomeFlags);
 
@@ -106,24 +98,11 @@ namespace ACE.Physics.Common
             HoldKeyToApply = other.HoldKeyToApply;
         }
 
-        public void CopyNonFlag(MovementParameters other)
-        {
-            DistanceToObject = other.DistanceToObject;
-            FailDistance = other.FailDistance;
-            DesiredHeading = other.DesiredHeading;
-            MinDistance = other.MinDistance;
-            Speed = other.Speed;
-            WalkRunThreshold = other.WalkRunThreshold;
-            ContextId = other.ContextId;
-            HoldKeyToApply = other.HoldKeyToApply;
-            ActionStamp = other.ActionStamp;
-        }
-
         /// <summary>
         /// The motion that brings an object at this distance where it is wanted: a walk forwards or backwards, or 0 when it is there.
         /// </summary>
         /// <param name="movingAway">Left as it is when no motion is needed.</param>
-        public void GetCommand(float dist, float heading, ref uint motion, ref HoldKey holdKey, ref bool movingAway)
+        public readonly void GetCommand(float dist, float heading, ref uint motion, ref HoldKey holdKey, ref bool movingAway)
         {
             if (MoveTowards || !MoveAway)
             {
@@ -176,7 +155,7 @@ namespace ACE.Physics.Common
             }
         }
 
-        public void TowardsAndAway(float dist, float heading, ref uint command, ref bool movingAway)
+        public readonly void TowardsAndAway(float dist, float heading, ref uint command, ref bool movingAway)
         {
             if (dist > DistanceToObject)
             {

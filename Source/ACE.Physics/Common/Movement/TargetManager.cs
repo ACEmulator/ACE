@@ -15,7 +15,12 @@ namespace ACE.Physics.Common
         public readonly PhysicsObj PhysicsObj;
 
         /// <summary>
-        /// The object watched, or null.
+        /// Whether an object is watched.
+        /// </summary>
+        public bool HasTarget;
+
+        /// <summary>
+        /// The object watched. It holds nothing without one.
         /// </summary>
         public TargetInfo TargetInfo;
 
@@ -43,16 +48,14 @@ namespace ACE.Physics.Common
 
             if (objectId == 0)
             {
-                var failedTargetInfo = new TargetInfo();
-
-                failedTargetInfo.ContextId = contextId;
-                failedTargetInfo.Status = TargetStatus.TimedOut;
+                var failedTargetInfo = new TargetInfo { ContextId = contextId, Status = TargetStatus.TimedOut };
 
                 PhysicsObj.HandleUpdateTarget(failedTargetInfo);
                 return;
             }
 
             TargetInfo = new TargetInfo(contextId, objectId, radius, quantum, Now);
+            HasTarget = true;
 
             var target = PhysicsObj.World.GetObject(objectId);
 
@@ -62,7 +65,7 @@ namespace ACE.Physics.Common
 
         public void SetTargetQuantum(double quantum)
         {
-            if (TargetInfo == null)
+            if (!HasTarget)
                 return;
 
             TargetInfo.Quantum = quantum;
@@ -83,11 +86,11 @@ namespace ACE.Physics.Common
             if (Now - LastUpdateTime < 0.5f)
                 return;
 
-            if (TargetInfo != null && TargetInfo.Status == TargetStatus.Undefined && TargetInfo.LastUpdateTime + 10.0f < Now)
+            if (HasTarget && TargetInfo.Status == TargetStatus.Undefined && TargetInfo.LastUpdateTime + 10.0f < Now)
             {
                 TargetInfo.Status = TargetStatus.TimedOut;
 
-                PhysicsObj.HandleUpdateTarget(new TargetInfo(TargetInfo));
+                TellOfTarget();
             }
 
             if (VoyeurTable != null && VoyeurTable.Count > 0)
@@ -148,7 +151,7 @@ namespace ACE.Physics.Common
 
         public void ClearTarget()
         {
-            if (TargetInfo == null)
+            if (!HasTarget)
                 return;
 
             var target = PhysicsObj.World.GetObject(TargetInfo.ObjectId);
@@ -156,7 +159,16 @@ namespace ACE.Physics.Common
             if (target != null)
                 target.RemoveVoyeur(PhysicsObj.Id);
 
-            TargetInfo = null;
+            HasTarget = false;
+            TargetInfo = default;
+        }
+
+        // The managers are told with a copy: what they do may clear the target, or set another.
+        private void TellOfTarget()
+        {
+            var told = TargetInfo;
+
+            PhysicsObj.HandleUpdateTarget(told);
         }
 
         /// <summary>
@@ -178,12 +190,12 @@ namespace ACE.Physics.Common
         /// <summary>
         /// The watched object tells where it is.
         /// </summary>
-        public void ReceiveUpdate(TargetInfo update)
+        public void ReceiveUpdate(in TargetInfo update)
         {
-            if (TargetInfo == null || TargetInfo.ObjectId != update.ObjectId)
+            if (!HasTarget || TargetInfo.ObjectId != update.ObjectId)
                 return;
 
-            TargetInfo = new TargetInfo(update);
+            TargetInfo = update;
 
             TargetInfo.LastUpdateTime = Now;
             TargetInfo.InterpolatedHeading = PhysicsObj.Position.GetOffset(TargetInfo.InterpolatedPosition);
@@ -191,7 +203,7 @@ namespace ACE.Physics.Common
             if (VectorExtensions.NormalizeCheckSmall(ref TargetInfo.InterpolatedHeading))
                 TargetInfo.InterpolatedHeading = Vector3.UnitZ;
 
-            PhysicsObj.HandleUpdateTarget(TargetInfo);
+            TellOfTarget();
 
             if (update.Status == TargetStatus.ExitWorld)
                 ClearTarget();

@@ -190,7 +190,7 @@ namespace ACE.Physics.Common
         /// </summary>
         /// <param name="lastKnown">Where the server has the other object: the object goes there when this world does not hold the other.</param>
         /// <param name="runRate">The object's run rate, which the server sends with a move.</param>
-        public void ApplyMoveToObject(uint style, uint objectId, in WorldPosition lastKnown, MovementParameters movementParams, float runRate)
+        public void ApplyMoveToObject(uint style, uint objectId, in WorldPosition lastKnown, in MovementParameters movementParams, float runRate)
         {
             // retail: MovementManager::unpack_movement, movement type 6
             var manager = BeginServerMovement(style);
@@ -208,7 +208,7 @@ namespace ACE.Physics.Common
         /// <summary>
         /// The server says that the object goes to a place.
         /// </summary>
-        public void ApplyMoveToPosition(uint style, in WorldPosition pos, MovementParameters movementParams, float runRate)
+        public void ApplyMoveToPosition(uint style, in WorldPosition pos, in MovementParameters movementParams, float runRate)
         {
             // retail: MovementManager::unpack_movement, movement type 7
             var manager = BeginServerMovement(style);
@@ -221,7 +221,7 @@ namespace ACE.Physics.Common
         /// The server says that the object turns to another object.
         /// </summary>
         /// <param name="heading">The heading the server gives: the object turns to it when this world does not hold the other.</param>
-        public void ApplyTurnToObject(uint style, uint objectId, float heading, MovementParameters movementParams)
+        public void ApplyTurnToObject(uint style, uint objectId, float heading, in MovementParameters movementParams)
         {
             // retail: MovementManager::unpack_movement, movement type 8
             var manager = BeginServerMovement(style);
@@ -234,15 +234,17 @@ namespace ACE.Physics.Common
                 return;
             }
 
-            movementParams.DesiredHeading = heading;
+            var toHeading = movementParams;
 
-            manager.MoveToManager.TurnToHeading(movementParams);
+            toHeading.DesiredHeading = heading;
+
+            manager.MoveToManager.TurnToHeading(toHeading);
         }
 
         /// <summary>
         /// The server says that the object turns to a heading.
         /// </summary>
-        public void ApplyTurnToHeading(uint style, MovementParameters movementParams)
+        public void ApplyTurnToHeading(uint style, in MovementParameters movementParams)
         {
             // retail: MovementManager::unpack_movement, movement type 9
             var manager = BeginServerMovement(style);

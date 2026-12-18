@@ -49,7 +49,7 @@ namespace ACE.Physics.Common
             WeenieObj = weenie;
         }
 
-        public WeenieError DoInterpretedMotion(uint motion, MovementParameters movementParams)
+        public WeenieError DoInterpretedMotion(uint motion, in MovementParameters movementParams)
         {
             var result = WeenieError.None;
 
@@ -107,7 +107,7 @@ namespace ACE.Physics.Common
             return result;
         }
 
-        public WeenieError DoMotion(uint motion, MovementParameters movementParams)
+        public WeenieError DoMotion(uint motion, in MovementParameters movementParams)
         {
             var currentParams = new MovementParameters();
 
@@ -328,7 +328,7 @@ namespace ACE.Physics.Common
             return WeenieError.None;
         }
 
-        public WeenieError StopInterpretedMotion(uint motion, MovementParameters movementParams)
+        public WeenieError StopInterpretedMotion(uint motion, in MovementParameters movementParams)
         {
             var result = WeenieError.None;
 
@@ -364,7 +364,7 @@ namespace ACE.Physics.Common
             return result;
         }
 
-        public WeenieError StopMotion(uint motion, MovementParameters movementParams)
+        public WeenieError StopMotion(uint motion, in MovementParameters movementParams)
         {
             if (movementParams.CancelMoveTo)
                 PhysicsObj.CancelMoveTo();

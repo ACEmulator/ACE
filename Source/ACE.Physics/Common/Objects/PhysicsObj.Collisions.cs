@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -10,6 +11,9 @@ namespace ACE.Physics.Common
     {
         // the objects this one touches, by id. Null while it never touched one.
         private Dictionary<uint, CollisionRecord> collisionTable;
+
+        [ThreadStatic]
+        private static List<uint> endsScratch;
 
         /// <summary>
         /// The objects this one touches, by id. Null while it never touched one.
@@ -382,27 +386,31 @@ namespace ACE.Physics.Common
             if (collisionTable == null || collisionTable.Count == 0)
                 return;
 
-            // most calls end no collision
-            List<uint> ends = null;
+            // The list is taken for the call: telling of an end can come back here for another object.
+            var ends = endsScratch ?? new List<uint>();
+
+            endsScratch = null;
 
             foreach (var kvp in collisionTable)
             {
                 var deltaTime = World.CurrentTime - kvp.Value.TouchedTime;
 
                 if (deltaTime > 1.0f || kvp.Value.Ethereal && deltaTime > 0.0f || forceEnd)
-                {
-                    ends ??= new List<uint>();
                     ends.Add(kvp.Key);
-                }
             }
 
-            if (ends == null)
-                return;
-
-            foreach (var end in ends)
+            try
             {
-                collisionTable.Remove(end);
-                ReportObjectCollisionEnd(end);
+                foreach (var end in ends)
+                {
+                    collisionTable.Remove(end);
+                    ReportObjectCollisionEnd(end);
+                }
+            }
+            finally
+            {
+                ends.Clear();
+                endsScratch = ends;
             }
         }
 
@@ -456,9 +464,7 @@ namespace ACE.Physics.Common
             {
                 if ((State & PhysicsState.ReportCollisions) != 0 && HasWeenie)
                 {
-                    var profile = BuildCollisionProfile(obj, prevHasContact, velocityCollide);
-
-                    WeenieObj.DoCollision(profile, obj);
+                    TellOfCollision(obj, prevHasContact, velocityCollide, obj);
                     collided = true;
                 }
 
@@ -468,10 +474,8 @@ namespace ACE.Physics.Common
 
             if ((obj.State & PhysicsState.ReportCollisions) != 0 && (State & PhysicsState.IgnoreCollisions) == 0 && obj.HasWeenie)
             {
-                var profile = obj.BuildCollisionProfile(this, (obj.TransientState & TransientStateFlags.Contact) != 0, velocityCollide);
-
                 // the other object is told that it hit itself, as it is today; a host that ignores a collision of an object with itself drops this
-                obj.WeenieObj.DoCollision(profile, obj);
+                obj.TellOfCollision(this, (obj.TransientState & TransientStateFlags.Contact) != 0, velocityCollide, obj);
                 collided = true;
             }
 
@@ -492,19 +496,23 @@ namespace ACE.Physics.Common
                 collision.WeenieObj.DoCollisionEnd(Id);
         }
 
-        private ObjCollisionProfile BuildCollisionProfile(PhysicsObj obj, bool amIInContact, Vector3 velocityCollide)
+        /// <summary>
+        /// Tells the host what this object has run into: a missile where it struck, any other object what it met.
+        /// </summary>
+        /// <param name="target">The object the host is told was hit.</param>
+        private void TellOfCollision(PhysicsObj obj, bool amIInContact, Vector3 velocityCollide, PhysicsObj target)
         {
             if ((State & PhysicsState.Missile) != 0)
-                return new AtkCollisionProfile(obj.Id, -1, obj.Position.DetermineQuadrant(obj.GetHeight(), Position));
-
-            if (!HasWeenie)
-                return null;
+            {
+                WeenieObj.DoCollision(new AtkCollisionProfile(obj.Id, -1, obj.Position.DetermineQuadrant(obj.GetHeight(), Position)), target);
+                return;
+            }
 
             var profile = new ObjCollisionProfile(obj.Id, velocityCollide, (obj.State & PhysicsState.Missile) != 0, (obj.TransientState & TransientStateFlags.Contact) != 0, amIInContact);
 
-            WeenieObj.InqCollisionProfile(profile);
+            WeenieObj.InqCollisionProfile(ref profile);
 
-            return profile;
+            WeenieObj.DoCollision(profile, target);
         }
     }
 }

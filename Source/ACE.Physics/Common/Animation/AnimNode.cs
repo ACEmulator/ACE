@@ -3,7 +3,7 @@ namespace ACE.Physics.Common
     /// <summary>
     /// A motion that a <see cref="MotionTableManager"/> waits for: it is done when this many of the sequence's animations have ended.
     /// </summary>
-    public sealed class AnimNode
+    public struct AnimNode
     {
         public readonly uint Motion;
 

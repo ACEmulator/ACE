@@ -83,7 +83,7 @@ namespace ACE.Physics.Common
             PositionManager.ConstrainTo(pos, startDistance, maxDistance);
         }
 
-        public WeenieError DoInterpretedMotion(uint motion, MovementParameters movementParams)
+        public WeenieError DoInterpretedMotion(uint motion, in MovementParameters movementParams)
         {
             if (PartArray == null)
                 return WeenieError.GeneralMovementFailure;
@@ -94,7 +94,7 @@ namespace ACE.Physics.Common
         /// <summary>
         /// Starts a motion as its player asked for it.
         /// </summary>
-        public WeenieError DoMotion(uint motion, MovementParameters movementParams)
+        public WeenieError DoMotion(uint motion, in MovementParameters movementParams)
         {
             LastMoveWasAutonomous = true;
 
@@ -107,7 +107,7 @@ namespace ACE.Physics.Common
         /// <summary>
         /// The object watched has told where it is, or is gone.
         /// </summary>
-        public void HandleUpdateTarget(TargetInfo targetInfo)
+        public void HandleUpdateTarget(in TargetInfo targetInfo)
         {
             if (targetInfo.ContextId != 0)
                 return;
@@ -229,7 +229,7 @@ namespace ACE.Physics.Common
                 MovementManager.MotionDone(motion, success);
         }
 
-        public void MoveToObject(PhysicsObj obj, MovementParameters movementParams)
+        public void MoveToObject(PhysicsObj obj, in MovementParameters movementParams)
         {
             MakeMovementManagerForMove();
 
@@ -241,7 +241,7 @@ namespace ACE.Physics.Common
             MoveToObjectInternal(obj, parent.Id, radius, height, movementParams);
         }
 
-        private void MoveToObjectInternal(PhysicsObj obj, uint topLevelId, float objRadius, float objHeight, MovementParameters movementParams)
+        private void MoveToObjectInternal(PhysicsObj obj, uint topLevelId, float objRadius, float objHeight, in MovementParameters movementParams)
         {
             MakeMovementManagerForMove();
 
@@ -259,7 +259,7 @@ namespace ACE.Physics.Common
         /// <summary>
         /// Only for an object with a movement manager: without one this throws.
         /// </summary>
-        public void MoveToPosition(in WorldPosition pos, MovementParameters movementParams)
+        public void MoveToPosition(in WorldPosition pos, in MovementParameters movementParams)
         {
             var mvs = new MovementStruct(MovementType.MoveToPosition);
 
@@ -298,7 +298,7 @@ namespace ACE.Physics.Common
                 PositionManager.StopInterpolating();
         }
 
-        public WeenieError StopInterpretedMotion(uint motion, MovementParameters movementParams)
+        public WeenieError StopInterpretedMotion(uint motion, in MovementParameters movementParams)
         {
             if (PartArray == null)
                 return WeenieError.GeneralMovementFailure;
@@ -309,7 +309,7 @@ namespace ACE.Physics.Common
         /// <summary>
         /// Stops a motion as its player asked for it.
         /// </summary>
-        public WeenieError StopMotion(uint motion, MovementParameters movementParams, bool sendEvent)
+        public WeenieError StopMotion(uint motion, in MovementParameters movementParams, bool sendEvent)
         {
             LastMoveWasAutonomous = true;
 
@@ -319,7 +319,7 @@ namespace ACE.Physics.Common
             return MovementManager.PerformMovement(new MovementStruct(MovementType.StopRawCommand, motion, movementParams));
         }
 
-        public void TurnToHeading(MovementParameters movementParams)
+        public void TurnToHeading(in MovementParameters movementParams)
         {
             MakeMovementManagerForMove();
 
@@ -330,7 +330,7 @@ namespace ACE.Physics.Common
             MovementManager.PerformMovement(mvs);
         }
 
-        public bool TurnToObject(PhysicsObj obj, MovementParameters movementParams)
+        public bool TurnToObject(PhysicsObj obj, in MovementParameters movementParams)
         {
             if (obj == null)
                 return false;
@@ -342,7 +342,7 @@ namespace ACE.Physics.Common
             return true;
         }
 
-        private void TurnToObjectInternal(uint objectId, uint topLevelId, MovementParameters movementParams)
+        private void TurnToObjectInternal(uint objectId, uint topLevelId, in MovementParameters movementParams)
         {
             MakeMovementManagerForMove();
 
@@ -414,7 +414,7 @@ namespace ACE.Physics.Common
 
         public double GetTargetQuantum()
         {
-            if (TargetManager == null || TargetManager.TargetInfo == null)
+            if (TargetManager == null || !TargetManager.HasTarget)
                 return 0.0f;
 
             return TargetManager.TargetInfo.Quantum;
@@ -425,7 +425,7 @@ namespace ACE.Physics.Common
             return IsAnimating;
         }
 
-        public void ReceiveTargetUpdate(TargetInfo info)
+        public void ReceiveTargetUpdate(in TargetInfo info)
         {
             if (TargetManager != null)
                 TargetManager.ReceiveUpdate(info);

@@ -169,11 +169,28 @@ namespace ACE.Server.Tests.Physics.Library
 
             public override bool IsStorage => kind == Kind.Storage;
 
-            public override void DoCollision(ObjCollisionProfile profile, PhysicsObj target)
+            public override void DoCollision(in ObjCollisionProfile profile, PhysicsObj target)
             {
-                // the server's host object drops a collision of an object with itself
+                Hit(profile.Id, target);
+            }
+
+            public override void DoCollision(in AtkCollisionProfile profile, PhysicsObj target)
+            {
+                Hit(profile.Id, target);
+            }
+
+            private void Hit(uint profileId, PhysicsObj target)
+            {
+                // The server's host object drops a collision of an object with itself: the object that was run into is told so.
+                // The profile is about the other object either way.
                 if (target.Id != id)
+                {
+                    Assert.AreEqual(target.Id, profileId, "the profile is not about the object that was hit");
+
                     Events.Add($"hit {target.Id:X8}");
+                }
+                else
+                    Assert.AreNotEqual(id, profileId, "the profile of the object that was run into is about itself");
             }
 
             public override void DoCollision(EnvCollisionProfile profile)

@@ -155,9 +155,8 @@ namespace ACE.Physics.Common
         /// </summary>
         public void AppendAnimation(in AnimData animData)
         {
-            var node = new AnimSequenceNode(data.GetAnimation(animData.AnimId), animData);
+            NodePool<AnimSequenceNode>.AddLast(AnimList, new AnimSequenceNode(data.GetAnimation(animData.AnimId), animData));
 
-            AnimList.AddLast(node);
             FirstCyclic = AnimList.Last;
 
             if (CurrAnim == null)
@@ -169,7 +168,9 @@ namespace ACE.Physics.Common
 
         public void ClearAnimations()
         {
-            AnimList.Clear();
+            while (AnimList.First != null)
+                NodePool<AnimSequenceNode>.Remove(AnimList, AnimList.First);
+
             FirstCyclic = null;
             FrameNumber = 0;
             CurrAnim = null;
@@ -181,7 +182,7 @@ namespace ACE.Physics.Common
 
             while (currNode != null)
             {
-                currNode.Value.MultiplyFramerate(rate);
+                currNode.ValueRef.MultiplyFramerate(rate);
 
                 currNode = currNode.Next;
             }
@@ -199,7 +200,7 @@ namespace ACE.Physics.Common
                         FrameNumber = CurrAnim.Value.GetStartingFrame();
                 }
 
-                AnimList.Remove(FirstCyclic.Previous);
+                NodePool<AnimSequenceNode>.Remove(AnimList, FirstCyclic.Previous);
             }
         }
 
@@ -223,7 +224,7 @@ namespace ACE.Physics.Common
                 }
 
                 var next = node.Next;
-                AnimList.Remove(node);
+                NodePool<AnimSequenceNode>.Remove(AnimList, node);
                 node = next;
             }
 
@@ -249,7 +250,7 @@ namespace ACE.Physics.Common
                         FrameNumber = CurrAnim.Value.GetStartingFrame();
                 }
 
-                AnimList.Remove(FirstCyclic.Previous);
+                NodePool<AnimSequenceNode>.Remove(AnimList, FirstCyclic.Previous);
             }
         }
 
@@ -450,7 +451,7 @@ namespace ACE.Physics.Common
                 if (node == FirstCyclic)
                     break;
 
-                AnimList.Remove(node);
+                NodePool<AnimSequenceNode>.Remove(AnimList, node);
                 node = AnimList.First;
             }
         }

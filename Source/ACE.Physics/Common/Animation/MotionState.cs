@@ -47,7 +47,7 @@ namespace ACE.Physics.Common
 
         public void AddModifierNoCheck(uint modifier, float speedMod)
         {
-            Modifiers.AddFirst(new MotionEntry(modifier, speedMod));
+            NodePool<MotionEntry>.AddFirst(Modifiers, new MotionEntry(modifier, speedMod));
         }
 
         public void ClearActions()
@@ -57,7 +57,8 @@ namespace ACE.Physics.Common
 
         public void ClearModifiers()
         {
-            Modifiers.Clear();
+            while (Modifiers.First != null)
+                NodePool<MotionEntry>.Remove(Modifiers, Modifiers.First);
         }
 
         public void RemoveActionHead()
@@ -71,7 +72,7 @@ namespace ACE.Physics.Common
             if (modifier == null)
                 return;
 
-            Modifiers.Remove(modifier);
+            NodePool<MotionEntry>.Remove(Modifiers, modifier);
         }
     }
 }

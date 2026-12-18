@@ -211,14 +211,21 @@ namespace ACE.Physics.Common
         /// <summary>
         /// Fills in what the object is, for the object that has run into it.
         /// </summary>
-        public virtual void InqCollisionProfile(ObjCollisionProfile profile)
+        public virtual void InqCollisionProfile(ref ObjCollisionProfile profile)
         {
         }
 
         /// <summary>
         /// Called when the object has hit another object.
         /// </summary>
-        public virtual void DoCollision(ObjCollisionProfile profile, PhysicsObj target)
+        public virtual void DoCollision(in ObjCollisionProfile profile, PhysicsObj target)
+        {
+        }
+
+        /// <summary>
+        /// Called when the object, a missile, has hit another object.
+        /// </summary>
+        public virtual void DoCollision(in AtkCollisionProfile profile, PhysicsObj target)
         {
         }
 

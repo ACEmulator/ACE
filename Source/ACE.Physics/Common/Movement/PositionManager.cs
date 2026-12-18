@@ -43,7 +43,7 @@ namespace ACE.Physics.Common
             return StickyManager == null ? 0 : StickyManager.TargetId;
         }
 
-        public void HandleUpdateTarget(TargetInfo targetInfo)
+        public void HandleUpdateTarget(in TargetInfo targetInfo)
         {
             if (StickyManager != null)
                 StickyManager.HandleUpdateTarget(targetInfo);

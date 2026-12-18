@@ -249,9 +249,9 @@ namespace ACE.Server.Tests.Physics.Library
             var manager = actual.TargetManager;
 
             SameBits.Assert(oldManager.LastUpdateTime, manager.LastUpdateTime, what + " targets last update");
-            SameBits.Assert(oldManager.TargetInfo == null, manager.TargetInfo == null, what + " watches nothing");
+            SameBits.Assert(oldManager.TargetInfo == null, !manager.HasTarget, what + " watches nothing");
 
-            if (manager.TargetInfo != null)
+            if (manager.HasTarget)
             {
                 var oldInfo = oldManager.TargetInfo;
                 var info = manager.TargetInfo;

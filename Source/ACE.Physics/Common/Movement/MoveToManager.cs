@@ -131,7 +131,7 @@ namespace ACE.Physics.Common
         /// <summary>
         /// Starts to watch the object. The plan is made when its place is first told (<see cref="HandleUpdateTarget"/>).
         /// </summary>
-        public void MoveToObject(uint objectId, uint topLevelId, float radius, float height, MovementParameters movementParams)
+        public void MoveToObject(uint objectId, uint topLevelId, float radius, float height, in MovementParameters movementParams)
         {
             PhysicsObj.StopCompletely(false);
 
@@ -143,7 +143,7 @@ namespace ACE.Physics.Common
             MovementType = MovementType.MoveToObject;
             TopLevelObjectId = topLevelId;
 
-            MovementParams = new MovementParameters(movementParams);
+            MovementParams = movementParams;
 
             Initialized = false;
 
@@ -200,7 +200,7 @@ namespace ACE.Physics.Common
             BeginNextNode();
         }
 
-        public void MoveToPosition(in WorldPosition position, MovementParameters movementParams)
+        public void MoveToPosition(in WorldPosition position, in MovementParameters movementParams)
         {
             PhysicsObj.StopCompletely(false);
 
@@ -239,13 +239,13 @@ namespace ACE.Physics.Common
 
             MovementType = MovementType.MoveToPosition;
 
-            MovementParams = new MovementParameters(movementParams);
+            MovementParams = movementParams;
             MovementParams.Sticky = false;
 
             BeginNextNode();
         }
 
-        public void TurnToObject(uint objectId, uint topLevelId, MovementParameters movementParams)
+        public void TurnToObject(uint objectId, uint topLevelId, in MovementParameters movementParams)
         {
             if (movementParams.StopCompletely)
                 PhysicsObj.StopCompletely(false);
@@ -257,7 +257,7 @@ namespace ACE.Physics.Common
 
             TopLevelObjectId = topLevelId;
 
-            MovementParams = new MovementParameters(movementParams);
+            MovementParams = movementParams;
 
             if (PhysicsObj.Id != topLevelId)
             {
@@ -289,12 +289,12 @@ namespace ACE.Physics.Common
             BeginNextNode();
         }
 
-        public void TurnToHeading(MovementParameters movementParams)
+        public void TurnToHeading(in MovementParameters movementParams)
         {
             if (movementParams.StopCompletely)
                 PhysicsObj.StopCompletely(false);
 
-            MovementParams = new MovementParameters(movementParams);
+            MovementParams = movementParams;
             MovementParams.Sticky = false;
 
             SoughtPosition.Frame.SetHeading(movementParams.DesiredHeading);
@@ -379,7 +379,7 @@ namespace ACE.Physics.Common
             movementParams.CancelMoveTo = false;
             movementParams.Speed = MovementParams.Speed;
 
-            var result = DoMotion(motion, movementParams);
+            var result = DoMotion(motion, ref movementParams);
 
             if (result != WeenieError.None)
             {
@@ -403,9 +403,8 @@ namespace ACE.Physics.Common
         {
             var curPos = PhysicsObj.Position;
 
-            // Made when this call first starts or stops a motion, which most calls do not do.
-            // It stays one object for the call: starting and stopping a motion write its speed.
-            MovementParameters movementParams = null;
+            // one for the whole call: starting and stopping a motion write its speed
+            var movementParams = CreateMotionParams();
 
             if (!PhysicsObj.IsAnimating)
             {
@@ -428,9 +427,7 @@ namespace ACE.Physics.Common
 
                     if (motionId != AuxCommand)
                     {
-                        movementParams ??= CreateMotionParams();
-
-                        DoMotion(motionId, movementParams);
+                        DoMotion(motionId, ref movementParams);
 
                         AuxCommand = motionId;
                     }
@@ -441,11 +438,11 @@ namespace ACE.Physics.Common
                     if (PhysicsObj.World.IsServer)
                         PhysicsObj.SetHeading(heading, true);
 
-                    StopAuxCommand(movementParams ??= CreateMotionParams());
+                    StopAuxCommand(ref movementParams);
                 }
             }
             else if (AuxCommand != 0)
-                StopAuxCommand(movementParams ??= CreateMotionParams());
+                StopAuxCommand(ref movementParams);
 
             var dist = GetCurrentDistance();
 
@@ -474,13 +471,11 @@ namespace ACE.Physics.Common
                 {
                     PendingActions.RemoveAt(0);
 
-                    movementParams ??= CreateMotionParams();
-
-                    StopMotion(CurrentCommand, movementParams);
+                    StopMotion(CurrentCommand, ref movementParams);
 
                     CurrentCommand = 0;
 
-                    StopAuxCommand(movementParams);
+                    StopAuxCommand(ref movementParams);
 
                     BeginNextNode();
                 }
@@ -557,7 +552,7 @@ namespace ACE.Physics.Common
             movementParams.Speed = MovementParams.Speed;
             movementParams.HoldKeyToApply = MovementParams.HoldKeyToApply;
 
-            var result = DoMotion(motionId, movementParams);
+            var result = DoMotion(motionId, ref movementParams);
 
             if (result != WeenieError.None)
             {
@@ -593,7 +588,7 @@ namespace ACE.Physics.Common
                 movementParams.CancelMoveTo = false;
                 movementParams.HoldKeyToApply = MovementParams.HoldKeyToApply;
 
-                StopMotion(CurrentCommand, movementParams);
+                StopMotion(CurrentCommand, ref movementParams);
 
                 CurrentCommand = 0;
 
@@ -620,7 +615,7 @@ namespace ACE.Physics.Common
         /// <summary>
         /// The object that is watched has moved, or is gone.
         /// </summary>
-        public void HandleUpdateTarget(TargetInfo targetInfo)
+        public void HandleUpdateTarget(in TargetInfo targetInfo)
         {
             if (TopLevelObjectId != targetInfo.ObjectId)
                 return;
@@ -710,10 +705,10 @@ namespace ACE.Physics.Common
             movementParams.CancelMoveTo = false;
 
             if (CurrentCommand != 0)
-                StopMotion(CurrentCommand, movementParams);
+                StopMotion(CurrentCommand, ref movementParams);
 
             if (AuxCommand != 0)
-                StopMotion(AuxCommand, movementParams);
+                StopMotion(AuxCommand, ref movementParams);
 
             if (TopLevelObjectId != 0 && MovementType != MovementType.Invalid)
                 PhysicsObj.ClearTarget();
@@ -789,7 +784,7 @@ namespace ACE.Physics.Common
             }
         }
 
-        private WeenieError DoMotion(uint motion, MovementParameters movementParams)
+        private WeenieError DoMotion(uint motion, ref MovementParameters movementParams)
         {
             var minterp = PhysicsObj.GetMotionInterp();
 
@@ -798,7 +793,7 @@ namespace ACE.Physics.Common
             return minterp.DoInterpretedMotion(motion, movementParams);
         }
 
-        private WeenieError StopMotion(uint motion, MovementParameters movementParams)
+        private WeenieError StopMotion(uint motion, ref MovementParameters movementParams)
         {
             var minterp = PhysicsObj.GetMotionInterp();
 
@@ -859,11 +854,11 @@ namespace ACE.Physics.Common
             return MovementType != MovementType.Invalid;
         }
 
-        private void StopAuxCommand(MovementParameters movementParams)
+        private void StopAuxCommand(ref MovementParameters movementParams)
         {
             if (AuxCommand != 0)
             {
-                StopMotion(AuxCommand, movementParams);
+                StopMotion(AuxCommand, ref movementParams);
 
                 AuxCommand = 0;
             }
