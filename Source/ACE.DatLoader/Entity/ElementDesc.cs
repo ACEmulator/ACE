@@ -8,32 +8,72 @@ namespace ACE.DatLoader.Entity
 {
     public class ElementDesc : StateDesc
     {
-        public uint UiReadOrder;
+        public uint UiReadOrder { get; set; }
 
         // Enum names for these are in EnumMapper 0x2200001B (UIElementID)
-        public uint ElementId; 
-        public uint Type;
-        public uint BaseElement;
-        public uint BaseLayout;
-        public uint DefaultState;
+        public uint ElementId { get; set; } 
+        public uint Type { get; set; }
+        public uint BaseElement { get; set; }
+        public uint BaseLayout { get; set; }
+        public uint DefaultState { get; set; }
 
-        public uint X;
-        public uint Y;
-        public uint Width;
-        public uint Height;
-        public uint ZLevel;
-        public uint LeftEdge;
-        public uint TopEdge;
-        public uint RightEdge;
-        public uint BottomEdge;
+        public uint X { get; set; }
+        public uint Y { get; set; }
+        public uint Width { get; set; }
+        public uint Height { get; set; }
+        public uint ZLevel { get; set; }
+        public uint LeftEdge { get; set; }
+        public uint TopEdge { get; set; }
+        public uint RightEdge { get; set; }
+        public uint BottomEdge { get; set; }
 
-        public Dictionary<uint, StateDesc> States = new Dictionary<uint, StateDesc>();
-        public Dictionary<uint, ElementDesc> Children = new Dictionary<uint, ElementDesc>();
+        public Dictionary<uint, StateDesc> States { get; set; } = new Dictionary<uint, StateDesc>();
+        public byte StatesBucketSizeIndex { get; set; }
+        public Dictionary<uint, ElementDesc> Children { get; set; } = new Dictionary<uint, ElementDesc>();
+        public byte ChildrenBucketSizeIndex { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
             base.Unpack(reader);
             UnpackElementDesc(reader);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            base.Pack(writer);
+
+            writer.Write(UiReadOrder);
+            writer.Write(ElementId);
+            writer.Write(Type);
+            writer.Write(BaseElement);
+            writer.Write(BaseLayout);
+            writer.Write(DefaultState);
+
+            if ((UiIncorporationFlags & IncorporationFlags.X) != 0)
+                writer.Write(X);
+
+            if ((UiIncorporationFlags & IncorporationFlags.Y) != 0)
+                writer.Write(Y);
+
+            if ((UiIncorporationFlags & IncorporationFlags.Width) != 0)
+                writer.Write(Width);
+
+            if ((UiIncorporationFlags & IncorporationFlags.Height) != 0)
+                writer.Write(Height);
+
+            if ((UiIncorporationFlags & IncorporationFlags.ZLevel) != 0)
+                writer.Write(ZLevel);
+
+            writer.Write(LeftEdge);
+            writer.Write(TopEdge);
+            writer.Write(RightEdge);
+            writer.Write(BottomEdge);
+
+            writer.Write(StatesBucketSizeIndex);
+            States.PackSmartArray(writer);
+
+            writer.Write(ChildrenBucketSizeIndex);
+            Children.PackSmartArray(writer);
         }
 
         public void UnpackElementDesc(BinaryReader reader)
@@ -61,8 +101,8 @@ namespace ACE.DatLoader.Entity
             RightEdge = reader.ReadUInt32();
             BottomEdge = reader.ReadUInt32();
 
-            reader.ReadByte();
-            var totalObjects = reader.ReadByte();
+            StatesBucketSizeIndex = reader.ReadByte();
+            var totalObjects = reader.ReadCompressedUInt32();
             for (int i = 0; i < totalObjects; i++)
             {
                 var key = reader.ReadUInt32();
@@ -72,8 +112,8 @@ namespace ACE.DatLoader.Entity
                 States.Add(key, item);
             }
 
-            reader.ReadByte();
-            var totalChildren = reader.ReadByte();
+            ChildrenBucketSizeIndex = reader.ReadByte();
+            var totalChildren = reader.ReadCompressedUInt32();
             for (int i = 0; i < totalChildren; i++)
             {
                 var key = reader.ReadUInt32();

@@ -11,15 +11,22 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.SkillTable)]
     public class SkillTable : FileType
     {
-        internal const uint FILE_ID = 0x0E000004;
+        public const uint FILE_ID = 0x0E000004;
 
         // Key is the SkillId
-        public Dictionary<uint, SkillBase> SkillBaseHash = new Dictionary<uint, SkillBase>();
+        public Dictionary<uint, SkillBase> SkillBaseHash { get; set; } = new Dictionary<uint, SkillBase>();
+        public ushort SkillBaseHashBucketSize { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
             Id = reader.ReadUInt32();
-            SkillBaseHash.UnpackPackedHashTable(reader);
+            SkillBaseHashBucketSize = SkillBaseHash.UnpackPackedHashTable(reader);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+            SkillBaseHash.PackPackedHashTable(writer, SkillBaseHashBucketSize);
         }
 
         public void AddRetiredSkills()

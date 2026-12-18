@@ -7,7 +7,7 @@ using ACE.Entity.Enum;
 
 namespace ACE.DatLoader.Entity
 {
-    public class BSPNode : IUnpackable
+    public class BSPNode : IUnpackable, IPackable
     {
         // These constants are actually strings in the dat file
         private const uint PORT = 1347375700; // 0x504F5254
@@ -19,16 +19,16 @@ namespace ACE.DatLoader.Entity
         private const uint BPIN = 1112557902; // 0x4250494E
         private const uint BPnN = 1112567374; // 0x42506E4E
         
-        public string Type { get; protected set; }
+        public string Type { get; set; }
 
-        public Plane SplittingPlane { get; protected set; }
+        public Plane SplittingPlane { get; set; }
 
-        public BSPNode PosNode { get; protected set; }
-        public BSPNode NegNode { get; protected set; }
+        public BSPNode PosNode { get; set; }
+        public BSPNode NegNode { get; set; }
 
-        public Sphere Sphere { get; protected set; }
+        public Sphere Sphere { get; set; }
 
-        public List<ushort> InPolys { get; protected set; } // List of PolygonIds
+        public List<ushort> InPolys { get; set; } // List of PolygonIds
 
         /// <summary>
         /// You must use the Unpack(BinaryReader reader, BSPType treeType) method.
@@ -84,6 +84,47 @@ namespace ACE.DatLoader.Entity
             uint numPolys = reader.ReadUInt32();
             for (uint i = 0; i < numPolys; i++)
                 InPolys.Add(reader.ReadUInt16());
+        }
+
+        public virtual void Pack(BinaryWriter writer)
+        {
+            throw new NotSupportedException();
+        }
+
+        public virtual void Pack(BinaryWriter writer, BSPType treeType)
+        {
+            writer.Write(Encoding.ASCII.GetBytes(Type.Reverse()));
+
+            SplittingPlane.Pack(writer);
+
+            switch (Type)
+            {
+                case "BPnn":
+                case "BPIn":
+                    PosNode.Pack(writer, treeType);
+                    break;
+                case "BpIN":
+                case "BpnN":
+                    NegNode.Pack(writer, treeType);
+                    break;
+                case "BPIN":
+                case "BPnN":
+                    PosNode.Pack(writer, treeType);
+                    NegNode.Pack(writer, treeType);
+                    break;
+            }
+
+            if (treeType == BSPType.Cell)
+                return;
+
+            Sphere.Pack(writer);
+
+            if (treeType == BSPType.Physics)
+                return;
+
+            writer.Write((uint)InPolys.Count);
+            foreach (var poly in InPolys)
+                writer.Write(poly);
         }
 
         public static BSPNode ReadNode(BinaryReader reader, BSPType treeType)

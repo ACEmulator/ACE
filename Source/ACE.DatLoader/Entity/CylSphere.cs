@@ -3,11 +3,11 @@ using System.Numerics;
 
 namespace ACE.DatLoader.Entity
 {
-    public class CylSphere : IUnpackable
+    public class CylSphere : IUnpackable, IPackable
     {
-        public Vector3 Origin { get; private set; }
-        public float Radius { get; private set; }
-        public float Height { get; private set; }
+        public Vector3 Origin { get; set; }
+        public float Radius { get; set; }
+        public float Height { get; set; }
 
         public void Unpack(BinaryReader reader)
         {
@@ -18,6 +18,14 @@ namespace ACE.DatLoader.Entity
 
             Radius = reader.ReadSingle();
             Height = reader.ReadSingle();
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.WriteVector3(Origin);
+
+            writer.Write(Radius);
+            writer.Write(Height);
         }
     }
 }

@@ -2,18 +2,18 @@ using System.IO;
 
 namespace ACE.DatLoader.Entity
 {
-    public class SkyObject : IUnpackable
+    public class SkyObject : IUnpackable, IPackable
     {
-        public float BeginTime { get; private set; }
-        public float EndTime { get; private set; }
-        public float BeginAngle { get; private set; }
-        public float EndAngle { get; private set; }
-        public float TexVelocityX { get; private set; }
-        public float TexVelocityY { get; private set; }
-        public float TexVelocityZ { get; } = 0;
-        public uint DefaultGFXObjectId { get; private set; }
-        public uint DefaultPESObjectId { get; private set; }
-        public uint Properties { get; private set; }
+        public float BeginTime { get; set; }
+        public float EndTime { get; set; }
+        public float BeginAngle { get; set; }
+        public float EndAngle { get; set; }
+        public float TexVelocityX { get; set; }
+        public float TexVelocityY { get; set; }
+        public float TexVelocityZ { get; set; } = 0;
+        public uint DefaultGFXObjectId { get; set; }
+        public uint DefaultPESObjectId { get; set; }
+        public uint Properties { get; set; }
 
         public void Unpack(BinaryReader reader)
         {
@@ -28,6 +28,21 @@ namespace ACE.DatLoader.Entity
             Properties          = reader.ReadUInt32();
 
             reader.AlignBoundary();
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(BeginTime);
+            writer.Write(EndTime);
+            writer.Write(BeginAngle);
+            writer.Write(EndAngle);
+            writer.Write(TexVelocityX);
+            writer.Write(TexVelocityY);
+            writer.Write(DefaultGFXObjectId);
+            writer.Write(DefaultPESObjectId);
+            writer.Write(Properties);
+
+            writer.AlignBoundary();
         }
     }
 }

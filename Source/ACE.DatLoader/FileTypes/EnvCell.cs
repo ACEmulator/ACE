@@ -19,17 +19,17 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.EnvCell)]
     public class EnvCell : FileType
     {
-        public EnvCellFlags Flags { get; private set; }
+        public EnvCellFlags Flags { get; set; }
         // 0x08000000 surfaces (which contains degrade/quality info to reference the specific 0x06000000 graphics)
-        public List<uint> Surfaces { get; } = new List<uint>();
+        public List<uint> Surfaces { get; set; } = new List<uint>();
         // the 0x0D000000 model of the pre-fab dungeon block
-        public uint EnvironmentId { get; private set; }
-        public ushort CellStructure { get; private set; }
-        public Frame Position { get; } = new Frame();
-        public List<CellPortal> CellPortals { get; } = new List<CellPortal>();
-        public List<ushort> VisibleCells { get; } = new List<ushort>();
-        public List<Stab> StaticObjects { get; } = new List<Stab>();
-        public uint RestrictionObj { get; private set; }
+        public uint EnvironmentId { get; set; }
+        public ushort CellStructure { get; set; }
+        public Frame Position { get; set; } = new Frame();
+        public List<CellPortal> CellPortals { get; set; } = new List<CellPortal>();
+        public List<ushort> VisibleCells { get; set; } = new List<ushort>();
+        public List<Stab> StaticObjects { get; set; } = new List<Stab>();
+        public uint RestrictionObj { get; set; }
 
         public bool SeenOutside => Flags.HasFlag(EnvCellFlags.SeenOutside);
 
@@ -65,6 +65,39 @@ namespace ACE.DatLoader.FileTypes
 
             if ((Flags & EnvCellFlags.HasRestrictionObj) != 0)
                 RestrictionObj = reader.ReadUInt32();
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            writer.Write((uint)Flags);
+
+            writer.Write(Id); // The file holds the CellId twice
+
+            writer.Write((byte)Surfaces.Count);
+            writer.Write((byte)CellPortals.Count);
+            writer.Write((ushort)VisibleCells.Count);
+
+            foreach (var surface in Surfaces)
+                writer.Write((ushort)surface);
+
+            writer.Write((ushort)EnvironmentId);
+
+            writer.Write(CellStructure);
+
+            Position.Pack(writer);
+
+            CellPortals.PackItems(writer);
+
+            foreach (var visibleCell in VisibleCells)
+                writer.Write(visibleCell);
+
+            if ((Flags & EnvCellFlags.HasStaticObjs) != 0)
+                StaticObjects.Pack(writer);
+
+            if ((Flags & EnvCellFlags.HasRestrictionObj) != 0)
+                writer.Write(RestrictionObj);
         }
     }
 }

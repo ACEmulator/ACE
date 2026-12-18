@@ -4,8 +4,8 @@ namespace ACE.DatLoader.Entity.AnimationHooks
 {
     public class CallPESHook : AnimationHook
     {
-        public uint PES { get; private set; }
-        public float Pause { get; private set; }
+        public uint PES { get; set; }
+        public float Pause { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
@@ -13,6 +13,14 @@ namespace ACE.DatLoader.Entity.AnimationHooks
 
             PES     = reader.ReadUInt32();
             Pause   = reader.ReadSingle();
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            base.Pack(writer);
+
+            writer.Write(PES);
+            writer.Write(Pause);
         }
     }
 }

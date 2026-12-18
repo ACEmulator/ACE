@@ -8,22 +8,35 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.CharacterGenerator)]
     public class CharGen : FileType
     {
-        internal const uint FILE_ID = 0x0E000002;
+        public const uint FILE_ID = 0x0E000002;
 
-        public List<StarterArea> StarterAreas { get; } = new List<StarterArea>();
-        public Dictionary<uint, HeritageGroupCG> HeritageGroups { get; } = new Dictionary<uint, HeritageGroupCG>();
+        public List<StarterArea> StarterAreas { get; set; } = new List<StarterArea>();
+        public Dictionary<uint, HeritageGroupCG> HeritageGroups { get; set; } = new Dictionary<uint, HeritageGroupCG>();
+        public byte HeritageGroupsBucketSizeIndex { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
             Id = reader.ReadUInt32();
-            reader.BaseStream.Position += 4;
+            reader.BaseStream.Position += 4; // The file's id again
 
             StarterAreas.UnpackSmartArray(reader);
 
             // HERITAGE GROUPS -- 11 standard player races and 2 Olthoi.
-            reader.BaseStream.Position++; // Not sure what this byte 0x01 is indicating, but we'll skip it because we can.
+            HeritageGroupsBucketSizeIndex = reader.ReadByte();
 
             HeritageGroups.UnpackSmartArray(reader);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+            writer.Write(Id); // The file holds its id twice
+
+            StarterAreas.PackSmartArray(writer);
+
+            writer.Write(HeritageGroupsBucketSizeIndex);
+
+            HeritageGroups.PackSmartArray(writer);
         }
     }
 }

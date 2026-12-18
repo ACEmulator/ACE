@@ -7,15 +7,16 @@ using System.Xml.Linq;
 
 namespace ACE.DatLoader.Entity
 {
-    public class StateDesc : IUnpackable
+    public class StateDesc : IUnpackable, IPackable
     {
 
         // Enum name for the StateId can be looked up in EnumMapper file 0x2200001C
-        public uint StateId;
-        public bool PassToChildren;
-        public IncorporationFlags UiIncorporationFlags;
-        public Dictionary<uint, BaseProperty> Properties = new Dictionary<uint, BaseProperty>();
-        public List<MediaDesc> Media = new List<MediaDesc>();
+        public uint StateId { get; set; }
+        public bool PassToChildren { get; set; }
+        public IncorporationFlags UiIncorporationFlags { get; set; }
+        public Dictionary<uint, BaseProperty> Properties { get; set; } = new Dictionary<uint, BaseProperty>();
+        public byte PropertiesBucketSizeIndex { get; set; }
+        public List<MediaDesc> Media { get; set; } = new List<MediaDesc>();
 
         public virtual void Unpack(BinaryReader reader)
         {
@@ -23,8 +24,8 @@ namespace ACE.DatLoader.Entity
             PassToChildren = reader.ReadBoolean();
             UiIncorporationFlags = (IncorporationFlags)reader.ReadUInt32();
 
-            reader.ReadByte();
-            var totalObjects = reader.ReadByte();
+            PropertiesBucketSizeIndex = reader.ReadByte();
+            var totalObjects = reader.ReadCompressedUInt32();
             for (int i = 0; i < totalObjects; i++)
             {
                 var key = reader.ReadUInt32();
@@ -41,6 +42,19 @@ namespace ACE.DatLoader.Entity
                 item.Unpack(reader);
                 Media.Add(item);
             }
+        }
+
+        public virtual void Pack(BinaryWriter writer)
+        {
+            writer.Write(StateId);
+            writer.Write(PassToChildren);
+            writer.Write((uint)UiIncorporationFlags);
+
+            writer.Write(PropertiesBucketSizeIndex);
+            Properties.PackSmartArray(writer);
+
+            writer.Write((byte)Media.Count);
+            Media.PackItems(writer);
         }
 
     }

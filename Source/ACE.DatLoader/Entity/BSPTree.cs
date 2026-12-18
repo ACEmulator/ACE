@@ -5,9 +5,9 @@ using ACE.Entity.Enum;
 
 namespace ACE.DatLoader.Entity
 {
-    public class BSPTree : IUnpackable
+    public class BSPTree : IUnpackable, IPackable
     {
-        public BSPNode RootNode { get; private set; } = new BSPNode();
+        public BSPNode RootNode { get; set; } = new BSPNode();
 
         /// <summary>
         /// You must use the Unpack(BinaryReader reader, BSPType treeType) method.
@@ -21,6 +21,16 @@ namespace ACE.DatLoader.Entity
         public void Unpack(BinaryReader reader, BSPType treeType)
         {
             RootNode = BSPNode.ReadNode(reader, treeType);
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            throw new NotSupportedException();
+        }
+
+        public void Pack(BinaryWriter writer, BSPType treeType)
+        {
+            RootNode.Pack(writer, treeType);
         }
     }
 }

@@ -6,10 +6,10 @@ namespace ACE.DatLoader.Entity
     /// <summary>
     /// Frame consists of a Vector3 Origin and a Quaternion Orientation
     /// </summary>
-    public class Frame : IUnpackable
+    public class Frame : IUnpackable, IPackable
     {
-        public Vector3 Origin { get; private set; }
-        public Quaternion Orientation { get; private set; }
+        public Vector3 Origin { get; set; }
+        public Quaternion Orientation { get; set; }
 
         public Frame()
         {
@@ -43,6 +43,16 @@ namespace ACE.DatLoader.Entity
             var qy = reader.ReadSingle();
             var qz = reader.ReadSingle();
             Orientation = new Quaternion(qx, qy, qz, qw);
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.WriteVector3(Origin);
+
+            writer.Write(Orientation.W);
+            writer.Write(Orientation.X);
+            writer.Write(Orientation.Y);
+            writer.Write(Orientation.Z);
         }
 
         public override string ToString()

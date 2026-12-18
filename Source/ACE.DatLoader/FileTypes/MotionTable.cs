@@ -15,11 +15,11 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.MotionTable)]
     public class MotionTable : FileType
     {
-        public uint DefaultStyle { get; private set; }
-        public Dictionary<uint, uint> StyleDefaults { get; } = new Dictionary<uint, uint>();
-        public Dictionary<uint, MotionData> Cycles { get; } = new Dictionary<uint, MotionData>();
-        public Dictionary<uint, MotionData> Modifiers { get; } = new Dictionary<uint, MotionData>();
-        public Dictionary<uint, Dictionary<uint, MotionData>> Links { get; } = new Dictionary<uint, Dictionary<uint, MotionData>>();
+        public uint DefaultStyle { get; set; }
+        public Dictionary<uint, uint> StyleDefaults { get; set; } = new Dictionary<uint, uint>();
+        public Dictionary<uint, MotionData> Cycles { get; set; } = new Dictionary<uint, MotionData>();
+        public Dictionary<uint, MotionData> Modifiers { get; set; } = new Dictionary<uint, MotionData>();
+        public Dictionary<uint, Dictionary<uint, MotionData>> Links { get; set; } = new Dictionary<uint, Dictionary<uint, MotionData>>();
 
         public override void Unpack(BinaryReader reader)
         {
@@ -36,6 +36,26 @@ namespace ACE.DatLoader.FileTypes
             Modifiers.Unpack(reader);
 
             Links.Unpack(reader);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            writer.Write(DefaultStyle);
+
+            writer.Write((uint)StyleDefaults.Count);
+            foreach (var kvp in StyleDefaults)
+            {
+                writer.Write(kvp.Key);
+                writer.Write(kvp.Value);
+            }
+
+            Cycles.Pack(writer);
+
+            Modifiers.Pack(writer);
+
+            Links.Pack(writer);
         }
 
         /// <summary>

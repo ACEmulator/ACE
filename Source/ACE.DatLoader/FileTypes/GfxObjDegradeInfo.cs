@@ -12,13 +12,20 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.DegradeInfo)]
     public class GfxObjDegradeInfo : FileType
     {
-        public List<GfxObjInfo> Degrades { get; } = new List<GfxObjInfo>();
+        public List<GfxObjInfo> Degrades { get; set; } = new List<GfxObjInfo>();
 
         public override void Unpack(BinaryReader reader)
         {
             Id = reader.ReadUInt32();
 
             Degrades.Unpack(reader);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            Degrades.Pack(writer);
         }
     }
 }

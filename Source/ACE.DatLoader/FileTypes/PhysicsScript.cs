@@ -11,13 +11,20 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.PhysicsScript)]
     public class PhysicsScript : FileType
     {
-        public List<PhysicsScriptData> ScriptData { get; } = new List<PhysicsScriptData>();
+        public List<PhysicsScriptData> ScriptData { get; set; } = new List<PhysicsScriptData>();
 
         public override void Unpack(BinaryReader reader)
         {
             Id = reader.ReadUInt32();
 
             ScriptData.Unpack(reader);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            ScriptData.Pack(writer);
         }
     }
 }

@@ -18,18 +18,18 @@ namespace ACE.DatLoader.FileTypes
         // The client/server designation is guessed based on the content in each list.
 
         // The keys in these two Dictionaries are common. So ClientEnumToId[key] = ClientEnumToName[key].
-        public NumberingType ClientIDNumberingType;   // bitfield designating how the numbering is organized. Not really needed for our usage.
-        public Dictionary<uint, uint> ClientEnumToID = new Dictionary<uint, uint>();       // m_EnumToID
+        public NumberingType ClientIDNumberingType { get; set; }   // bitfield designating how the numbering is organized. Not really needed for our usage.
+        public Dictionary<uint, uint> ClientEnumToID { get; set; } = new Dictionary<uint, uint>();       // m_EnumToID
 
-        public NumberingType ClientNameNumberingType; // bitfield designating how the numbering is organized. Not really needed for our usage.
-        public Dictionary<uint, string> ClientEnumToName = new Dictionary<uint, string>(); // m_EnumToName
+        public NumberingType ClientNameNumberingType { get; set; } // bitfield designating how the numbering is organized. Not really needed for our usage.
+        public Dictionary<uint, string> ClientEnumToName { get; set; } = new Dictionary<uint, string>(); // m_EnumToName
 
         // The keys in these two Dictionaries are common. So ServerEnumToId[key] = ServerEnumToName[key].
-        public NumberingType ServerIDNumberingType;   // bitfield designating how the numbering is organized. Not really needed for our usage.
-        public Dictionary<uint, uint> ServerEnumToID = new Dictionary<uint, uint>();       // m_EnumToID
+        public NumberingType ServerIDNumberingType { get; set; }   // bitfield designating how the numbering is organized. Not really needed for our usage.
+        public Dictionary<uint, uint> ServerEnumToID { get; set; } = new Dictionary<uint, uint>();       // m_EnumToID
 
-        public NumberingType ServerNameNumberingType; // bitfield designating how the numbering is organized. Not really needed for our usage.
-        public Dictionary<uint, string> ServerEnumToName = new Dictionary<uint, string>(); // m_EnumToName
+        public NumberingType ServerNameNumberingType { get; set; } // bitfield designating how the numbering is organized. Not really needed for our usage.
+        public Dictionary<uint, string> ServerEnumToName { get; set; } = new Dictionary<uint, string>(); // m_EnumToName
 
         public override void Unpack(BinaryReader reader)
         {
@@ -54,6 +54,43 @@ namespace ACE.DatLoader.FileTypes
             uint numServerEnumToNames = reader.ReadCompressedUInt32();
             for (var i = 0; i < numServerEnumToNames; i++)
                 ServerEnumToName.Add(reader.ReadUInt32(), reader.ReadPString(1));
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            writer.Write((byte)ClientIDNumberingType);
+            writer.WriteCompressedUInt32((uint)ClientEnumToID.Count);
+            foreach (var kvp in ClientEnumToID)
+            {
+                writer.Write(kvp.Key);
+                writer.Write(kvp.Value);
+            }
+
+            writer.Write((byte)ClientNameNumberingType);
+            writer.WriteCompressedUInt32((uint)ClientEnumToName.Count);
+            foreach (var kvp in ClientEnumToName)
+            {
+                writer.Write(kvp.Key);
+                writer.WritePString(kvp.Value, 1);
+            }
+
+            writer.Write((byte)ServerIDNumberingType);
+            writer.WriteCompressedUInt32((uint)ServerEnumToID.Count);
+            foreach (var kvp in ServerEnumToID)
+            {
+                writer.Write(kvp.Key);
+                writer.Write(kvp.Value);
+            }
+
+            writer.Write((byte)ServerNameNumberingType);
+            writer.WriteCompressedUInt32((uint)ServerEnumToName.Count);
+            foreach (var kvp in ServerEnumToName)
+            {
+                writer.Write(kvp.Key);
+                writer.WritePString(kvp.Value, 1);
+            }
         }
     }
 }
