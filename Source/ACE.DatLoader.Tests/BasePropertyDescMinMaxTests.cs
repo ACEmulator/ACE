@@ -39,6 +39,11 @@ namespace ACE.DatLoader.Tests
             if (hasMin)
                 Assert.AreEqual(33, descriptor.min, "Minimum value decoded incorrectly.");
 
+            Assert.AreEqual(PropertyCachingType.Internal, descriptor.m_cachingType, "Caching type decoded incorrectly.");
+            Assert.IsTrue(descriptor.m_bRequired, "The first flag after the caching type is m_bRequired.");
+            Assert.IsFalse(descriptor.m_bReadOnly, "Only the first flag was set.");
+            Assert.AreEqual((byte)1, descriptor.m_availablePropertiesBucketSizeIndex, "Bucket size index was not preserved.");
+
             Assert.AreEqual(stream.Length, stream.Position,
                 "The parser must consume exactly the bytes belonging to the descriptor.");
         }
@@ -61,22 +66,24 @@ namespace ACE.DatLoader.Tests
                 writer.Write(0);                               // Unknown int, unmodified
                 writer.Write(false);                           // No default value
 
-                writer.Write(hasMax);                          // Independent maximum flag
-                if (hasMax) writer.Write(99);                  // Optional Int32 maximum
-
                 writer.Write(hasMin);                          // Independent minimum flag
                 if (hasMin) writer.Write(33);                  // Optional Int32 minimum
+
+                writer.Write(hasMax);                          // Independent maximum flag
+                if (hasMax) writer.Write(99);                  // Optional Int32 maximum
 
                 writer.Write(1.5f);                            // Prediction timeout
                 writer.Write((byte)0);                         // Inheritance type
                 writer.Write((byte)0);                         // DAT file type
                 writer.Write((byte)0);                         // Propagation type
+                writer.Write((byte)1);                         // Caching type
 
-                // Ten boolean property flags follow the value restrictions.
-                for (int index = 0; index < 10; index++)
-                    writer.Write(false);
+                // Eight boolean property flags follow. Only the first, m_bRequired, is set.
+                for (int index = 0; index < 8; index++)
+                    writer.Write(index == 0);
 
-                writer.Write((byte)0);                         // Empty available-properties table
+                writer.Write((byte)1);                         // Available-properties table: bucket size index
+                writer.Write((byte)0);                         // Available-properties table: no entries
             }
 
             return stream.ToArray();

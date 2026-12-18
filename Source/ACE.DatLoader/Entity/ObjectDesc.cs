@@ -2,21 +2,21 @@ using System.IO;
 
 namespace ACE.DatLoader.Entity
 {
-    public class ObjectDesc : IUnpackable
+    public class ObjectDesc : IUnpackable, IPackable
     {
-        public uint ObjId { get; private set; }
-        public Frame BaseLoc { get; } = new Frame();
-        public float Freq { get; private set; }
-        public float DisplaceX { get; private set; }
-        public float DisplaceY { get; private set; }
-        public float MinScale { get; private set; }
-        public float MaxScale { get; private set; }
-        public float MaxRotation { get; private set; }
-        public float MinSlope { get; private set; }
-        public float MaxSlope { get; private set; }
-        public uint Align { get; private set; }
-        public uint Orient { get; private set; }
-        public uint WeenieObj { get; private set; }
+        public uint ObjId { get; set; }
+        public Frame BaseLoc { get; set; } = new Frame();
+        public float Freq { get; set; }
+        public float DisplaceX { get; set; }
+        public float DisplaceY { get; set; }
+        public float MinScale { get; set; }
+        public float MaxScale { get; set; }
+        public float MaxRotation { get; set; }
+        public float MinSlope { get; set; }
+        public float MaxSlope { get; set; }
+        public uint Align { get; set; }
+        public uint Orient { get; set; }
+        public uint WeenieObj { get; set; }
 
         public void Unpack(BinaryReader reader)
         {
@@ -41,6 +41,31 @@ namespace ACE.DatLoader.Entity
             Orient      = reader.ReadUInt32();
 
             WeenieObj   = reader.ReadUInt32();
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(ObjId);
+
+            BaseLoc.Pack(writer);
+
+            writer.Write(Freq);
+
+            writer.Write(DisplaceX);
+            writer.Write(DisplaceY);
+
+            writer.Write(MinScale);
+            writer.Write(MaxScale);
+
+            writer.Write(MaxRotation);
+
+            writer.Write(MinSlope);
+            writer.Write(MaxSlope);
+
+            writer.Write(Align);
+            writer.Write(Orient);
+
+            writer.Write(WeenieObj);
         }
     }
 }

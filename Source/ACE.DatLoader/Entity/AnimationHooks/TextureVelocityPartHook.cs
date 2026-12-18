@@ -4,9 +4,9 @@ namespace ACE.DatLoader.Entity.AnimationHooks
 {
     public class TextureVelocityPartHook : AnimationHook
     {
-        public uint PartIndex { get; private set; }
-        public float USpeed { get; private set; }
-        public float VSpeed { get; private set; }
+        public uint PartIndex { get; set; }
+        public float USpeed { get; set; }
+        public float VSpeed { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
@@ -15,6 +15,15 @@ namespace ACE.DatLoader.Entity.AnimationHooks
             PartIndex   = reader.ReadUInt32();
             USpeed      = reader.ReadSingle();
             VSpeed      = reader.ReadSingle();
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            base.Pack(writer);
+
+            writer.Write(PartIndex);
+            writer.Write(USpeed);
+            writer.Write(VSpeed);
         }
     }
 }

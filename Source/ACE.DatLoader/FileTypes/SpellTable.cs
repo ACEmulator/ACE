@@ -9,21 +9,31 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.SpellTable)]
     public class SpellTable : FileType
     {
-        internal const uint FILE_ID = 0x0E00000E;
+        public const uint FILE_ID = 0x0E00000E;
 
-        public Dictionary<uint, SpellBase> Spells { get; } = new Dictionary<uint, SpellBase>();
+        public Dictionary<uint, SpellBase> Spells { get; set; } = new Dictionary<uint, SpellBase>();
+        public ushort SpellsBucketSize { get; set; }
 
         /// <summary>
         /// the key uint refers to the SpellSetID, set in PropInt.EquipmentSetId
         /// </summary>
-        public Dictionary<uint, SpellSet> SpellSet { get; } = new Dictionary<uint, SpellSet>();
+        public Dictionary<uint, SpellSet> SpellSet { get; set; } = new Dictionary<uint, SpellSet>();
+        public ushort SpellSetBucketSize { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
             Id = reader.ReadUInt32();
 
-            Spells.UnpackPackedHashTable(reader);
-            SpellSet.UnpackPackedHashTable(reader);
+            SpellsBucketSize = Spells.UnpackPackedHashTable(reader);
+            SpellSetBucketSize = SpellSet.UnpackPackedHashTable(reader);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            Spells.PackPackedHashTable(writer, SpellsBucketSize);
+            SpellSet.PackPackedHashTable(writer, SpellSetBucketSize);
         }
 
         /// <summary>

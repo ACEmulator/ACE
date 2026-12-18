@@ -11,15 +11,15 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.Font)]
     public class Font : FileType
     {
-        public uint MaxCharHeight;
-        public uint MaxCharWidth;
-        public uint NumCharacters;
-        public List<FontCharDesc> CharDescs = new List<FontCharDesc>();
-        public uint NumHorizontalBorderPixels;
-        public uint NumVerticalBorderPixels;
-        public uint BaselineOffset;
-        public uint ForegroundSurfaceDataID; // This is a DataID to a Texture (0x06) type, if set
-        public uint BackgroundSurfaceDataID; // This is a DataID to a Texture (0x06) type, if set
+        public uint MaxCharHeight { get; set; }
+        public uint MaxCharWidth { get; set; }
+        public uint NumCharacters { get; set; }
+        public List<FontCharDesc> CharDescs { get; set; } = new List<FontCharDesc>();
+        public uint NumHorizontalBorderPixels { get; set; }
+        public uint NumVerticalBorderPixels { get; set; }
+        public uint BaselineOffset { get; set; }
+        public uint ForegroundSurfaceDataID { get; set; } // This is a DataID to a Texture (0x06) type, if set
+        public uint BackgroundSurfaceDataID { get; set; } // This is a DataID to a Texture (0x06) type, if set
 
         public override void Unpack(BinaryReader reader)
         {
@@ -40,6 +40,20 @@ namespace ACE.DatLoader.FileTypes
             BaselineOffset = reader.ReadUInt32();
             ForegroundSurfaceDataID = reader.ReadUInt32();
             BackgroundSurfaceDataID = reader.ReadUInt32();
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+            writer.Write(MaxCharHeight);
+            writer.Write(MaxCharWidth);
+            CharDescs.Pack(writer);
+
+            writer.Write(NumHorizontalBorderPixels);
+            writer.Write(NumVerticalBorderPixels);
+            writer.Write(BaselineOffset);
+            writer.Write(ForegroundSurfaceDataID);
+            writer.Write(BackgroundSurfaceDataID);
         }
     }
 }

@@ -13,10 +13,10 @@ namespace ACE.DatLoader.FileTypes
     /// </summary>
     public class Iteration : FileType
     {
-        internal const uint FILE_ID = 0xFFFF0001;
+        public const uint FILE_ID = 0xFFFF0001;
 
-        public int TotalIterations { get; private set; }
-        public Dictionary<int, int> Ints { get; private set; }
+        public int TotalIterations { get; set; }
+        public Dictionary<int, int> Ints { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
@@ -30,6 +30,17 @@ namespace ACE.DatLoader.FileTypes
                 var startingIteration = reader.ReadInt32();
                 Ints.Add(startingIteration, consecutiveIterations);
                 iterationCount += consecutiveIterations;
+            }
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(TotalIterations);
+
+            foreach (var kvp in Ints)
+            {
+                writer.Write(kvp.Value);
+                writer.Write(kvp.Key);
             }
         }
 

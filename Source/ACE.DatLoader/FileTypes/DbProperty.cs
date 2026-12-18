@@ -11,15 +11,16 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.DbProperties)]
     public class DbProperty : FileType
     {
-        Dictionary<uint, BaseProperty> PropertyCollection = new Dictionary<uint, BaseProperty>();
+        public Dictionary<uint, BaseProperty> PropertyCollection { get; set; } = new Dictionary<uint, BaseProperty>();
+        public byte PropertyCollectionBucketSizeIndex { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
             Id = reader.ReadUInt32();
 
             // This packed list uses a little different format not handled in the unpackable extensions
-            reader.ReadByte(); // bucketSize?
-            var totalObjects = reader.ReadByte();
+            PropertyCollectionBucketSizeIndex = reader.ReadByte();
+            var totalObjects = reader.ReadCompressedUInt32();
             for (int i = 0; i < totalObjects; i++)
             {
                 var key = reader.ReadUInt32();
@@ -28,6 +29,14 @@ namespace ACE.DatLoader.FileTypes
                 item.Unpack(reader);
                 PropertyCollection.Add(key, item);
             }
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            writer.Write(PropertyCollectionBucketSizeIndex);
+            PropertyCollection.PackSmartArray(writer);
         }
     }
 }

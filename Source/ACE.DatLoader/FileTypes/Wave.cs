@@ -11,17 +11,27 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.Wave)]
     public class Wave : FileType
     {
-        public byte[] Header { get; private set; }
-        public byte[] Data { get; private set; }
+        public byte[] Header { get; set; }
+        public byte[] Data { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
-            int objectId   = reader.ReadInt32();
+            Id             = reader.ReadUInt32();
             int headerSize = reader.ReadInt32();
             int dataSize   = reader.ReadInt32();
 
             Header = reader.ReadBytes(headerSize);
             Data   = reader.ReadBytes(dataSize);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+            writer.Write(Header.Length);
+            writer.Write(Data.Length);
+
+            writer.Write(Header);
+            writer.Write(Data);
         }
 
         /// <summary>

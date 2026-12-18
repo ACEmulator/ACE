@@ -3,11 +3,11 @@ using System.IO;
 
 namespace ACE.DatLoader.Entity
 {
-    public class SkyDesc : IUnpackable
+    public class SkyDesc : IUnpackable, IPackable
     {
-        public double TickSize { get; private set; }
-        public double LightTickSize { get; private set; }
-        public List<DayGroup> DayGroups { get; } = new List<DayGroup>();
+        public double TickSize { get; set; }
+        public double LightTickSize { get; set; }
+        public List<DayGroup> DayGroups { get; set; } = new List<DayGroup>();
 
         public void Unpack(BinaryReader reader)
         {
@@ -17,6 +17,16 @@ namespace ACE.DatLoader.Entity
             reader.AlignBoundary();
 
             DayGroups.Unpack(reader);
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(TickSize);
+            writer.Write(LightTickSize);
+
+            writer.AlignBoundary();
+
+            DayGroups.Pack(writer);
         }
     }
 }

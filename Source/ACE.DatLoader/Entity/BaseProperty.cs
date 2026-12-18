@@ -6,28 +6,29 @@ using System.Numerics;
 
 namespace ACE.DatLoader.Entity
 {
-    public class BaseProperty : IUnpackable
+    public class BaseProperty : IUnpackable, IPackable
     {
         // If this is in a collection/hashtable, this will actually match the key in that table.
         // The enum value of this can be looked up in MasterProperty
-        public uint Id; 
+        public uint Id { get; set; } 
 
-        public BasePropertyType PropertyType; // This is read from the MasterProperty table
+        public BasePropertyType PropertyType { get; set; } // This is read from the MasterProperty table
 
         // Depending on the PropertyType, one of these values will be populated
-        public uint ValueEnum;
-        public bool ValueBool;
-        public uint ValueDataFile;
-        public float ValueFloat;
-        public StringInfo ValueString;
-        public uint ValueColor;
-        public List<BaseProperty> ValueArray;
-        public int ValueInt;
-        public Dictionary<uint, BaseProperty> ValueStruct;
-        public Vector3 ValueVector;
-        public uint ValueBitfield32;
-        public ulong ValueBitfield64;
-        public uint ValueInstanceId;
+        public uint ValueEnum { get; set; }
+        public bool ValueBool { get; set; }
+        public uint ValueDataFile { get; set; }
+        public float ValueFloat { get; set; }
+        public StringInfo ValueString { get; set; }
+        public uint ValueColor { get; set; }
+        public List<BaseProperty> ValueArray { get; set; }
+        public int ValueInt { get; set; }
+        public Dictionary<uint, BaseProperty> ValueStruct { get; set; }
+        public byte ValueStructBucketSizeIndex { get; set; }
+        public Vector3 ValueVector { get; set; }
+        public uint ValueBitfield32 { get; set; }
+        public ulong ValueBitfield64 { get; set; }
+        public uint ValueInstanceId { get; set; }
 
         public void Unpack(BinaryReader reader)
         {
@@ -69,8 +70,8 @@ namespace ACE.DatLoader.Entity
                     ValueStruct = new Dictionary<uint, BaseProperty>();
 
                     // This packed list uses a little different format not handled in the unpackable extensions
-                    reader.ReadByte(); // bucketSize?
-                    var totalObjects = reader.ReadByte();
+                    ValueStructBucketSizeIndex = reader.ReadByte();
+                    var totalObjects = reader.ReadCompressedUInt32();
                     for (int i = 0; i < totalObjects; i++)
                     {
                         var key = reader.ReadUInt32();
@@ -103,6 +104,62 @@ namespace ACE.DatLoader.Entity
             }
 
 
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+
+            // The file doesn't hold the type: a reader finds it in the MasterProperty table, by Id.
+            switch (PropertyType)
+            {
+                case BasePropertyType.Enum:
+                    writer.Write(ValueEnum);
+                    break;
+                case BasePropertyType.Bool:
+                    writer.Write(ValueBool);
+                    break;
+                case BasePropertyType.DataFile:
+                    writer.Write(ValueDataFile);
+                    break;
+                case BasePropertyType.Float:
+                    writer.Write(ValueFloat);
+                    break;
+                case BasePropertyType.StringInfo:
+                    ValueString.Pack(writer);
+                    break;
+                case BasePropertyType.Color:
+                    writer.Write(ValueColor);
+                    break;
+                case BasePropertyType.Array:
+                    ValueArray.Pack(writer);
+                    break;
+                case BasePropertyType.Integer:
+                    writer.Write(ValueInt);
+                    break;
+                case BasePropertyType.Struct:
+
+                    writer.Write(ValueStructBucketSizeIndex);
+                    ValueStruct.PackSmartArray(writer);
+                    break;
+                case BasePropertyType.String:
+                    break;
+                case BasePropertyType.Vector:
+                    writer.WriteVector3(ValueVector);
+                    break;
+                case BasePropertyType.Bitfield32:
+                    writer.Write(ValueBitfield32);
+                    break;
+                case BasePropertyType.Bitfield64:
+                    writer.Write(ValueBitfield64);
+                    break;
+                case BasePropertyType.InstanceID:
+                    writer.Write(ValueInstanceId);
+                    break;
+                default:
+                    throw new NotImplementedException();
+            }
         }
     }
 }

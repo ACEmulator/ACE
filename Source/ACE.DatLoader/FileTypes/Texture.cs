@@ -31,7 +31,7 @@ namespace ACE.DatLoader.FileTypes
 
         // Used to store a custom palette. Each Key represents the PaletteIndex and the Value is the color.
         // This is used if you want to apply a non-default Palette to the image prior to extraction
-        public Dictionary<int, uint> CustomPaletteColors = new Dictionary<int, uint>();
+        public Dictionary<int, uint> CustomPaletteColors { get; set; } = new Dictionary<int, uint>();
 
         public override void Unpack(BinaryReader reader)
         {
@@ -52,6 +52,27 @@ namespace ACE.DatLoader.FileTypes
                     break;
                 default:
                     DefaultPaletteId = null;
+                    break;
+            }
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+            writer.Write(DataCategory);
+            writer.Write(Width);
+            writer.Write(Height);
+            writer.Write((uint)Format);
+            writer.Write(SourceData.Length);
+            writer.Write(SourceData);
+
+            switch (Format)
+            {
+                case SurfacePixelFormat.PFID_INDEX16:
+                case SurfacePixelFormat.PFID_P8:
+                    writer.Write((uint)DefaultPaletteId);
+                    break;
+                default:
                     break;
             }
         }

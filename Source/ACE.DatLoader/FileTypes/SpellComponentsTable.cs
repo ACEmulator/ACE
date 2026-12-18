@@ -20,18 +20,26 @@ namespace ACE.DatLoader.FileTypes
             TaperPea    = 7
         }
 
-        internal const uint FILE_ID = 0x0E00000F;
+        public const uint FILE_ID = 0x0E00000F;
 
-        public Dictionary<uint, SpellComponentBase> SpellComponents { get; } = new Dictionary<uint, SpellComponentBase>();
+        public Dictionary<uint, SpellComponentBase> SpellComponents { get; set; } = new Dictionary<uint, SpellComponentBase>();
+        public ushort SpellComponentsBucketSize { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
             Id = reader.ReadUInt32();
 
             uint numComps = reader.ReadUInt16(); // Should be 163 or 0xA3
-            reader.AlignBoundary();
+            SpellComponentsBucketSize = reader.ReadUInt16();
 
             SpellComponents.Unpack(reader, numComps);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            SpellComponents.PackPackedHashTable(writer, SpellComponentsBucketSize);
         }
 
         public static string GetSpellWords(SpellComponentsTable comps, List<uint> formula)

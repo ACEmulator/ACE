@@ -3,12 +3,12 @@ using System.IO;
 
 namespace ACE.DatLoader.Entity
 {
-    public class ObjDesc : IUnpackable
+    public class ObjDesc : IUnpackable, IPackable
     {
-        public uint PaletteID { get; private set; }
-        public List<SubPalette> SubPalettes { get; } = new List<SubPalette>();
-        public List<TextureMapChange> TextureChanges { get; } = new List<TextureMapChange>();
-        public List<AnimationPartChange> AnimPartChanges { get; } = new List<AnimationPartChange>();
+        public uint PaletteID { get; set; }
+        public List<SubPalette> SubPalettes { get; set; } = new List<SubPalette>();
+        public List<TextureMapChange> TextureChanges { get; set; } = new List<TextureMapChange>();
+        public List<AnimationPartChange> AnimPartChanges { get; set; } = new List<AnimationPartChange>();
 
         public void Unpack(BinaryReader reader)
         {
@@ -28,6 +28,26 @@ namespace ACE.DatLoader.Entity
             AnimPartChanges.Unpack(reader, numAnimPartChanges);
 
             reader.AlignBoundary();
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.AlignBoundary();
+
+            writer.Write((byte)0x11);
+
+            writer.Write((byte)SubPalettes.Count);
+            writer.Write((byte)TextureChanges.Count);
+            writer.Write((byte)AnimPartChanges.Count);
+
+            if (SubPalettes.Count > 0)
+                writer.WriteAsDataIDOfKnownType(PaletteID, 0x04000000);
+
+            SubPalettes.PackItems(writer);
+            TextureChanges.PackItems(writer);
+            AnimPartChanges.PackItems(writer);
+
+            writer.AlignBoundary();
         }
     }
 }

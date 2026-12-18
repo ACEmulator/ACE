@@ -7,10 +7,10 @@ namespace ACE.DatLoader.Entity
     /// <summary>
     /// A list of indexed vertices, and their associated type
     /// </summary>
-    public class CVertexArray : IUnpackable
+    public class CVertexArray : IUnpackable, IPackable
     {
-        public int VertexType { get; private set; }
-        public Dictionary<ushort, SWVertex> Vertices { get; } = new Dictionary<ushort, SWVertex>();
+        public int VertexType { get; set; }
+        public Dictionary<ushort, SWVertex> Vertices { get; set; } = new Dictionary<ushort, SWVertex>();
 
         public void Unpack(BinaryReader reader)
         {
@@ -20,6 +20,18 @@ namespace ACE.DatLoader.Entity
 
             if (VertexType == 1)
                 Vertices.Unpack(reader, numVertices);
+            else
+                throw new NotImplementedException();
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(VertexType);
+
+            writer.Write((uint)Vertices.Count);
+
+            if (VertexType == 1)
+                Vertices.PackItems(writer);
             else
                 throw new NotImplementedException();
         }

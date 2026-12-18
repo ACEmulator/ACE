@@ -12,20 +12,29 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.SoundTable)]
     public class SoundTable:FileType
     {
-        public uint Unknown; // As the name implies, not sure what this is
+        public uint Unknown { get; set; } // As the name implies, not sure what this is
 
         // Not quite sure what this is for, but it's the same in every file.
-        public List<SoundTableData> SoundHash { get; } = new List<SoundTableData>();
+        public List<SoundTableData> SoundHash { get; set; } = new List<SoundTableData>();
 
         // The uint key corresponds to an Enum.Sound
-        public Dictionary<uint, SoundData> Data { get; } = new Dictionary<uint, SoundData>();
+        public Dictionary<uint, SoundData> Data { get; set; } = new Dictionary<uint, SoundData>();
+        public ushort DataBucketSize { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
             Id = reader.ReadUInt32();
             Unknown = reader.ReadUInt32();
             SoundHash.Unpack(reader);
-            Data.UnpackPackedHashTable(reader);
+            DataBucketSize = Data.UnpackPackedHashTable(reader);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+            writer.Write(Unknown);
+            SoundHash.Pack(writer);
+            Data.PackPackedHashTable(writer, DataBucketSize);
         }
     }
 }

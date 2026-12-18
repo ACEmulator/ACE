@@ -37,6 +37,27 @@ namespace ACE.DatLoader.Tests
         }
 
 
+        /// <summary>
+        /// A file packs to the bytes it was unpacked from.
+        /// </summary>
+        private static void RequireSameBytesWhenPacked(object obj, byte[] buffer, DatFileType? fileType, uint objectId)
+        {
+            var packable = obj as IPackable;
+
+            if (packable == null)
+                throw new Exception($"Class for fileType: {fileType} does not implement IPackable.");
+
+            using (var memoryStream = new MemoryStream(buffer.Length))
+            using (var writer = new BinaryWriter(memoryStream))
+            {
+                packable.Pack(writer);
+                writer.Flush();
+
+                if (!memoryStream.ToArray().AsSpan().SequenceEqual(buffer))
+                    throw new Exception($"Packed bytes differ from the file for fileType: {fileType}, ObjectId: 0x{objectId:X8}.");
+            }
+        }
+
         [TestMethod]
         public void LoadCellDat_NoExceptions()
         {
@@ -133,6 +154,8 @@ namespace ACE.DatLoader.Tests
                     if (memoryStream.Position != kvp.Value.FileSize)
                         throw new Exception($"Failed to parse all bytes for fileType: {fileType}, ObjectId: 0x{kvp.Value.ObjectId:X8}. Bytes parsed: {memoryStream.Position} of {kvp.Value.FileSize}");
                 }
+
+                RequireSameBytesWhenPacked(obj, datReader.Buffer, fileType, kvp.Value.ObjectId);
             }
         }
 
@@ -164,12 +187,6 @@ namespace ACE.DatLoader.Tests
                 //Assert.IsNotNull(fileType, $"Key: 0x{kvp.Key:X8}, ObjectID: 0x{kvp.Value.ObjectId:X8}, FileSize: {kvp.Value.FileSize}, BitFlags:, 0x{kvp.Value.BitFlags:X8}");
                 Assert.IsNotNull(fileType, $"Key: 0x{kvp.Key:X8}, ObjectID: 0x{kvp.Value.ObjectId:X8}, FileSize: {kvp.Value.FileSize}");
 
-                // These file types aren't converted yet
-                // 0x14, 2 files - KeyMap is now supported by KeyMap.cs and validated against client_portal.dat
-                if (fileType == DatFileType.RenderMaterial) continue; // 0x16, 1 file
-                if (fileType == DatFileType.MaterialModifier) continue; // 0x17, 1 file
-                if (fileType == DatFileType.MaterialInstance) continue; // 0x18, 1 file
-
                 var type = types
                     .SelectMany(m => m.GetCustomAttributes(typeof(DatFileTypeAttribute), false), (m, a) => new { m, a })
                     .Where(t => ((DatFileTypeAttribute)t.a).FileType == fileType)
@@ -197,6 +214,8 @@ namespace ACE.DatLoader.Tests
                     if (memoryStream.Position != kvp.Value.FileSize)
                         throw new Exception($"Failed to parse all bytes for fileType: {fileType}, ObjectId: 0x{kvp.Value.ObjectId:X8}. Bytes parsed: {memoryStream.Position} of {kvp.Value.FileSize}");
                 }
+
+                RequireSameBytesWhenPacked(obj, datReader.Buffer, fileType, kvp.Value.ObjectId);
             }
         }
 
@@ -255,6 +274,8 @@ namespace ACE.DatLoader.Tests
                     if (memoryStream.Position != kvp.Value.FileSize)
                         throw new Exception($"Failed to parse all bytes for fileType: {fileType}, ObjectId: 0x{kvp.Value.ObjectId:X8}. Bytes parsed: {memoryStream.Position} of {kvp.Value.FileSize}");
                 }
+
+                RequireSameBytesWhenPacked(obj, datReader.Buffer, fileType, kvp.Value.ObjectId);
             }
         }
 

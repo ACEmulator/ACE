@@ -3,19 +3,20 @@ using System.IO;
 
 namespace ACE.DatLoader.Entity
 {
-    public class HeritageGroupCG : IUnpackable
+    public class HeritageGroupCG : IUnpackable, IPackable
     {
-        public string Name { get; private set; }
-        public uint IconImage { get; private set; }
-        public uint SetupID { get; private set; } // Basic character model
-        public uint EnvironmentSetupID { get; private set; } // This is the background environment during Character Creation
-        public uint AttributeCredits { get; private set; }
-        public uint SkillCredits { get; private set; }
-        public List<int> PrimaryStartAreas { get; } = new List<int>();
-        public List<int> SecondaryStartAreas { get; } = new List<int>();
-        public List<SkillCG> Skills { get; } = new List<SkillCG>();
-        public List<TemplateCG> Templates { get; } = new List<TemplateCG>();
-        public Dictionary<int, SexCG> Genders { get; } = new Dictionary<int, SexCG>();
+        public string Name { get; set; }
+        public uint IconImage { get; set; }
+        public uint SetupID { get; set; } // Basic character model
+        public uint EnvironmentSetupID { get; set; } // This is the background environment during Character Creation
+        public uint AttributeCredits { get; set; }
+        public uint SkillCredits { get; set; }
+        public List<int> PrimaryStartAreas { get; set; } = new List<int>();
+        public List<int> SecondaryStartAreas { get; set; } = new List<int>();
+        public List<SkillCG> Skills { get; set; } = new List<SkillCG>();
+        public List<TemplateCG> Templates { get; set; } = new List<TemplateCG>();
+        public Dictionary<int, SexCG> Genders { get; set; } = new Dictionary<int, SexCG>();
+        public byte GendersBucketSizeIndex { get; set; }
 
         public void Unpack(BinaryReader reader)
         {
@@ -30,8 +31,25 @@ namespace ACE.DatLoader.Entity
             SecondaryStartAreas.UnpackSmartArray(reader);
             Skills.UnpackSmartArray(reader);
             Templates.UnpackSmartArray(reader);
-            reader.BaseStream.Position++; // 0x01 byte here. Not sure what/why, so skip it!
+            GendersBucketSizeIndex = reader.ReadByte();
             Genders.UnpackSmartArray(reader);
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(Name);
+            writer.Write(IconImage);
+            writer.Write(SetupID);
+            writer.Write(EnvironmentSetupID);
+            writer.Write(AttributeCredits);
+            writer.Write(SkillCredits);
+
+            PrimaryStartAreas.PackSmartArray(writer);
+            SecondaryStartAreas.PackSmartArray(writer);
+            Skills.PackSmartArray(writer);
+            Templates.PackSmartArray(writer);
+            writer.Write(GendersBucketSizeIndex);
+            Genders.PackSmartArray(writer);
         }
     }
 }

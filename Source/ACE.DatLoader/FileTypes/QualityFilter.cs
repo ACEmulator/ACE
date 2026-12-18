@@ -6,18 +6,18 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.QualityFilter)]
     public class QualityFilter : FileType
     {
-        public List<uint> IntStatFilter { get; private set; } = new List<uint>();
-        public List<uint> Int64StatFilter { get; private set; } = new List<uint>();
-        public List<uint> BoolStatFilter { get; private set; } = new List<uint>();
-        public List<uint> FloatStatFilter { get; private set; } = new List<uint>();
-        public List<uint> DidStatFilter { get; private set; } = new List<uint>();
-        public List<uint> IidStatFilter { get; private set; } = new List<uint>();
-        public List<uint> StringStatFilter { get; private set; } = new List<uint>();
-        public List<uint> PositionStatFilter { get; private set; } = new List<uint>();
+        public List<uint> IntStatFilter { get; set; } = new List<uint>();
+        public List<uint> Int64StatFilter { get; set; } = new List<uint>();
+        public List<uint> BoolStatFilter { get; set; } = new List<uint>();
+        public List<uint> FloatStatFilter { get; set; } = new List<uint>();
+        public List<uint> DidStatFilter { get; set; } = new List<uint>();
+        public List<uint> IidStatFilter { get; set; } = new List<uint>();
+        public List<uint> StringStatFilter { get; set; } = new List<uint>();
+        public List<uint> PositionStatFilter { get; set; } = new List<uint>();
 
-        public List<uint> AttributeStatFilter { get; private set; } = new List<uint>();
-        public List<uint> Attribute2ndStatFilter { get; private set; } = new List<uint>();
-        public List<uint> SkillStatFilter { get; private set; } = new List<uint>();
+        public List<uint> AttributeStatFilter { get; set; } = new List<uint>();
+        public List<uint> Attribute2ndStatFilter { get; set; } = new List<uint>();
+        public List<uint> SkillStatFilter { get; set; } = new List<uint>();
 
         public override void Unpack(BinaryReader reader)
         {
@@ -58,6 +58,43 @@ namespace ACE.DatLoader.FileTypes
                 Attribute2ndStatFilter.Add(reader.ReadUInt32());
             for (var i = 0; i < numSkill; i++)
                 SkillStatFilter.Add(reader.ReadUInt32());
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            writer.Write((uint)IntStatFilter.Count);
+            writer.Write((uint)Int64StatFilter.Count);
+            writer.Write((uint)BoolStatFilter.Count);
+            writer.Write((uint)FloatStatFilter.Count);
+            writer.Write((uint)DidStatFilter.Count);
+            writer.Write((uint)IidStatFilter.Count);
+            writer.Write((uint)StringStatFilter.Count);
+            writer.Write((uint)PositionStatFilter.Count);
+
+            PackFilter(writer, IntStatFilter);
+            PackFilter(writer, Int64StatFilter);
+            PackFilter(writer, BoolStatFilter);
+            PackFilter(writer, FloatStatFilter);
+            PackFilter(writer, DidStatFilter);
+            PackFilter(writer, IidStatFilter);
+            PackFilter(writer, StringStatFilter);
+            PackFilter(writer, PositionStatFilter);
+
+            writer.Write((uint)AttributeStatFilter.Count);
+            writer.Write((uint)Attribute2ndStatFilter.Count);
+            writer.Write((uint)SkillStatFilter.Count);
+
+            PackFilter(writer, AttributeStatFilter);
+            PackFilter(writer, Attribute2ndStatFilter);
+            PackFilter(writer, SkillStatFilter);
+        }
+
+        private static void PackFilter(BinaryWriter writer, List<uint> filter)
+        {
+            foreach (var stat in filter)
+                writer.Write(stat);
         }
     }
 }

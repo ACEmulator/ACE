@@ -13,18 +13,18 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.ObjectHierarchy)]
     public class GeneratorTable : FileType
     {
-        internal const uint FILE_ID = 0x0E00000D;
+        public const uint FILE_ID = 0x0E00000D;
 
-        public Generator Generators { get; } = new Generator();
+        public Generator Generators { get; set; } = new Generator();
 
         /// <summary>
         /// This is just a shortcut to Generators.Items[0].Items
         /// </summary>
-        public List<Generator> PlayDayItems { get; private set; } = new List<Generator>();
+        public List<Generator> PlayDayItems { get; set; } = new List<Generator>();
         /// <summary>
         /// This is just a shortcut to Generators.Items[1].Items
         /// </summary>
-        public List<Generator> WeenieObjectsItems { get; private set; } = new List<Generator>();
+        public List<Generator> WeenieObjectsItems { get; set; } = new List<Generator>();
 
         public override void Unpack(BinaryReader reader)
         {
@@ -34,6 +34,13 @@ namespace ACE.DatLoader.FileTypes
 
             PlayDayItems = Generators.Items[0].Items;
             WeenieObjectsItems = Generators.Items[1].Items;
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            Generators.Pack(writer);
         }
     }
 }

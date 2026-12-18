@@ -4,21 +4,21 @@ using ACE.Entity.Enum;
 
 namespace ACE.DatLoader.Entity
 {
-    public class Polygon : IUnpackable
+    public class Polygon : IUnpackable, IPackable
     {
-        public byte NumPts { get; private set; }
-        public StipplingType Stippling { get; private set; } // Whether it has that textured/bumpiness to it
+        public byte NumPts { get; set; }
+        public StipplingType Stippling { get; set; } // Whether it has that textured/bumpiness to it
 
-        public CullMode SidesType { get; private set; }
-        public short PosSurface { get; private set; }
-        public short NegSurface { get; private set; }
+        public CullMode SidesType { get; set; }
+        public short PosSurface { get; set; }
+        public short NegSurface { get; set; }
 
-        public List<short> VertexIds { get; } = new List<short>();
+        public List<short> VertexIds { get; set; } = new List<short>();
 
-        public List<byte> PosUVIndices { get; } = new List<byte>();
-        public List<byte> NegUVIndices { get; private set; } = new List<byte>();
+        public List<byte> PosUVIndices { get; set; } = new List<byte>();
+        public List<byte> NegUVIndices { get; set; } = new List<byte>();
 
-        public List<SWVertex> Vertices;
+        public List<SWVertex> Vertices { get; set; }
 
         public void Unpack(BinaryReader reader)
         {
@@ -48,6 +48,31 @@ namespace ACE.DatLoader.Entity
             {
                 NegSurface = PosSurface;
                 NegUVIndices = PosUVIndices;
+            }
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write((byte)VertexIds.Count);
+            writer.Write((byte)Stippling);
+
+            writer.Write((int)SidesType);
+            writer.Write(PosSurface);
+            writer.Write(NegSurface);
+
+            foreach (var vertexId in VertexIds)
+                writer.Write(vertexId);
+
+            if (!Stippling.HasFlag(StipplingType.NoPos))
+            {
+                foreach (var index in PosUVIndices)
+                    writer.Write(index);
+            }
+
+            if (SidesType == CullMode.Clockwise && !Stippling.HasFlag(StipplingType.NoNeg))
+            {
+                foreach (var index in NegUVIndices)
+                    writer.Write(index);
             }
         }
 

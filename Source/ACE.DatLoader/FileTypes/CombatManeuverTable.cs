@@ -14,9 +14,9 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.CombatTable)]
     public class CombatManeuverTable : FileType
     {
-        public List<CombatManeuver> CMT { get; } = new List<CombatManeuver>();
+        public List<CombatManeuver> CMT { get; set; } = new List<CombatManeuver>();
 
-        public Dictionary<MotionStance, AttackHeights> Stances;
+        public Dictionary<MotionStance, AttackHeights> Stances { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
@@ -50,16 +50,23 @@ namespace ACE.DatLoader.FileTypes
             }
         }
 
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            CMT.Pack(writer);
+        }
+
         public class AttackHeights
         {
-            public Dictionary<AttackHeight, AttackTypes> Table = new Dictionary<AttackHeight, AttackTypes>();
+            public Dictionary<AttackHeight, AttackTypes> Table { get; set; } = new Dictionary<AttackHeight, AttackTypes>();
         }
 
         public class AttackTypes
         {
             // technically there is another MinSkillLevels here in the data,
             // but every MinSkillLevel in the client dats are always 0
-            public Dictionary<AttackType, List<MotionCommand>> Table = new Dictionary<AttackType, List<MotionCommand>>();
+            public Dictionary<AttackType, List<MotionCommand>> Table { get; set; } = new Dictionary<AttackType, List<MotionCommand>>();
         }
 
         public static readonly List<MotionCommand> Invalid = new List<MotionCommand>() { MotionCommand.Invalid };

@@ -7,15 +7,21 @@ namespace ACE.DatLoader.Entity
     /// It is an object and a corresponding position. 
     /// Note that since these are referenced by either a landblock or a cellblock, the corresponding Landblock and Cell should come from the parent.
     /// </summary>
-    public class Stab : IUnpackable
+    public class Stab : IUnpackable, IPackable
     {
-        public uint Id { get; private set; }
-        public Frame Frame { get; } = new Frame();
+        public uint Id { get; set; }
+        public Frame Frame { get; set; } = new Frame();
 
         public void Unpack(BinaryReader reader)
         {
             Id = reader.ReadUInt32();
             Frame.Unpack(reader);
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+            Frame.Pack(writer);
         }
     }
 }
