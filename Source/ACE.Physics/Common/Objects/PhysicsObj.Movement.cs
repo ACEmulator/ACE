@@ -467,9 +467,9 @@ namespace ACE.Physics.Common
             if (target == null)
                 return;
 
-            // as ACE.Server's physics has it: the target's parent is not looked at, this object's own is taken
+            // a target that another object carries: the hold is on the carrier
             if (target.Parent != null)
-                target = Parent;
+                target = target.Parent;
 
             if (target.PartArray != null)
                 PositionManager.StickTo(target.Id, target.PartArray.GetRadius(), target.PartArray.GetHeight());

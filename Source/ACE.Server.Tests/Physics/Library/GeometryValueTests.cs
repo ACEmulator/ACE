@@ -136,7 +136,6 @@ namespace ACE.Server.Tests.Physics.Library
                 var point = inputs.Vector(-60, 60);
 
                 SameBits.Assert(oldBox.Contains(point), box.Contains(point), "Contains");
-                SameBits.Assert(oldBox.GetCenter(), box.GetCenter(), "GetCenter");
 
                 box.GetCorners(corners);
                 var oldCorners = oldBox.GetCorners();
@@ -183,6 +182,15 @@ namespace ACE.Server.Tests.Physics.Library
                 oldLocal.LocalToLocal(oldBox, Inputs.Old(fromPos), Inputs.Old(toPos));
                 AssertSame(oldLocal, local, "LocalToLocal");
             }
+        }
+
+        [TestMethod]
+        public void ABoxsCenter_IsTheMiddleOfItsCorners()
+        {
+            // the retail client's answer; ACE.Server's physics answers half the box's size, so the two are not compared
+            var box = new BBox(new Vector3(1, -6, 3), new Vector3(5, 2, 11));
+
+            Assert.AreEqual(new Vector3(3, -2, 7), box.GetCenter());
         }
 
         [TestMethod]

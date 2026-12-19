@@ -544,6 +544,19 @@ namespace ACE.Server.Tests.Physics.Library
         }
 
         [TestMethod]
+        public void AnObjectStaysAtTheCarrierOfWhatItIsToldToStayAt()
+        {
+            var obj = PlaceOne(96.0f);
+            var other = PlaceOne(100.0f);
+            var carried = rig.Carried(other);
+
+            obj.StickToObject(carried.Id);
+
+            Assert.IsTrue(obj.IsSticky);
+            Assert.AreEqual(other.Id, obj.PositionManager.StickyManager.TargetId);
+        }
+
+        [TestMethod]
         public void AnObjectFarFromThePlayerStopsWalkingToWhereItWas()
         {
             var player = PlaceOne(140.0f);

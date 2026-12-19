@@ -64,12 +64,9 @@ namespace ACE.Physics.Common
             Max = Vector3.Transform(Max, transform);
         }
 
-        /// <summary>
-        /// Half the box's size on each axis, as in ACE.Server's physics. The retail client's is the middle of the two corners.
-        /// </summary>
         public readonly Vector3 GetCenter()
         {
-            return new Vector3((Max.X - Min.X) * 0.5f, (Max.Y - Min.Y) * 0.5f, (Max.Z - Min.Z) * 0.5f);
+            return (Min + Max) * 0.5f;
         }
 
         /// <summary>

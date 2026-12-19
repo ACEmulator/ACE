@@ -1123,7 +1123,7 @@ namespace ACE.Physics.Common
 
         public void SetCurrentCheckPos()
         {
-            SpherePath.CopyCheckPosToCurPos();
+            SpherePath.SetCurPosToCheckPos();
             SpherePath.CurCell = SpherePath.CheckCell;
 
             SpherePath.CacheGlobalCurrCenter();

@@ -87,10 +87,6 @@ namespace ACE.Physics.Common
         private WorldPosition curPos = new WorldPosition(0, WorldFrame.Identity);
         private WorldPosition checkPos = new WorldPosition(0, WorldFrame.Identity);
 
-        // A placement that fits makes the place being checked the last good place, and from then on the two are one place:
-        // moving the one moves the other, until either is set anew. ACE.Server's physics behaves so, and its results depend on it.
-        private bool curPosIsCheckPos;
-
         /// <summary>
         /// The place being checked.
         /// </summary>
@@ -99,16 +95,7 @@ namespace ACE.Physics.Common
         /// <summary>
         /// The last place found good.
         /// </summary>
-        public ref WorldPosition CurPos
-        {
-            get
-            {
-                if (curPosIsCheckPos)
-                    return ref checkPos;
-
-                return ref curPos;
-            }
-        }
+        public ref WorldPosition CurPos => ref curPos;
 
         public void InitPath(ObjCell beginCell, in WorldPosition beginPos, in WorldPosition endPos)
         {
@@ -118,7 +105,7 @@ namespace ACE.Physics.Common
             EndPos = endPos;
 
             InsertType = InsertType.Transition;
-            SetCurPos(beginPos);
+            curPos = beginPos;
 
             CurCell = beginCell;
             CacheGlobalCurrCenter();
@@ -135,32 +122,17 @@ namespace ACE.Physics.Common
             EndPos = endPos;
 
             InsertType = InsertType.Placement;
-            SetCurPos(endPos);
+            curPos = endPos;
 
             CurCell = beginCell;
             CacheGlobalCurrCenter();
         }
 
-        private void SetCurPos(WorldPosition position)
-        {
-            curPosIsCheckPos = false;
-            curPos = position;
-        }
-
         /// <summary>
-        /// Makes the place being checked the last good place. The two stay one place until either is set anew.
+        /// Makes the place being checked the last good place.
         /// </summary>
         public void SetCurPosToCheckPos()
         {
-            curPosIsCheckPos = true;
-        }
-
-        /// <summary>
-        /// Makes the place being checked the last good place, as a copy.
-        /// </summary>
-        public void CopyCheckPosToCurPos()
-        {
-            curPosIsCheckPos = false;
             curPos = checkPos;
         }
 
@@ -303,8 +275,6 @@ namespace ACE.Physics.Common
 
         public void RestoreCheckPos()
         {
-            MaterializeCurPos();
-
             checkPos = BackupCheckPos;
             CheckCell = BackupCell;
             CellArrayValid = false;
@@ -319,22 +289,10 @@ namespace ACE.Physics.Common
 
         public void SetCheckPos(WorldPosition position, ObjCell cell)
         {
-            MaterializeCurPos();
-
             checkPos = position;
             CheckCell = cell;
             CellArrayValid = false;
             CacheGlobalSphere();
-        }
-
-        // The place being checked is about to be set anew: the last good place keeps what the two had in common.
-        private void MaterializeCurPos()
-        {
-            if (!curPosIsCheckPos)
-                return;
-
-            curPos = checkPos;
-            curPosIsCheckPos = false;
         }
 
         public void SetCollide(Vector3 collisionNormal)
@@ -398,7 +356,6 @@ namespace ACE.Physics.Common
             EndPos = default;
             CurCell = null;
 
-            curPosIsCheckPos = false;
             curPos = new WorldPosition(0, WorldFrame.Identity);
             checkPos = new WorldPosition(0, WorldFrame.Identity);
             BackupCheckPos = new WorldPosition(0, WorldFrame.Identity);
