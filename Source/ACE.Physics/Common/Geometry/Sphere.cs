@@ -332,7 +332,9 @@ namespace ACE.Physics.Common
             {
                 var blockOffset = WorldPosition.GetBlockOffset(path.CurPos.Cell, path.CheckPos.Cell);
                 var checkOffset = checkPos.Center - gCenter + blockOffset;
-                var collisionTime = FindTimeOfCollision(checkOffset, globalOffset, radsum + PhysicsGlobals.Epsilon);
+                radsum += PhysicsGlobals.Epsilon;
+
+                var collisionTime = FindTimeOfCollision(checkOffset, globalOffset, radsum);
 
                 if (collisionTime < PhysicsGlobals.Epsilon || collisionTime > 1.0f)
                     return TransitionState.Collided;
@@ -343,7 +345,7 @@ namespace ACE.Physics.Common
                 var collisionNormal = oldDisp * invRad;
 
                 collisions.SetCollisionNormal(collisionNormal);
-                path.AddOffsetToCheckPos(oldDisp);
+                path.AddOffsetToCheckPos(collisionOffset);
 
                 return TransitionState.Adjusted;
             }
