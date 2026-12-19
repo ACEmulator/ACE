@@ -769,7 +769,7 @@ namespace ACE.Physics.Common
 
             var pendingAction = PendingActions[0];
 
-            if (TopLevelObjectId != 0 || MovementType != MovementType.Invalid || Initialized)
+            if (TopLevelObjectId == 0 || MovementType == MovementType.Invalid || Initialized)
             {
                 switch (pendingAction.Type)
                 {
