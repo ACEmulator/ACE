@@ -430,13 +430,18 @@ namespace ACE.Physics.Common
                 if (building == null)
                     continue;
 
-                var position = new WorldPosition(Id, info.Frame.ToWorldFrame());
+                // the cell is looked for with an adjusted copy; the building keeps the dat's frame
+                var frame = info.Frame.ToWorldFrame();
+
+                var position = new WorldPosition(Id, frame);
                 LandDefs.AdjustToOutside(ref position);
 
                 var cell = GetLandCell(position.Cell);
 
                 if (cell == null)
                     continue;
+
+                position.Frame = frame;
 
                 building.SetInitialFrame(position.Frame);
 
@@ -464,7 +469,10 @@ namespace ACE.Physics.Common
 
                 obj.DatObject = true;
 
-                var position = new WorldPosition(Id, info.Frame.ToWorldFrame());
+                // the cell is looked for with an adjusted copy; the object keeps the dat's frame
+                var frame = info.Frame.ToWorldFrame();
+
+                var position = new WorldPosition(Id, frame);
                 LandDefs.AdjustToOutside(ref position);
 
                 var cell = GetLandCell(position.Cell);
@@ -475,7 +483,7 @@ namespace ACE.Physics.Common
                     continue;
                 }
 
-                obj.AddObjToCell(cell, position.Frame);
+                obj.AddObjToCell(cell, frame);
 
                 StaticObjects.Add(obj);
             }
@@ -552,9 +560,12 @@ namespace ACE.Physics.Common
                         var pos = new WorldPosition(Id, WorldFrame.Identity);
                         pos.Frame.Origin = loc;
 
-                        LandDefs.AdjustToOutside(ref pos);
+                        // the cell is looked for with an adjusted copy; the point stays as it was worked out
+                        var cellId = Id;
+                        var adjusted = loc;
+                        LandDefs.AdjustToOutside(ref cellId, ref adjusted);
 
-                        var cell = GetLandCell(pos.Cell);
+                        var cell = GetLandCell(cellId);
 
                         if (cell == null || cell.HasBuilding)
                             continue;
