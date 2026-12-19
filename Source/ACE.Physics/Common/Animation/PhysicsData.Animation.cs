@@ -31,6 +31,14 @@ namespace ACE.Physics.Common
         }
 
         /// <summary>
+        /// Whether the portal dat has the animation. <see cref="GetAnimation"/> answers an empty one for an id it does not have.
+        /// </summary>
+        public bool HasAnimation(uint animationId)
+        {
+            return PortalDat.AllFiles.ContainsKey(animationId);
+        }
+
+        /// <summary>
         /// One for each table, over the dat's own. A motion table the portal dat does not have comes back empty, and with 0 for its id.
         /// </summary>
         public MotionTable GetMotionTable(uint motionTableId)

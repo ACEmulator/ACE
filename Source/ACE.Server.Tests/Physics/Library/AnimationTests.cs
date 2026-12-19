@@ -412,10 +412,14 @@ namespace ACE.Server.Tests.Physics.Library
             var data = DatFiles.Require();
             var inputs = new Inputs(34);
 
+            // an animation that the portal dat does not have
+            const uint missing = 0x03FFFFFF;
+
             var all = Ids(data, 0x03).ToArray();
-            var pool = Enumerable.Range(0, 300).Select(i => all[(long)i * all.Length / 300]).Append(0x03FFFFFFu).ToArray();
+            var pool = Enumerable.Range(0, 300).Select(i => all[(long)i * all.Length / 300]).Append(missing).ToArray();
 
             var counts = new Counts();
+            var missingAppends = 0;
 
             for (var scenario = 0; scenario < 1500; scenario++)
             {
@@ -430,8 +434,17 @@ namespace ACE.Server.Tests.Physics.Library
                     {
                         var id = pool[inputs.Int(pool.Length)];
                         var frames = data.PortalDat.ReadFromDat<DatLoader.FileTypes.Animation>(id).NumFrames;
+                        var lowFrame = PickFrame(inputs, frames);
+                        var highFrame = PickFrame(inputs, frames);
+                        var framerate = PickSpeed(inputs) * 30f;
 
-                        rig.Append(id, PickFrame(inputs, frames), PickFrame(inputs, frames), PickSpeed(inputs) * 30f);
+                        if (id != missing)
+                            rig.Append(id, lowFrame, highFrame, framerate);
+                        else
+                        {
+                            rig.AppendMissing(id, lowFrame, highFrame, framerate);
+                            missingAppends++;
+                        }
                     }
                     else if (roll < 70)
                         rig.Update(PickQuantum(inputs), PickOffset(inputs));
@@ -464,9 +477,10 @@ namespace ACE.Server.Tests.Physics.Library
                 rig.MultiplyCyclicAnimationFramerate(WithSign(PickSpeed(inputs), negative: true));
             }
 
-            Console.WriteLine($"1500 scenarios. {counts}");
+            Console.WriteLine($"1500 scenarios, {missingAppends} times an animation that the dat does not have. {counts}");
 
             Assert.IsGreaterThan(1000, counts.AnimationsDone);
+            Assert.IsGreaterThan(10, missingAppends);
         }
 
         [TestMethod]
@@ -1112,6 +1126,16 @@ namespace ACE.Server.Tests.Physics.Library
                     "AppendAnimation",
                     () => oldSequence.append_animation(new OldAnimData { AnimID = animId, LowFrame = lowFrame, HighFrame = highFrame, Framerate = framerate }),
                     () => sequence.AppendAnimation(new AnimData(animId, lowFrame, highFrame, framerate)));
+                Compare();
+            }
+
+            /// <summary>
+            /// An animation that the portal dat does not have. The library adds nothing, as retail does, where the server's physics adds
+            /// an empty one. So the server's side is not given it, and the two have to be the same after it as before.
+            /// </summary>
+            public void AppendMissing(uint animId, int lowFrame, int highFrame, float framerate)
+            {
+                sequence.AppendAnimation(new AnimData(animId, lowFrame, highFrame, framerate));
                 Compare();
             }
 

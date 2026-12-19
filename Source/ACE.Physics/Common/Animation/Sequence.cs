@@ -155,6 +155,10 @@ namespace ACE.Physics.Common
         /// </summary>
         public void AppendAnimation(in AnimData animData)
         {
+            // an animation the dat does not have is not added
+            if (!data.HasAnimation(animData.AnimId))
+                return;
+
             NodePool<AnimSequenceNode>.AddLast(AnimList, new AnimSequenceNode(data.GetAnimation(animData.AnimId), animData));
 
             FirstCyclic = AnimList.Last;
