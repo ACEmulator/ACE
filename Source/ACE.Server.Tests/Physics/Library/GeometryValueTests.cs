@@ -197,6 +197,7 @@ namespace ACE.Server.Tests.Physics.Library
         public void Spheres_ComeOutAsTheServers()
         {
             var inputs = new Inputs(15);
+            var meetings = 0;
 
             for (var i = 0; i < Rounds; i++)
             {
@@ -214,7 +215,19 @@ namespace ACE.Server.Tests.Physics.Library
                 SameBits.Assert(OldSphere.CollidesWithSphere(disp, radsum), Sphere.CollidesWithSphere(disp, radsum), "CollidesWithSphere");
 
                 var movement = inputs.Chance(10) ? inputs.Vector(-0.01f, 0.01f) : inputs.Vector(-10, 10);
-                SameBits.Assert(OldSphere.FindTimeOfCollision(movement, disp, radsum), Sphere.FindTimeOfCollision(movement, disp, radsum), "FindTimeOfCollision");
+
+                // The server's physics answers the time with its sign turned around, where the library has retail's. The -1 of two spheres
+                // that do not meet is the same on both sides, and so is the NaN that a NaN among the inputs gives.
+                var oldMeeting = OldSphere.FindTimeOfCollision(movement, disp, radsum);
+                var meeting = Sphere.FindTimeOfCollision(movement, disp, radsum);
+
+                if (double.IsNaN(oldMeeting))
+                    Assert.IsTrue(double.IsNaN(meeting), "FindTimeOfCollision with a NaN among the inputs");
+                else if (oldMeeting != -1.0 || meeting != -1.0)
+                {
+                    SameBits.Assert(-oldMeeting, meeting, "FindTimeOfCollision, with the sign of the server's turned");
+                    meetings++;
+                }
 
                 var start = inputs.Vector(-20, 20);
                 var direction = inputs.Chance(10) ? inputs.Vector(-0.01f, 0.01f) : inputs.UnitVector();
@@ -224,6 +237,10 @@ namespace ACE.Server.Tests.Physics.Library
                 SameBits.Assert(oldSphere.SphereIntersectsRay(oldRay, out var oldTime), sphere.SphereIntersectsRay(ray, out var time), "SphereIntersectsRay's result");
                 SameBits.Assert(oldTime, time, "SphereIntersectsRay");
             }
+
+            Console.WriteLine($"{meetings} spheres that meet");
+
+            Assert.IsGreaterThan(1000, meetings);
 
             SameBits.Assert(global::ACE.Server.Physics.PhysicsGlobals.DummySphere.Center, Sphere.Dummy.Center, "the dummy sphere's centre");
             SameBits.Assert(global::ACE.Server.Physics.PhysicsGlobals.DummySphere.Radius, Sphere.Dummy.Radius, "the dummy sphere's radius");

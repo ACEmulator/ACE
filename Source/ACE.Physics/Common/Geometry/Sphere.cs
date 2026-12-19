@@ -126,9 +126,9 @@ namespace ACE.Physics.Common
 
             var cDist = Math.Sqrt(nonCollideB);
             if (similar - cDist < 0)
-                return -1 * (cDist + similar) / distSq;
+                return (cDist + similar) / distSq;
             else
-                return -1 * (similar - cDist) / distSq;
+                return (similar - cDist) / distSq;
         }
 
         public readonly bool Intersects(in Sphere sphere)
