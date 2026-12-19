@@ -8,6 +8,7 @@ using ACE.Entity.Enum;
 using ACE.Physics.Common;
 
 using MotionState = global::ACE.Physics.Common.MotionState;
+using MotionTable = global::ACE.Physics.Common.MotionTable;
 using Sequence = global::ACE.Physics.Common.Sequence;
 
 namespace ACE.Server.Tests.Physics.Library
@@ -25,8 +26,19 @@ namespace ACE.Server.Tests.Physics.Library
         };
 
         /// <summary>
-        /// In 090001A9, 090001FE, 0900020F and 09000230 two of these motions start one another again without end. Without the library's
-        /// guard that is a stack overflow, which ends the test run, and a stop that never ends runs into the time limit.
+        /// The tables in which two of these motions start one another again without end, with the two.
+        /// </summary>
+        private static readonly (uint Table, MotionCommand First, MotionCommand Second)[] EndlessPairs =
+        {
+            (0x090001A9, MotionCommand.TurnRight, MotionCommand.SideStepRight),
+            (0x090001FE, MotionCommand.TurnRight, MotionCommand.TurnLeft),
+            (0x0900020F, MotionCommand.TurnRight, MotionCommand.SideStepRight),
+            (0x09000230, MotionCommand.TurnRight, MotionCommand.SideStepRight),
+        };
+
+        /// <summary>
+        /// Without the library's guard an endless pair is a stack overflow, which ends the test run, and a stop that never ends runs
+        /// into the time limit.
         /// </summary>
         [TestMethod]
         [Timeout(120_000, CooperativeCancellation = false)]
@@ -44,12 +56,7 @@ namespace ACE.Server.Tests.Physics.Library
                 {
                     foreach (var motions in Orders())
                     {
-                        var state = new MotionState();
-                        var sequence = new Sequence(data);
-                        uint animations = 0;
-
-                        table.SetDefaultState(state, sequence, ref animations);
-                        table.DoObjectMotion(style, state, sequence, 1.0f, out _);
+                        var state = NewState(data, table, style, out var sequence);
 
                         foreach (var motion in motions)
                             table.DoObjectMotion((uint)motion, state, sequence, 1.0f, out _);
@@ -63,6 +70,74 @@ namespace ACE.Server.Tests.Physics.Library
 
             Assert.IsTrue(stopped > 0);
             Console.WriteLine($"{tables.Count} tables, {stopped} times");
+        }
+
+        /// <summary>
+        /// A state that was in an endless pair and was stopped starts its modifiers again like one that never was: a turn or a
+        /// sidestep that is in play when the object begins to walk or run still turns or moves it.
+        /// </summary>
+        [TestMethod]
+        public void AStateThatWasInAnEndlessPair_StartsItsModifiersAgain()
+        {
+            var data = DatFiles.Require();
+            var turned = 0;
+
+            foreach (var pair in EndlessPairs)
+            {
+                var table = data.GetMotionTable(pair.Table);
+
+                foreach (var style in table.StyleDefaults.Keys)
+                {
+                    foreach (var modifier in TurnsAndSidesteps.Where(motion => motion != pair.First && motion != pair.Second))
+                    {
+                        foreach (var substate in new[] { MotionCommand.WalkForward, MotionCommand.RunForward })
+                        {
+                            var used = NewState(data, table, style, out var usedSequence);
+
+                            table.DoObjectMotion((uint)pair.First, used, usedSequence, 1.0f, out _);
+                            table.DoObjectMotion((uint)pair.Second, used, usedSequence, 1.0f, out _);
+                            table.StopObjectCompletely(used, usedSequence, out _);
+
+                            var fresh = NewState(data, table, style, out var freshSequence);
+
+                            foreach (var motion in new[] { modifier, substate })
+                            {
+                                table.DoObjectMotion((uint)motion, used, usedSequence, 1.0f, out _);
+                                table.DoObjectMotion((uint)motion, fresh, freshSequence, 1.0f, out _);
+                            }
+
+                            var what = $"{pair.Table:X8}, style {style:X8}, {modifier} then {substate}";
+
+                            Assert.AreEqual(fresh.Substate, used.Substate, what);
+                            CollectionAssert.AreEqual(fresh.Modifiers.Select(m => m.Id).ToList(), used.Modifiers.Select(m => m.Id).ToList(), what);
+                            Assert.AreEqual(freshSequence.Velocity, usedSequence.Velocity, what);
+                            Assert.AreEqual(freshSequence.Omega, usedSequence.Omega, what);
+
+                            if (fresh.Modifiers.Count > 0 && (freshSequence.Velocity.X != 0.0f || freshSequence.Omega.Z != 0.0f))
+                                turned++;
+                        }
+                    }
+                }
+            }
+
+            // otherwise nothing was started again that would show
+            Assert.IsTrue(turned > 0);
+            Console.WriteLine($"{turned} times with a modifier that turns or moves the object");
+        }
+
+        /// <summary>
+        /// A state in a style of a table, as an object has it that was just made.
+        /// </summary>
+        private static MotionState NewState(PhysicsData data, MotionTable table, uint style, out Sequence sequence)
+        {
+            var state = new MotionState();
+            sequence = new Sequence(data);
+            uint animations = 0;
+
+            table.SetDefaultState(state, sequence, ref animations);
+            table.DoObjectMotion(style, state, sequence, 1.0f, out _);
+
+            return state;
         }
 
         /// <summary>

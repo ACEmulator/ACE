@@ -373,7 +373,7 @@ namespace ACE.Physics.Common
         {
             PrepareToEnterWorld();
 
-            return SetPositionInPlace(SetPositionFlags.Placement | SetPositionFlags.SendPositionEvent) == SetPositionError.OK;
+            return SetPositionInPlace(SetPositionFlags.Placement | SetPositionFlags.Slide) == SetPositionError.OK;
         }
 
         /// <summary>
