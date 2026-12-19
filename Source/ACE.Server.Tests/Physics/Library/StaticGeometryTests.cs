@@ -42,6 +42,7 @@ namespace ACE.Server.Tests.Physics.Library
 
             var models = 0;
             var solid = 0;
+            var adjustedToPlane = 0;
             var unbuildable = new List<uint>();
 
             foreach (var id in data.PortalDat.AllFiles.Keys.Where(k => k >> 24 == 0x01).OrderBy(k => k))
@@ -81,13 +82,16 @@ namespace ACE.Server.Tests.Physics.Library
                 solid++;
 
                 AssertSame(expected.PhysicsBSP.RootNode, actual.PhysicsBsp.RootNode, true, what);
-                AssertSameAnswers(expected.PhysicsBSP, actual.PhysicsBsp, actual.PhysicsBsp.GetSphere(), inputs, what);
+                AssertSameAnswers(expected.PhysicsBSP, actual.PhysicsBsp, actual.PhysicsBsp.GetSphere(), inputs, what, ref adjustedToPlane);
             }
 
             Console.WriteLine($"{models} models, {solid} with a physics tree");
             Console.WriteLine($"{unbuildable.Count} models that the server's physics cannot build: {string.Join(" ", unbuildable.Select(id => id.ToString("X8")))}");
 
+            Console.WriteLine($"{adjustedToPlane} spheres taken back to where they touch");
+
             Assert.IsGreaterThan(1000, solid);
+            Assert.IsGreaterThan(100, adjustedToPlane);
         }
 
         [TestMethod]
@@ -97,6 +101,7 @@ namespace ACE.Server.Tests.Physics.Library
             var inputs = new Inputs(22);
 
             var structures = 0;
+            var adjustedToPlane = 0;
             Span<Vector3> corners = stackalloc Vector3[BBox.CornerCount];
 
             foreach (var id in data.PortalDat.AllFiles.Keys.Where(k => k >> 24 == 0x0D).OrderBy(k => k))
@@ -127,7 +132,7 @@ namespace ACE.Server.Tests.Physics.Library
 
                     var around = actual.PhysicsBsp.GetSphere();
 
-                    AssertSameAnswers(expected.PhysicsBSP, actual.PhysicsBsp, around, inputs, what);
+                    AssertSameAnswers(expected.PhysicsBSP, actual.PhysicsBsp, around, inputs, what, ref adjustedToPlane);
 
                     for (var q = 0; q < QueriesPerTree; q++)
                     {
@@ -148,8 +153,10 @@ namespace ACE.Server.Tests.Physics.Library
             }
 
             Console.WriteLine($"{structures} cell structures");
+            Console.WriteLine($"{adjustedToPlane} spheres taken back to where they touch");
 
             Assert.IsGreaterThan(3000, structures);
+            Assert.IsGreaterThan(100, adjustedToPlane);
         }
 
         /// <summary>
@@ -162,7 +169,8 @@ namespace ACE.Server.Tests.Physics.Library
             return around.Center + inputs.PlainVector(-reach, reach);
         }
 
-        private static void AssertSameAnswers(OldBspTree expected, BspTree actual, Sphere around, Inputs inputs, string what)
+        /// <param name="adjustedToPlane">Counts the spheres that AdjustToPlane found a place for.</param>
+        private static void AssertSameAnswers(OldBspTree expected, BspTree actual, Sphere around, Inputs inputs, string what, ref int adjustedToPlane)
         {
             for (var q = 0; q < QueriesPerTree; q++)
             {
@@ -197,10 +205,24 @@ namespace ACE.Server.Tests.Physics.Library
                     var adjusted = sphere;
                     var oldAdjusted = new OldSphere(center, radius);
 
-                    SameBits.Assert(
-                        expected.adjust_to_plane(oldAdjusted, start, oldHit, oldContact),
-                        actual.AdjustToPlane(ref adjusted, start, hit, contact), what + " AdjustToPlane");
+                    // The server's physics never answers yes: its second loop gives up where retail's ends the search. The library has
+                    // retail's loop, which answers yes with the sphere at a place that is clear of the tree. Both leave the sphere at the
+                    // same place.
+                    var oldFound = expected.adjust_to_plane(oldAdjusted, start, oldHit, oldContact);
+                    var found = actual.AdjustToPlane(ref adjusted, start, hit, contact);
+
+                    Assert.IsFalse(oldFound, what + " adjust_to_plane of the server's physics");
                     SameBits.Assert(oldAdjusted.Center, adjusted.Center, what + " AdjustToPlane's sphere");
+
+                    if (found)
+                    {
+                        var touched = hit;
+                        var touchedAt = contact;
+
+                        Assert.IsFalse(actual.RootNode.SphereIntersectsPoly(adjusted, center - start, ref touched, ref touchedAt), what + " AdjustToPlane's place is clear");
+
+                        adjustedToPlane++;
+                    }
                 }
 
                 // a sphere being placed

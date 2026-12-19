@@ -37,7 +37,9 @@ namespace ACE.Physics.Common
 
             const int maxIterations = 15;
 
-            for (var i = 0; i < maxIterations; i++)
+            var tries = 0;
+
+            for (; tries < maxIterations; tries++)
             {
                 var touchTime = hitPoly.AdjustSphereToPoly(checkPos, curPos, movement);
 
@@ -54,24 +56,27 @@ namespace ACE.Physics.Common
                     upperTime = touchTime;
                 }
 
-                if (i == maxIterations - 1)
+                if (tries == maxIterations - 1)
                     return false;
             }
 
-            for (var j = 0; j < maxIterations; j++)
+            // the halving goes on with the tries the first loop left
+            for (; tries < maxIterations; tries++)
             {
                 var averageTime = (lowerTime + upperTime) * 0.5f;
 
                 checkPos.Center = curPos + movement * (float)averageTime;
 
-                if (!RootNode.SphereIntersectsPoly(checkPos, movement, ref hitPoly, ref contactPoint))
-                    upperTime = (lowerTime + upperTime) * 0.5f;
+                if (RootNode.SphereIntersectsPoly(checkPos, movement, ref hitPoly, ref contactPoint))
+                    upperTime = averageTime;
                 else
-                    lowerTime = (lowerTime + upperTime) * 0.5f;
+                    lowerTime = averageTime;
 
                 if (upperTime - lowerTime < 0.02)
-                    return false;
+                    break;
             }
+
+            checkPos.Center = curPos + movement * (float)lowerTime;
 
             return true;
         }
