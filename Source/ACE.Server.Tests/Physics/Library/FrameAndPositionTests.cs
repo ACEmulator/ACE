@@ -1,8 +1,10 @@
+using System;
 using System.Numerics;
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 using ACE.Entity;
+using ACE.Entity.Enum;
 using ACE.Physics.Common;
 
 using NewLandDefs = global::ACE.Physics.Common.LandDefs;
@@ -227,10 +229,51 @@ namespace ACE.Server.Tests.Physics.Library
                 var right = new Vector2(inputs.Float(-1, 1), inputs.Float(-1, 1));
                 var attackHeight = inputs.Float(-0.5f, 3);
 
-                SameBits.Assert(
-                    (int)global::ACE.Server.Physics.Sphere.Attack(oldPosition, radius, height, oldOther, left, right, otherRadius, attackHeight),
-                    (int)Sphere.Attack(position, radius, height, other, left, right, otherRadius, attackHeight), "Sphere.Attack");
+                // Retail's rule, which the server's physics lacks: an attacker whose centre is further above or below the target's than the
+                // two radii together strikes nothing. The other rules of retail's are in SphereAttack_HasRetailsRulesWhereTheServerHasOthers.
+                var apart = Math.Abs(other.LocalToLocal(position, Vector3.Zero).Z) > radius + otherRadius;
+
+                var struck = Sphere.Attack(position, radius, height, other, left, right, otherRadius, attackHeight);
+
+                if (apart)
+                    Assert.AreEqual(Quadrant.None, struck, "Sphere.Attack of two that are apart in height");
+                else
+                    SameBits.Assert((int)global::ACE.Server.Physics.Sphere.Attack(oldPosition, radius, height, oldOther, left, right, otherRadius, attackHeight), (int)struck, "Sphere.Attack");
             }
+        }
+
+        /// <summary>
+        /// Where the server's physics has another rule than retail's CSphere::attack, the library has retail's.
+        /// </summary>
+        [TestMethod]
+        public void SphereAttack_HasRetailsRulesWhereTheServerHasOthers()
+        {
+            const uint cell = 0xA9B40001;
+
+            var target = new WorldPosition(cell, new WorldFrame(new Vector3(100, 100, 50), Quaternion.Identity));
+
+            // A target 3 m high, both radii 1 m, and a sweep that takes in every direction, so that only the attacker's place counts.
+            Quadrant Strike(Vector3 offset, float attackHeight)
+            {
+                var attacker = new WorldPosition(cell, new WorldFrame(target.Frame.Origin + offset, Quaternion.Identity));
+
+                return Sphere.Attack(target, 1.0f, 3.0f, attacker, Vector2.Zero, Vector2.Zero, 1.0f, attackHeight);
+            }
+
+            // an attacker that is neither left nor right of the target strikes its right, and one neither in front of it nor behind it its front
+            Assert.AreEqual(Quadrant.Right | Quadrant.Front | Quadrant.Medium, Strike(new Vector3(0, 1, 0), 1.5f));
+            Assert.AreEqual(Quadrant.Right | Quadrant.Back | Quadrant.Medium, Strike(new Vector3(0, -1, 0), 1.5f));
+            Assert.AreEqual(Quadrant.Right | Quadrant.Front | Quadrant.Medium, Strike(new Vector3(1, 0, 0), 1.5f));
+            Assert.AreEqual(Quadrant.Left | Quadrant.Front | Quadrant.Medium, Strike(new Vector3(-1, 0, 0), 1.5f));
+
+            // low ends at 0.333333 of the target's height and high begins at 0.666667 of it, where a third and two thirds would give low and high
+            Assert.AreEqual(Quadrant.Right | Quadrant.Front | Quadrant.Medium, Strike(new Vector3(1, 1, 0), 0.9999995f));
+            Assert.AreEqual(Quadrant.Right | Quadrant.Front | Quadrant.Medium, Strike(new Vector3(1, 1, 0), 2.0000005f));
+
+            // further apart in height than the two radii together, nothing is struck
+            Assert.AreEqual(Quadrant.Right | Quadrant.Front | Quadrant.Medium, Strike(new Vector3(1, 1, 2), 1.5f));
+            Assert.AreEqual(Quadrant.None, Strike(new Vector3(1, 1, 2.001f), 1.5f));
+            Assert.AreEqual(Quadrant.None, Strike(new Vector3(1, 1, -2.001f), 1.5f));
         }
 
         [TestMethod]

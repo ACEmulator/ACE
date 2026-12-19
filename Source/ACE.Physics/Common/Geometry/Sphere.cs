@@ -10,8 +10,8 @@ namespace ACE.Physics.Common
 {
     public struct Sphere : IEquatable<Sphere>
     {
-        private const float ThresholdMed = 1.0f / 3.0f;
-        private const float ThresholdHigh = 2.0f / 3.0f;
+        private const double ThresholdMed = 0.333333;
+        private const double ThresholdHigh = 0.666667;
 
         public Vector3 Center;
         public float Radius;
@@ -49,11 +49,14 @@ namespace ACE.Physics.Common
             if (distSq > radsum * radsum)
                 return Quadrant.None;
 
+            if (Math.Abs(center.Z) > radsum)
+                return Quadrant.None;
+
             var hitLoc = targetPos.LocalToLocal(attackPos, Vector3.Zero);
 
-            var quadrant = hitLoc.X <= 0.0f ? Quadrant.Left : Quadrant.Right;
+            var quadrant = hitLoc.X >= 0.0f ? Quadrant.Right : Quadrant.Left;
 
-            quadrant |= hitLoc.Y > 0.0f ? Quadrant.Front : Quadrant.Back;
+            quadrant |= hitLoc.Y >= 0.0f ? Quadrant.Front : Quadrant.Back;
 
             if (attackHeight < targetHeight * ThresholdMed)
                 quadrant |= Quadrant.Low;
