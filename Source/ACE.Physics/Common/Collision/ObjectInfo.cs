@@ -98,7 +98,7 @@ namespace ACE.Physics.Common
             {
                 var dist = Vector3.Dot(checkPos.Center, contactPlane.Normal) + contactPlane.D - checkPos.Radius;
 
-                if (dist > -PhysicsGlobals.Epsilon && path.HasBeginPos && (path.BeginPos.Cell & 0xFFFF) >= 0x100)
+                if (dist > -PhysicsGlobals.Epsilon)
                     return TransitionState.OK;
 
                 var offset = checkPos.Center - path.GlobalCurrCenter[0].Center;
