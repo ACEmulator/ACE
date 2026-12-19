@@ -450,6 +450,10 @@ namespace ACE.Physics.Common
             foreach (var stab in StaticObjectStabs)
             {
                 var staticObj = PhysicsObj.MakeObject(world, stab.Id, 0, false);
+
+                if (staticObj == null)
+                    continue;
+
                 staticObj.DatObject = true;
                 staticObj.AddObjToCell(this, stab.Frame.ToWorldFrame());
 

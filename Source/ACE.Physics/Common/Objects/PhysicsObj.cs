@@ -179,16 +179,15 @@ namespace ACE.Physics.Common
 
         /// <summary>
         /// Makes an object from a setup or a model of the portal dat. It is not in the world yet.
-        /// An id that is neither leaves the object without parts.
         /// </summary>
+        /// <returns>Null when the dat has no such setup or model, or one of its parts could not be made.</returns>
         /// <param name="dynamic">Whether the object can move.</param>
         public static PhysicsObj MakeObject(PhysicsWorld world, uint dataId, uint objectId, bool dynamic, bool sightObj = false)
         {
             var obj = new PhysicsObj(world);
 
-            obj.InitObjectBegin(objectId, dynamic);
-            obj.InitPartArrayObject(dataId, true);
-            obj.InitObjectEnd();
+            if (!obj.InitObjectBegin(objectId, dynamic) || !obj.InitPartArrayObject(dataId, true) || !obj.InitObjectEnd())
+                return null;
 
             obj.IsSightObj = sightObj;
 

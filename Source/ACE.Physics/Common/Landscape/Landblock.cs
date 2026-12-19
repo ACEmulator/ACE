@@ -458,6 +458,10 @@ namespace ACE.Physics.Common
             foreach (var info in Info.Objects)
             {
                 var obj = PhysicsObj.MakeObject(World, info.Id, 0, false);
+
+                if (obj == null)
+                    continue;
+
                 obj.DatObject = true;
 
                 var position = new WorldPosition(Id, info.Frame.ToWorldFrame());
@@ -571,6 +575,10 @@ namespace ACE.Physics.Common
                             pos.Frame = ScenePlacement.RotateObj(obj, globalCellX, globalCellY, j, pos.Frame.Origin);
 
                         var physicsObj = PhysicsObj.MakeObject(World, obj.ObjId, 0, false);
+
+                        if (physicsObj == null)
+                            continue;
+
                         physicsObj.DatObject = true;
                         physicsObj.SetInitialFrame(pos.Frame);
 
