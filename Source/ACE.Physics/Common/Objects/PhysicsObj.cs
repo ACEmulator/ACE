@@ -394,7 +394,7 @@ namespace ACE.Physics.Common
 
         public double GetStartConstraintDistance()
         {
-            return (Position.Cell & 0xFFFF) < 0x100 ? 5.0f : 10.0f;
+            return (Position.Cell & 0xFFFF) < 0x100 ? 10.0f : 5.0f;
         }
 
         public float GetHeading()
