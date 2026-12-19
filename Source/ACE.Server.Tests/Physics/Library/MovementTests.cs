@@ -672,6 +672,31 @@ namespace ACE.Server.Tests.Physics.Library
             Assert.IsLessThan(listedWhenFreed, listedStill);
         }
 
+        /// <summary>
+        /// A watcher keeps the context it gave when its target tells of itself, as in retail's TargetManager::ReceiveUpdate. The server's
+        /// physics takes the update's, which is always 0. Every watch of a server is started with 0, so the scenes give no other.
+        /// </summary>
+        [TestMethod]
+        public void AWatcher_KeepsItsContextWhenItsTargetTellsOfItself()
+        {
+            var ownWorld = new PhysicsWorld(DatFiles.Require()) { CurrentTime = 800_000_000.0 };
+
+            var target = new PhysicsObj(ownWorld);
+            target.SetObjectId(0x80200001);
+
+            var watcher = new PhysicsObj(ownWorld);
+            watcher.SetObjectId(0x80200002);
+
+            watcher.SetTarget(3, target.Id, 0.5f, 0.0);
+
+            var info = watcher.TargetManager.TargetInfo;
+
+            // the target told of itself at once
+            Assert.AreEqual(TargetStatus.OK, info.Status);
+            Assert.AreEqual(target.Id, info.ObjectId);
+            Assert.AreEqual(3u, info.ContextId);
+        }
+
         private static bool ListsAsPlayer(Actor actor, PhysicsObj player)
         {
             foreach (var known in actor.New.ObjMaint.GetKnownPlayers())
@@ -2431,7 +2456,13 @@ namespace ACE.Server.Tests.Physics.Library
 
                     // another creature, one that is not there, or none
                     var id = inputs.Chance(5) ? 0 : inputs.Chance(5) ? 0x80FFFF00 + (uint)inputs.Int(8) : other != null ? other.New.Id : actor.New.Id;
-                    var context = inputs.Chance(4) ? (uint)inputs.Int(3) : 0;
+                    // The context is 0, as from every caller of a server. For another one the library has retail's rule and the server's
+                    // physics its own (AWatcher_KeepsItsContextWhenItsTargetTellsOfItself). One is still drawn, so that the scenes stay
+                    // the ones they were.
+                    if (inputs.Chance(4))
+                        inputs.Int(3);
+
+                    const uint context = 0;
                     var radius = inputs.Plain(0.1f, 3.0f);
                     var quantum = inputs.Chance(3) ? 0.0 : inputs.Plain(0.1f, 2.0f);
 
