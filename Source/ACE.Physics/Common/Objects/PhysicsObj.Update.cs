@@ -100,8 +100,8 @@ namespace ACE.Physics.Common
 
                         newPos.Frame.SetVectorHeading(Vector3.Normalize(diff));
                     }
-                    else if ((State & PhysicsState.Sledding) != 0 && Velocity != Vector3.Zero)
-                        newPos.Frame.SetVectorHeading(Vector3.Normalize(Velocity));
+                    else if ((State & PhysicsState.Sledding) != 0 && !VectorExtensions.IsZero(Velocity))
+                        newPos.Frame.SetHeading(Velocity.GetHeading());
 
                     if (LandDefs.GetBlockDist(Position.Cell, newPos.Cell) > 1)
                     {

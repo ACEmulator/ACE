@@ -476,7 +476,7 @@ namespace ACE.Physics.Common
 
         public void CalcAcceleration()
         {
-            if ((TransientState & TransientStateFlags.Contact) != 0 && (TransientState & TransientStateFlags.OnWalkable) != 0)
+            if ((TransientState & TransientStateFlags.Contact) != 0 && (TransientState & TransientStateFlags.OnWalkable) != 0 && (State & PhysicsState.Sledding) == 0)
                 Omega = Acceleration = Vector3.Zero;
             else if ((State & PhysicsState.Gravity) != 0)
                 Acceleration = new Vector3(0, 0, PhysicsGlobals.Gravity);
@@ -502,7 +502,7 @@ namespace ACE.Physics.Common
             {
                 if (velocityMag2 < 1.5625f)
                     friction = 1.0f;
-                else if (velocityMag2 >= 6.25f && ContactPlane.Normal.Z > 0.99999536f)
+                else if (velocityMag2 >= 6.25f && ContactPlane.Normal.Z < Math.Cos(0.1745329251994329))
                     friction = 0.2f;
             }
 
