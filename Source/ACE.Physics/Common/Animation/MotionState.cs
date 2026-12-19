@@ -24,6 +24,16 @@ namespace ACE.Physics.Common
         /// </summary>
         public readonly LinkedList<MotionEntry> Actions = new LinkedList<MotionEntry>();
 
+        /// <summary>
+        /// How many times over the motion table is starting the modifiers again at the moment.
+        /// </summary>
+        internal int ReModifyDepth;
+
+        /// <summary>
+        /// Whether that was found to have no end. It is then given up at every level.
+        /// </summary>
+        internal bool ReModifyIsEndless;
+
         public void AddAction(uint action, float speedMod)
         {
             Actions.AddLast(new MotionEntry(action, speedMod));

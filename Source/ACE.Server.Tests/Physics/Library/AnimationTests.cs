@@ -895,8 +895,9 @@ namespace ACE.Server.Tests.Physics.Library
             /// The server's physics starts the modifiers of a state again after a change of substate. A modifier that is also a substate
             /// with a cycle is started as a substate then, which makes the substate before it a modifier, which is started again in turn:
             /// two such motions in one state take turns until the stack is used up. Motion tables 090001A9, 090001FE, 0900020F and 09000230
-            /// have such a pair in one style (turn right, then sidestep right or turn left). The library does the same, so a call that
-            /// could come to that is not made. The check is wider than the fault: it does not look at the style.
+            /// have such a pair in one style (turn right, then sidestep right or turn left). The library gives such a chain up
+            /// (<see cref="MotionTableTests"/>), but the server's physics does not return, so a call that could come to that is not made.
+            /// The check is wider than the fault: it does not look at the style.
             /// </summary>
             public bool WouldNotReturn(uint motion, MotionState state)
             {

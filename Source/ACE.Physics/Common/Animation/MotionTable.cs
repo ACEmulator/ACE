@@ -15,6 +15,9 @@ namespace ACE.Physics.Common
     {
         private const uint MotionIdMask = 0xFFFFFF;
 
+        // Far more than modifiers starting one another need. Only a chain without an end gets there.
+        private const int MaxReModifyDepth = 32;
+
         /// <summary>
         /// 0 for a table that the portal dat does not have. Such a table is empty.
         /// </summary>
@@ -541,8 +544,18 @@ namespace ACE.Physics.Common
         /// </summary>
         private void ReModify(Sequence sequence, MotionState state)
         {
+            // In a motion table where two motions are each both a cycle and a modifier, such as turning and sidestepping, each puts the other back on the
+            // list when it is started, and neither ever ends. Retail's loop has no guard either (CMotionTable::re_modify).
+            if (state.ReModifyDepth >= MaxReModifyDepth)
+            {
+                state.ReModifyIsEndless = true;
+                return;
+            }
+
+            state.ReModifyDepth++;
+
             // As many times as there are modifiers now. Starting one again can add to the list, and it is the first of the list that is taken each time.
-            for (var count = state.Modifiers.Count; count > 0; count--)
+            for (var count = state.Modifiers.Count; count > 0 && !state.ReModifyIsEndless; count--)
             {
                 var speedMod = state.Modifiers.First.Value.SpeedMod;
                 var motion = state.Modifiers.First.Value.Id;
@@ -551,6 +564,9 @@ namespace ACE.Physics.Common
 
                 GetObjectSequence(motion, state, sequence, speedMod, out _, false);
             }
+
+            if (--state.ReModifyDepth == 0)
+                state.ReModifyIsEndless = false;
         }
 
         private static void AddMotion(Sequence sequence, MotionData motionData, float speed)
