@@ -219,7 +219,7 @@ namespace ACE.Physics.Common
                 return;
 
             var portal = Portals[portalId];
-            var portalPoly = CellStructure.Portals[portalId];
+            var portalPoly = portalPolygons[portalId];
 
             foreach (var part in parts.Parts)
             {
