@@ -203,12 +203,12 @@ namespace ACE.Physics.Common
                 if (movement.Z > 0.0f)
                 {
                     collisionNormal = new Vector3(0, 0, -1.0f);
-                    time = (movement.Z + checkPos.Radius) / movement.Z * -1.0f;
+                    time = -((oldDisp.Z + checkPos.Radius) / movement.Z);
                 }
                 else
                 {
                     collisionNormal = new Vector3(0, 0, 1.0f);
-                    time = (checkPos.Radius + Height - movement.Z) / movement.Z;
+                    time = (checkPos.Radius + Height - oldDisp.Z) / movement.Z;
                 }
 
                 scaledMovement = movement * time;
@@ -237,7 +237,7 @@ namespace ACE.Physics.Common
                 if (time < 0.0f || time > 1.0f)
                     return TransitionState.Collided;
 
-                offset = globCenter - scaledMovement - checkPos.Center;
+                offset = globCenter + scaledMovement - checkPos.Center;
                 path.AddOffsetToCheckPos(offset);
                 collisions.SetCollisionNormal(collisionNormal);
 
