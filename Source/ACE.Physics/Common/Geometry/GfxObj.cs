@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Numerics;
 
+using ACE.Entity.Enum;
+
 namespace ACE.Physics.Common
 {
     /// <summary>
@@ -35,7 +37,7 @@ namespace ACE.Physics.Common
         {
             Id = gfxObj.Id;
 
-            if (gfxObj.PhysicsPolygons.Count > 0)
+            if ((gfxObj.Flags & GfxObjFlags.HasPhysics) != 0)
             {
                 var polygons = new Dictionary<ushort, Polygon>(gfxObj.PhysicsPolygons.Count);
 
