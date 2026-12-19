@@ -47,7 +47,9 @@ namespace ACE.Physics.Common
 
         public void AddToCell(LandCell newCell)
         {
-            newCell.Building = this;
+            // a land cell keeps the first building it was given
+            if (newCell.Building == null)
+                newCell.Building = this;
             SetCellId(newCell.Id);
             CurCell = newCell;
         }
