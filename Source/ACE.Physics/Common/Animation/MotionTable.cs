@@ -282,9 +282,10 @@ namespace ACE.Physics.Common
                 if (substate != currState.Substate)
                     toDefault = GetLink(currState.Style, currState.Substate, currState.SubstateMod, substate, speedMod);
 
-                if (substate != 0)
+                // the new style's own default substate
+                if (StyleDefaults.TryGetValue(motion, out var newSubstate))
                 {
-                    Cycles.TryGetValue((motion << 16) | (substate & MotionIdMask), out var cycle);
+                    Cycles.TryGetValue((motion << 16) | (newSubstate & MotionIdMask), out var cycle);
 
                     if (cycle != null)
                     {
@@ -312,7 +313,7 @@ namespace ACE.Physics.Common
                         AddMotion(sequence, fromDefaultStyle, speedMod);
                         AddMotion(sequence, cycle, speedMod);
 
-                        currState.Substate = substate;
+                        currState.Substate = newSubstate;
                         currState.Style = motion;
                         currState.SubstateMod = speedMod;
 
