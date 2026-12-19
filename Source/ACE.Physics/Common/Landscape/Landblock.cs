@@ -515,8 +515,18 @@ namespace ACE.Physics.Common
                 var terrainType = terrain >> 2 & 0x1F;
                 var sceneType = terrain >> 11;
 
-                var sceneInfo = (int)region.TerrainInfo.TerrainTypes[terrainType].SceneTypes[sceneType];
-                var scenes = region.SceneInfo.SceneTypes[sceneInfo].Scenes;
+                // a terrain word that names what the region does not have gets no scenery
+                var terrainTypes = region.TerrainInfo.TerrainTypes;
+
+                if (terrainType >= terrainTypes.Count || sceneType >= terrainTypes[terrainType].SceneTypes.Count)
+                    continue;
+
+                var sceneInfo = terrainTypes[terrainType].SceneTypes[sceneType];
+
+                if (sceneInfo >= (uint)region.SceneInfo.SceneTypes.Count)
+                    continue;
+
+                var scenes = region.SceneInfo.SceneTypes[(int)sceneInfo].Scenes;
 
                 if (scenes.Count == 0)
                     continue;
