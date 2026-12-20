@@ -299,14 +299,14 @@ namespace ACE.Physics.Common
             if (quantum <= PhysicsGlobals.MaxQuantum)
             {
                 PhysicsTimerCurrentTime += quantum;
-                UpdateObjectInternal(quantum);
+                StepAsClient(quantum);
             }
             else
             {
                 do
                 {
                     PhysicsTimerCurrentTime += PhysicsGlobals.MaxQuantum;
-                    UpdateObjectInternal(PhysicsGlobals.MaxQuantum);
+                    StepAsClient(PhysicsGlobals.MaxQuantum);
                     quantum -= PhysicsGlobals.MaxQuantum;
                 }
                 while (quantum > PhysicsGlobals.MaxQuantum);
@@ -315,13 +315,70 @@ namespace ACE.Physics.Common
                 if (quantum > PhysicsGlobals.MinQuantum)
                 {
                     PhysicsTimerCurrentTime += quantum;
-                    UpdateObjectInternal(quantum);
+                    StepAsClient(quantum);
                 }
             }
 
             UpdateTime = PhysicsTimerCurrentTime;
 
             return true;
+        }
+
+        /// <summary>
+        /// Moves a static object's own animation and scripts on to the time of the world. A static object is not updated as others are.
+        /// </summary>
+        // retail: CPhysicsObj::animate_static_object
+        internal void AnimateStaticObject()
+        {
+            if (CurCell == null)
+                return;
+
+            PhysicsTimerCurrentTime = World.CurrentTime;
+
+            var quantum = World.CurrentTime - UpdateTime;
+
+            if (quantum > PhysicsGlobals.Epsilon)
+            {
+                // a time too short for a step waits for the next call
+                if (quantum < PhysicsGlobals.MinQuantum)
+                    return;
+
+                // more than two seconds are dropped. Up to that the time is one step: it is not cut into tenths of a second
+                if (quantum <= PhysicsGlobals.HugeQuantum && PartArray != null)
+                {
+                    if ((State & PhysicsState.HasDefaultAnim) != 0)
+                    {
+                        // the animation moves the parts and not the object
+                        var unused = WorldFrame.Identity;
+
+                        PartArray.Update(quantum, ref unused);
+
+                        // retail turns the object by its whole turn rate at each step, however long the step
+                        Position.Frame.GRotate(Omega);
+
+                        if ((State & PhysicsState.ParticleEmitter) == 0 && ((State & PhysicsState.HasPhysicsBSP) != 0 || World.UpdateAllParts))
+                            PartArray.SetFrame(Position.Frame);
+
+                        UpdateChildrenInternal();
+                    }
+
+                    if ((State & PhysicsState.HasDefaultScript) != 0 && scriptManager != null)
+                        scriptManager.UpdateScripts();
+
+                    ProcessHooks();
+                }
+            }
+
+            UpdateTime = World.CurrentTime;
+        }
+
+        // retail: CPhysicsObj::UpdateObjectInternal, whose end goes on with the scripts, for an object at rest too
+        private void StepAsClient(double quantum)
+        {
+            UpdateObjectInternal(quantum);
+
+            if (scriptManager != null)
+                scriptManager.UpdateScripts();
         }
     }
 }

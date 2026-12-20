@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -6,6 +9,7 @@ using ACE.Entity;
 using ACE.Entity.Enum;
 using ACE.Physics.Common;
 
+using AnimationHook = global::ACE.DatLoader.Entity.AnimationHook;
 using MovementParameters = global::ACE.Physics.Common.MovementParameters;
 using InterpretedMotionState = global::ACE.Physics.Common.InterpretedMotionState;
 using PhysicsObj = global::ACE.Physics.Common.PhysicsObj;
@@ -312,6 +316,233 @@ namespace ACE.Server.Tests.Physics.Library
             Simulate(obj, 1.0);
 
             Assert.IsLessThan(0.05f, obj.Position.Distance(stopped), "it did not stop");
+        }
+
+        [TestMethod]
+        public void AHostIsToldWhatTheAnimationFramesAskFor()
+        {
+            var obj = PlaceOne(96.0f, East);
+            var told = new List<AnimationHook>();
+
+            world.AnimationHookSink = (teller, hook) =>
+            {
+                Assert.AreSame(obj, teller, "the only object that plays an animation");
+                told.Add(hook);
+            };
+
+            try
+            {
+                obj.ApplyInterpretedMovement(NonCombat, new InterpretedMotionState { ForwardCommand = (uint)MotionCommand.WalkForward }, 0, false);
+
+                Simulate(obj, 3.0);
+
+                Console.WriteLine($"three seconds of walking: {string.Join(", ", told.GroupBy(hook => hook.HookType).Select(kinds => $"{kinds.Count()} {kinds.Key}"))}");
+
+                Assert.IsGreaterThan(3, told.Count, "three seconds of walking asked for nothing");
+                Assert.IsFalse(told.Any(hook => hook.HookType == AnimationHookType.AnimationDone), "the end of an animation is the physics' own");
+
+                // each once, in the order they were asked for
+                var first = new AnimationHook();
+                var second = new AnimationHook();
+
+                told.Clear();
+
+                obj.AddAnimHook(first);
+                obj.AddAnimHook(second);
+
+                Assert.IsTrue(Step(obj, ClientRig.Tick), "the object was not updated");
+
+                Assert.IsGreaterThanOrEqualTo(2, told.Count);
+                Assert.AreSame(first, told[0]);
+                Assert.AreSame(second, told[1]);
+                Assert.AreEqual(2, told.Count(hook => ReferenceEquals(hook, first) || ReferenceEquals(hook, second)));
+            }
+            finally
+            {
+                world.AnimationHookSink = null;
+            }
+
+            // without a listener they are not kept for a later one
+            told.Clear();
+
+            Simulate(obj, 1.0);
+
+            Assert.AreEqual(0, told.Count);
+            Assert.AreEqual(0, obj.AnimHooks.Count);
+        }
+
+        [TestMethod]
+        public void AWorldThatDrawsKeepsEveryPartWhereTheAnimationHasIt()
+        {
+            var obj = PlaceOne(96.0f, East);
+
+            Assert.IsFalse(obj.PartArray.HasPhysicsBsp(), "a human is run into by its spheres, not by its parts");
+
+            // without the switch only the parts that can be run into are moved: these stay where the walk began
+            obj.ApplyInterpretedMovement(NonCombat, new InterpretedMotionState { ForwardCommand = (uint)MotionCommand.WalkForward }, 0, false);
+
+            Simulate(obj, 3.0);
+
+            Assert.IsGreaterThan(2.0f, FarthestPart(obj), "the parts went with the object");
+
+            world.UpdateAllParts = true;
+
+            try
+            {
+                var lastPart = obj.PartArray.Parts[obj.PartArray.NumParts - 1];
+                var poses = new HashSet<Vector3>();
+
+                for (var frame = 0; frame < 120; frame++)
+                {
+                    Simulate(obj, ClientRig.Tick);
+
+                    AssertPartsAreWhereTheAnimationHasThem(obj);
+
+                    poses.Add(lastPart.Pos.Frame.Origin - obj.Position.Frame.Origin);
+                }
+
+                Assert.IsLessThan(1.5f, FarthestPart(obj), "a part was left behind");
+                Assert.IsGreaterThan(10, poses.Count, "the walk does not show in the parts");
+
+                // on the spot the parts turn with the object
+                var facing = obj.PartArray.Parts[0].Pos.Frame.Orientation;
+
+                obj.ApplyInterpretedMovement(NonCombat, new InterpretedMotionState { TurnCommand = (uint)MotionCommand.TurnRight }, 0, false);
+
+                for (var frame = 0; frame < 60; frame++)
+                {
+                    Simulate(obj, ClientRig.Tick);
+
+                    AssertPartsAreWhereTheAnimationHasThem(obj);
+                }
+
+                Assert.AreNotEqual(facing, obj.PartArray.Parts[0].Pos.Frame.Orientation, "the parts did not turn");
+            }
+            finally
+            {
+                world.UpdateAllParts = false;
+            }
+        }
+
+        // how far along the ground the farthest part is from its object
+        private static float FarthestPart(PhysicsObj obj)
+        {
+            var farthest = 0.0f;
+
+            for (var i = 0; i < obj.PartArray.NumParts; i++)
+            {
+                var offset = obj.PartArray.Parts[i].Pos.Frame.Origin - obj.Position.Frame.Origin;
+
+                farthest = Math.Max(farthest, new Vector2(offset.X, offset.Y).Length());
+            }
+
+            return farthest;
+        }
+
+        private static void AssertPartsAreWhereTheAnimationHasThem(PhysicsObj obj)
+        {
+            var animFrame = obj.PartArray.Sequence.GetCurrAnimFrame();
+
+            Assert.IsNotNull(animFrame);
+
+            for (var i = 0; i < Math.Min(obj.PartArray.NumParts, animFrame.Frames.Count); i++)
+            {
+                var expected = WorldFrame.Combine(obj.Position.Frame, animFrame.Frames[i].ToWorldFrame(), obj.PartArray.Scale);
+                var part = obj.PartArray.Parts[i].Pos.Frame;
+
+                Assert.AreEqual(expected.Origin, part.Origin, $"part {i}");
+                Assert.AreEqual(expected.Orientation, part.Orientation, $"part {i}");
+            }
+        }
+
+        [TestMethod]
+        public void ASetupsOwnAnimationPlaysAtThirtyFramesASecond()
+        {
+            var below = rig.Place(96.0f);
+            var server = new PhysicsWorld(DatFiles.Require()) { CurrentTime = rig.Now };
+            var played = 0;
+
+            foreach (var setupId in SetupsWithAnAnimationOfTheirOwn().Take(12))
+            {
+                var obj = Hang(world, setupId, 0x80031000 + (uint)played, below);
+                var serverObj = Hang(server, setupId, 0x80032000 + (uint)played, below);
+
+                try
+                {
+                    var sequence = obj.PartArray.Sequence;
+                    var animation = sequence.CurrAnim.Value;
+                    var frames = animation.HighFrame - animation.LowFrame + 1;
+                    var first = sequence.FrameNumber;
+                    var entered = obj.UpdateTime;
+
+                    rig.Simulate(0.5);
+
+                    var elapsed = obj.UpdateTime - entered;
+
+                    Assert.IsGreaterThan(0.4, elapsed, $"setup {setupId:X8} was not updated");
+
+                    // the animation goes round: after its last frame comes its first
+                    var expected = animation.LowFrame + (first - animation.LowFrame + 30.0 * elapsed) % frames;
+
+                    Assert.AreEqual(expected, sequence.FrameNumber, 0.01, $"setup {setupId:X8}, an animation of {frames} frames");
+
+                    // a server's world has the animation and it stands still, as in today's server
+                    var serverSequence = serverObj.PartArray.Sequence;
+                    var serverFirst = serverSequence.FrameNumber;
+
+                    for (var i = 0; i < 15; i++)
+                    {
+                        server.CurrentTime += ClientRig.Tick * 2;
+                        serverObj.UpdateObject();
+                    }
+
+                    Assert.IsGreaterThan(0.4, serverObj.UpdateTime - entered, $"setup {setupId:X8} was not updated in the server's world");
+                    Assert.AreEqual(serverFirst, serverSequence.FrameNumber, $"setup {setupId:X8} in a server's world");
+                }
+                finally
+                {
+                    obj.DestroyObject();
+                    serverObj.DestroyObject();
+                }
+
+                played++;
+            }
+
+            Assert.IsGreaterThan(5, played);
+        }
+
+        // an object of a setup in the air above another: nothing holds it and nothing but its animation moves it
+        private static PhysicsObj Hang(PhysicsWorld inWorld, uint setupId, uint id, PhysicsObj above)
+        {
+            var obj = new PhysicsObj(inWorld);
+
+            obj.MakeAnimObject(setupId, true);
+            obj.SetObjectId(id);
+            obj.State = PhysicsState.Ethereal | PhysicsState.IgnoreCollisions;
+            obj.Position.Cell = above.Position.Cell;
+
+            var frame = new WorldFrame(above.Position.Frame.Origin + new Vector3(0, 0, 5.0f), Quaternion.Identity);
+
+            Assert.IsTrue(obj.EnterWorld(new WorldPosition(above.Position.Cell, frame)) && obj.CurCell != null, $"setup {setupId:X8} found no place");
+
+            return obj;
+        }
+
+        // setups of the dat with an animation of their own of several frames, and without a motion table that would put another in its place
+        private static IEnumerable<uint> SetupsWithAnAnimationOfTheirOwn()
+        {
+            var portal = global::ACE.DatLoader.DatManager.PortalDat;
+
+            foreach (var id in portal.AllFiles.Keys.Where(key => key >> 24 == 0x02).OrderBy(key => key))
+            {
+                var setup = portal.ReadFromDat<global::ACE.DatLoader.FileTypes.SetupModel>(id);
+
+                if (setup.DefaultAnimation == 0 || setup.DefaultMotionTable != 0 || !portal.AllFiles.ContainsKey(setup.DefaultAnimation))
+                    continue;
+
+                if (portal.ReadFromDat<global::ACE.DatLoader.FileTypes.Animation>(setup.DefaultAnimation).NumFrames >= 4)
+                    yield return id;
+            }
         }
 
         [TestMethod]

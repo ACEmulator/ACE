@@ -51,15 +51,14 @@ namespace ACE.Physics.Common
 
         private void ProcessHooks()
         {
+            if (timedHooks != null)
+                ProcessTimedHooks();
+
             if (animHooks == null)
                 return;
 
-            // of what a frame can ask for, only the end of an animation matters to the physics
             for (var i = 0; i < animHooks.Count; i++)
-            {
-                if (animHooks[i].HookType == AnimationHookType.AnimationDone)
-                    HookAnimDone();
-            }
+                ExecuteHook(animHooks[i]);
 
             animHooks.Clear();
         }
@@ -569,12 +568,6 @@ namespace ACE.Physics.Common
 
             if (PositionManager != null)
                 PositionManager.UseTime();
-        }
-
-        // Scripts and particles are for the eye: a server plays none, and nothing here does yet.
-        private bool PlayScriptInternal(uint scriptId)
-        {
-            return false;
         }
     }
 }

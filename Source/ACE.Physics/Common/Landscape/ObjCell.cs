@@ -111,9 +111,9 @@ namespace ACE.Physics.Common
 
                 var mover = transition.ObjectInfo.Object;
 
-                for (var i = ShadowObjectList.Count - 1; i >= 0; i--)
+                foreach (var shadowObj in ShadowObjectList)
                 {
-                    var obj = ShadowObjectList[i].PhysicsObj;
+                    var obj = shadowObj.PhysicsObj;
 
                     // objects are compared by id, so an object from the dat files (id 0) skips every other one
                     if (obj.Parent != null || obj.Id == mover.Id)
@@ -122,12 +122,7 @@ namespace ACE.Physics.Common
                     var state = obj.FindObjCollisions(transition);
 
                     if (state != TransitionState.OK)
-                    {
-                        if (path.InsertType == InsertType.Placement && (obj.State & PhysicsState.Ethereal) != 0)
-                            continue;
-
                         return state;
-                    }
                 }
 
                 return TransitionState.OK;

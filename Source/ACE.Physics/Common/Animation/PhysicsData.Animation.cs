@@ -39,6 +39,28 @@ namespace ACE.Physics.Common
         }
 
         /// <summary>
+        /// A script of the portal dat, or null when it has none of that id.
+        /// </summary>
+        public DatLoader.FileTypes.PhysicsScript GetScript(uint scriptId)
+        {
+            if (scriptId >> 24 != 0x33 || !PortalDat.AllFiles.ContainsKey(scriptId))
+                return null;
+
+            return PortalDat.ReadFromDat<DatLoader.FileTypes.PhysicsScript>(scriptId);
+        }
+
+        /// <summary>
+        /// A script table of the portal dat, or null when it has none of that id.
+        /// </summary>
+        public DatLoader.FileTypes.PhysicsScriptTable GetScriptTable(uint scriptTableId)
+        {
+            if (scriptTableId >> 24 != 0x34 || !PortalDat.AllFiles.ContainsKey(scriptTableId))
+                return null;
+
+            return PortalDat.ReadFromDat<DatLoader.FileTypes.PhysicsScriptTable>(scriptTableId);
+        }
+
+        /// <summary>
         /// One for each table, over the dat's own. A motion table the portal dat does not have comes back empty, and with 0 for its id.
         /// </summary>
         public MotionTable GetMotionTable(uint motionTableId)

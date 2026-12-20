@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Threading;
 
+using ACE.DatLoader.Entity;
 using ACE.DatLoader.FileTypes;
 
 namespace ACE.Physics.Common
@@ -53,6 +54,14 @@ namespace ACE.Physics.Common
         /// A host that draws needs that. Without it only the objects with a collision tree do, which is all that collisions need.
         /// </summary>
         public bool UpdateAllParts { get; set; }
+
+        /// <summary>
+        /// Told of what an animation frame or a script asks for and the physics does not do: a sound, a particle effect, a light,
+        /// a fade. For a frame it is called at the end of the update that played the frame, once for each such request and in the
+        /// frame's order. For a script, when the hook is due.<para />
+        /// Null when nothing is drawn or heard, as on a server. A client's world plays scripts only for objects made while it is set.
+        /// </summary>
+        public Action<PhysicsObj, AnimationHook> AnimationHookSink { get; set; }
 
         /// <summary>
         /// Whether an object that is not known yet becomes visible only within <see cref="InitialClampDist"/>.

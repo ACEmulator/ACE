@@ -229,8 +229,11 @@ namespace ACE.Physics.Common
         {
             if (Setup.Dat.DefaultAnimation != 0)
             {
+                // retail plays it at 30 frames a second. Today's server adds it at 0, so it stands still: a server's world keeps that
+                var framerate = Owner.World.IsServer ? 0.0f : 30.0f;
+
                 Sequence.ClearAnimations();
-                Sequence.AppendAnimation(new AnimData(Setup.Dat.DefaultAnimation, 0, int.MaxValue, 0.0f));
+                Sequence.AppendAnimation(new AnimData(Setup.Dat.DefaultAnimation, 0, int.MaxValue, framerate));
             }
 
             Owner.InitDefaults(Setup);

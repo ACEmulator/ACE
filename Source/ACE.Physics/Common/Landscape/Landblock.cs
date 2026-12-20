@@ -82,6 +82,10 @@ namespace ACE.Physics.Common
         /// </summary>
         public List<PhysicsObj> ServerObjects { get; private set; } = new List<PhysicsObj>();
 
+        // The static objects with an animation or a script of their own, in a client's world. Null in a server's.
+        // Objects are only added, and from any thread: an indoor cell brings its own when it is first asked for.
+        private readonly List<PhysicsObj> animatedObjects;
+
         // the indoor cells that are loaded, by the low half of their id
         private readonly ConcurrentDictionary<uint, EnvCell> envCells = new ConcurrentDictionary<uint, EnvCell>();
         private readonly object envCellLock = new object();
@@ -98,6 +102,9 @@ namespace ACE.Physics.Common
             World = world;
             Dat = landblock;
             Id = landblock.Id;
+
+            if (!world.IsServer)
+                animatedObjects = new List<PhysicsObj>();
 
             ConstructVertices();
             ConstructPolygons();
@@ -132,6 +139,46 @@ namespace ACE.Physics.Common
 
             if (World.UseSceneFiles)
                 GetLandScenes();
+        }
+
+        /// <summary>
+        /// Moves the static objects of the landblock that have an animation or a script of their own on to the time of the world:
+        /// the objects the dat places outdoors and in the indoor cells that are loaded, and the scenery.<para />
+        /// The physics does not do this by itself. A client that draws calls it once a frame, after
+        /// <see cref="PhysicsWorld.UpdateObjects"/>, for each landblock it draws: an object takes a step when a thirtieth of a second
+        /// has passed since its last. In a server's world it does nothing.
+        /// </summary>
+        public void AnimateStaticObjects()
+        {
+            if (animatedObjects == null)
+                return;
+
+            for (var i = 0; ; i++)
+            {
+                PhysicsObj obj;
+
+                // the lock is not held while the object takes its step: the step tells the host of hooks
+                lock (animatedObjects)
+                {
+                    if (i >= animatedObjects.Count)
+                        return;
+
+                    obj = animatedObjects[i];
+                }
+
+                obj.AnimateStaticObject();
+            }
+        }
+
+        // retail: CPhysics::AddStaticAnimatingObject. Retail has one list for the world and takes an object off it when it is destroyed.
+        // Here a landblock keeps its own, which goes with the landblock: nothing destroys the objects of a landblock that is dropped.
+        internal void AddIfAnimated(PhysicsObj obj)
+        {
+            if (animatedObjects == null || (obj.State & (PhysicsState.HasDefaultAnim | PhysicsState.HasDefaultScript)) == 0)
+                return;
+
+            lock (animatedObjects)
+                animatedObjects.Add(obj);
         }
 
         private void ConstructVertices()
@@ -486,6 +533,7 @@ namespace ACE.Physics.Common
                 obj.AddObjToCell(cell, frame);
 
                 StaticObjects.Add(obj);
+                AddIfAnimated(obj);
             }
 
             foreach (var kvp in Info.RestrictionTables)
@@ -616,6 +664,7 @@ namespace ACE.Physics.Common
                         physicsObj.SetScaleStatic(scale);
 
                         Scenery.Add(physicsObj);
+                        AddIfAnimated(physicsObj);
                     }
                 }
             }

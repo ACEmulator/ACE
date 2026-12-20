@@ -691,6 +691,8 @@ namespace ACE.Physics.Common
 
             childObj.SetFrame(frame);
 
+            if (childObj.scriptManager != null)
+                childObj.scriptManager.UpdateScripts();
         }
 
         private void UpdateChildrenInternal()

@@ -282,6 +282,9 @@ namespace ACE.Physics.Common
             if (setup.Dat.DefaultMotionTable != 0)
                 SetMotionTableId(setup.Dat.DefaultMotionTable);
 
+            if (setup.Dat.DefaultScriptTable != 0 && PlaysScripts)
+                SetScriptTableId(setup.Dat.DefaultScriptTable);
+
             if ((State & PhysicsState.Static) != 0)
             {
                 if (setup.Dat.DefaultAnimation != 0)

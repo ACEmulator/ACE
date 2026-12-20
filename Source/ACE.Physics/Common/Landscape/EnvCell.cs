@@ -464,6 +464,7 @@ namespace ACE.Physics.Common
                 }
 
                 StaticObjects.Add(staticObj);
+                CurLandblock.AddIfAnimated(staticObj);
             }
         }
 
