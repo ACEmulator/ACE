@@ -179,6 +179,52 @@ namespace ACE.Networking.Tests.Messages
             CollectionAssert.AreEqual(sender.Sent[2].Message.AsSpan(4).ToArray(), (byte[])session.Received[2]);
         }
 
+        /// <summary>
+        /// The last retail client (11.6096) takes 0x0317 and 0x0318 with one string each, as a message of its own and as a game event.<para />
+        /// retail: UIQueueManager::ProcessNetBlobData, which gets a game event without its header (WOrderHdr::UnPack)
+        /// </summary>
+        [TestMethod]
+        public void TheLastClientsTwoStrings_AreHandledAsBytes_InEitherForm()
+        {
+            static string Text(ReadOnlySpan<byte> fields)
+            {
+                var reader = new MessageReader(fields);
+
+                return reader.ReadString16();
+            }
+
+            static byte[] Written(bool asGameEvent, uint number, string text)
+            {
+                var writer = new MessageWriter(new byte[64]);
+
+                if (asGameEvent)
+                {
+                    writer.WriteUInt32(0xF7B0);
+                    writer.WriteUInt32(0x50000001);
+                    writer.WriteUInt32(1);
+                }
+
+                writer.WriteUInt32(number);
+                writer.WriteString16(text);
+
+                return writer.WrittenSpan.ToArray();
+            }
+
+            var dispatcher = new MessageDispatcher<Session>();
+
+            dispatcher.Register(GameMessageOpcode.CommunicationTransientStringEoR, (Session context, ReadOnlySpan<byte> fields) => context.Received.Add("message, in passing: " + Text(fields)));
+            dispatcher.Register(GameMessageOpcode.PopupStringEoR, (Session context, ReadOnlySpan<byte> fields) => context.Received.Add("message, in a window: " + Text(fields)));
+            dispatcher.RegisterEvent(GameEventType.CommunicationTransientStringEoR, (Session context, ReadOnlySpan<byte> fields) => context.Received.Add("event, in passing: " + Text(fields)));
+            dispatcher.RegisterEvent(GameEventType.PopupStringEoR, (Session context, ReadOnlySpan<byte> fields) => context.Received.Add("event, in a window: " + Text(fields)));
+
+            Assert.AreEqual(DispatchResult.Handled, dispatcher.Dispatch(session, Written(false, 0x0317, "one")));
+            Assert.AreEqual(DispatchResult.Handled, dispatcher.Dispatch(session, Written(false, 0x0318, "two")));
+            Assert.AreEqual(DispatchResult.Handled, dispatcher.Dispatch(session, Written(true, 0x0317, "three")));
+            Assert.AreEqual(DispatchResult.Handled, dispatcher.Dispatch(session, Written(true, 0x0318, "four")));
+
+            CollectionAssert.AreEqual(new object[] { "message, in passing: one", "message, in a window: two", "event, in passing: three", "event, in a window: four" }, session.Received);
+        }
+
         [TestMethod]
         public void AKind_IsRegisteredOnce()
         {

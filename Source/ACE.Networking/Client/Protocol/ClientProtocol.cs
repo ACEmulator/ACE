@@ -458,8 +458,8 @@ namespace ACE.Networking.Client.Protocol
                 if (inbound.IsOutOfReach(packet.Sequence, encrypted))
                     return DropReason.SequenceOutOfRange;
 
-                // Retail takes the key before it checks the checksum, so one bad packet can put its keys out of step.
-                // Checking first changes nothing on the wire.
+                // Retail takes the sequence and the key before it checks the checksum, and asks for a packet that then fails again,
+                // with every packet up to it (SharedNet::ProcessNewSeqNum, SharedNet::ProcessPacket). Checked first, a bad packet changes nothing.
                 if (encrypted)
                 {
                     if (!inbound.TryPeekKey(packet.Sequence, out var key))

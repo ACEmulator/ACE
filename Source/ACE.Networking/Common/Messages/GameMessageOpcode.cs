@@ -39,6 +39,11 @@ namespace ACE.Networking.Common.Messages
         PrivateUpdateVital              = 0x02E7,
         PublicUpdateVital               = 0x02E8,
         PrivateUpdateAttribute2ndLevel  = 0x02E9,
+
+        // Only the last retail client (11.6096) takes these two: see GameEventType
+        CommunicationTransientStringEoR = 0x0317,
+        PopupStringEoR                  = 0x0318,
+
         AdminEnvirons                   = 0xEA60,
         PositionAndMovement             = 0xF619,
         ObjDescEvent                    = 0xF625,

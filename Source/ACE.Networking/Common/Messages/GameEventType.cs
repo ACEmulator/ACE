@@ -106,5 +106,11 @@ namespace ACE.Networking.Common.Messages
         MagicPurgeBadEnchantments              = 0x0312,
         SendClientContractTrackerTable         = 0x0314,
         SendClientContractTracker              = 0x0315,
+
+        // The last retail client (11.6096) takes these two, each with one string, and shows them as it shows the two without "EoR".
+        // It takes them as game events and as messages of their own. The client of 2013 does not know them.
+        // No capture has one and today's ACE.Server sends neither, so they have no definition.
+        CommunicationTransientStringEoR        = 0x0317,
+        PopupStringEoR                         = 0x0318,
     }
 }

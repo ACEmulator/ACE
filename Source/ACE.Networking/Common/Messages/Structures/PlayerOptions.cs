@@ -19,9 +19,11 @@ namespace ACE.Networking.Common.Messages.Structures
         public const uint DefaultSpellbookFilters = 0x3FFF;
 
         /// <summary>
-        /// What the retail client takes for <see cref="Options2"/> when none are sent.
+        /// What the last retail client (11.6096) takes for <see cref="Options2"/> when none are sent:
+        /// 0x00948700 as the client of 2013 did, and <see cref="CharacterOptions2.HearPKDeath"/>, which it added.<para />
+        /// retail: PlayerModule::PlayerModule, PlayerModule::UnPack
         /// </summary>
-        public const CharacterOptions2 DefaultOptions2 = (CharacterOptions2)0x948700;
+        public const CharacterOptions2 DefaultOptions2 = (CharacterOptions2)0x02948700;
 
         // The size of the table of components as retail sent it. A reader doesn't use it.
         private const ushort DesiredComponentBuckets = 256;

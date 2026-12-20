@@ -19,8 +19,10 @@ namespace ACE.Networking.Common.Messages.Structures
         /// </summary>
         public const uint Version = 0x10000002;
 
-        // The size of the table of guests that the retail client makes. A reader doesn't use it.
-        private const ushort GuestBuckets = 64;
+        // The size of the table of guests that the last retail client makes (11.6096), where the client of 2013 made 64.
+        // Retail servers sent 128 with guests and 32 without. A reader doesn't use it.
+        // retail: HAR::HAR
+        private const ushort GuestBuckets = 128;
 
         public static int MinSize => 20;
 

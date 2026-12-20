@@ -334,6 +334,20 @@ namespace ACE.Networking.Tests.Messages
             Assert.HasCount(1, Unpack<SquelchList>(written).Accounts);
         }
 
+        /// <summary>
+        /// retail: HAR::HAR of the last client (11.6096) makes the table of guests with 128 buckets, where the client of 2013 made 64
+        /// </summary>
+        [TestMethod]
+        public void AHousesGuests_AreSentInATableOfTheLastClientsSize()
+        {
+            var access = Pack(new HouseAccess(HARBitfield.OpenHouse, 0, new[] { new HouseAccessGuest(0x50000001, false, "Guest") }, null));
+
+            // After the version, the flags and the monarch: one guest in 128 buckets
+            Assert.AreEqual("01008000", Convert.ToHexString(access.AsSpan(12, 4)));
+
+            Assert.HasCount(1, Unpack<HouseAccess>(access).Guests);
+        }
+
         [TestMethod]
         public void ATableWithEntries_NeedsBuckets()
         {
