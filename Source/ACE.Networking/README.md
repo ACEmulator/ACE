@@ -7,9 +7,13 @@ has its own code in `ACE.Server/Network`.
 
 Keep this file current: a change to what it describes changes it in the same commit.
 
-"Retail" is the last retail client, decompiled in [acclient-AI-RE]. A retail function named below is
-in the file linked after it, and [02-networking.md] has that project's notes on the protocol. There
-is no retail server code: what retail servers did is known only from packet captures.
+"Retail" is the retail client, decompiled in [acclient-AI-RE]. A retail function named below is in
+the file linked after it, which is of the build of September 2013 (11.4186), the one with names.
+The last client is 11.6096. [13-client-differences-2013-vs-2015.md] lists what it changed. The
+library follows it in the size of a house's table of guests and in the options that are taken when
+none are sent (`PlayerOptions.DefaultOptions2`), and it names the two kinds of message that the
+last client added. [02-networking.md] has that project's notes on the protocol. There is no retail
+server code: what retail servers did is known only from packet captures.
 
 ## Both Roles
 
@@ -146,6 +150,9 @@ Deliberate:
   command that it sends to port + 1. Nothing uses them yet. So no host hears the retail client
   report that its clock runs fast, which is such a net error (`ClientNet::HandleTimeSynch`,
   [ClientNet.c]).
+- A house's guests are written in a table of 128 buckets, as the last client makes it (`HAR::HAR`,
+  [13-client-differences-2013-vs-2015.md]). Retail servers sent 128 with guests and 32 without.
+  Today's ACE.Server writes 64, the size of the client of 2013. The client takes any size.
 
 Kept from today's ACE.Server:
 
@@ -158,9 +165,8 @@ Kept from today's ACE.Server:
   numbers too. The retail client drops a packet whose iteration is not its connection's
   (`ClientNet::VerifyHeader`, [ClientNet.c]). Whether a client that connects again needs a new one
   is not checked.
-- Two hash tables are written with today's bucket counts: a squelch list's characters with 32 and
-  a house's guests with 64. Retail servers sent both with 32 or with 128 (captures, counted
-  2026-12-16), so these messages are not always retail's byte for byte.
+- A squelch list's characters are written in a table of 32 buckets. Retail servers sent 32 or 128
+  (captures, counted 2026-12-16), so these messages are not always retail's byte for byte.
 
 Not fixed yet:
 
@@ -254,9 +260,15 @@ Not done yet:
 - No report that the client's own clock runs fast. Retail sends a net error when the server's
   times find its clock over 60 s ahead for more than 60 s (`ClientNet::HandleTimeSynch`,
   [ClientNet.c]).
+- No definition for the two kinds that the last client added, 0x0317 and 0x0318
+  (`CommunicationTransientStringEoR` and `PopupStringEoR`,
+  [13-client-differences-2013-vs-2015.md]). Each is one string, comes as a message of its own or
+  as a game event, and is shown as the kind without `EoR` is. A handler for a kind without a
+  definition takes them. No capture has one, and today's ACE.Server sends neither.
 
 [acclient-AI-RE]: https://github.com/Mag-nus/acclient-AI-RE
 [02-networking.md]: https://github.com/Mag-nus/acclient-AI-RE/blob/main/2013-09%2011.4186/docs/02-networking.md
+[13-client-differences-2013-vs-2015.md]: https://github.com/Mag-nus/acclient-AI-RE/blob/main/2015-10%2011.6096/docs/13-client-differences-2013-vs-2015.md
 [ClientNet.c]: https://github.com/Mag-nus/acclient-AI-RE/blob/main/2013-09%2011.4186/acclient-src/src/PORTAL/clinet/ClientNet.c
 [CFlowQueue.c]: https://github.com/Mag-nus/acclient-AI-RE/blob/main/2013-09%2011.4186/acclient-src/src/PORTAL/clinet/CFlowQueue.c
 [CIndicator.c]: https://github.com/Mag-nus/acclient-AI-RE/blob/main/2013-09%2011.4186/acclient-src/src/PORTAL/clinet/CIndicator.c
