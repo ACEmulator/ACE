@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 
 using Microsoft.Extensions.Logging;
+using Microsoft.Win32.SafeHandles;
 
 using ACE.Common.Logging;
 using ACE.DatLoader.FileTypes;
@@ -22,7 +23,10 @@ namespace ACE.DatLoader
 
         private FileStream stream { get; }
 
-        private static readonly object streamMutex = new object();
+        /// <summary>
+        /// The file that is kept open. Any number of threads read from it at a time.
+        /// </summary>
+        private SafeFileHandle handle { get; }
 
         public DatDatabaseHeader Header { get; } = new DatDatabaseHeader();
 
@@ -48,7 +52,9 @@ namespace ACE.DatLoader
             RootDirectory = new DatDirectory(Header.BTree, Header.BlockSize);
             RootDirectory.Read(stream);
 
-            if (!keepOpen)
+            if (keepOpen)
+                handle = stream.SafeFileHandle;
+            else
             {
                 stream.Close();
                 stream.Dispose();
@@ -91,11 +97,8 @@ namespace ACE.DatLoader
             {
                 DatReader dr;
 
-                if (stream != null)
-                {
-                    lock (streamMutex)
-                        dr = new DatReader(stream, file.FileOffset, file.FileSize, Header.BlockSize);
-                }
+                if (handle != null)
+                    dr = new DatReader(handle, file.FileOffset, file.FileSize, Header.BlockSize);
                 else
                     dr = new DatReader(FilePath, file.FileOffset, file.FileSize, Header.BlockSize);
 

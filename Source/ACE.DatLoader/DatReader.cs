@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 
+using Microsoft.Win32.SafeHandles;
+
 namespace ACE.DatLoader
 {
     public class DatReader
@@ -20,6 +22,113 @@ namespace ACE.DatLoader
         public DatReader(FileStream stream, uint offset, uint size, uint blockSize)
         {
             Buffer = ReadDat(stream, offset, size, blockSize);
+        }
+
+        /// <summary>
+        /// Reads at the file's own offsets and never moves the handle's position, so any number of threads can read from one handle at a time.
+        /// </summary>
+        public DatReader(SafeFileHandle handle, uint offset, uint size, uint blockSize)
+        {
+            Buffer = ReadDat(handle, offset, size, blockSize);
+        }
+
+        private const int WindowSize = 4096;
+
+        // The part of a dat that this thread read last. Files that follow one another in a dat are mostly asked for one after the other,
+        // so the next file is often in it.
+        [ThreadStatic]
+        private static byte[] threadWindow;
+
+        [ThreadStatic]
+        private static SafeFileHandle threadWindowHandle;
+
+        [ThreadStatic]
+        private static long threadWindowStart;
+
+        [ThreadStatic]
+        private static int threadWindowLength;
+
+        private static byte[] ReadDat(SafeFileHandle handle, uint offset, uint size, uint blockSize)
+        {
+            var buffer = new byte[size];
+
+            var sectorDataSize = (int)blockSize - 4;
+
+            var window = threadWindow;
+
+            if (window == null || window.Length < blockSize)
+            {
+                threadWindow = window = new byte[Math.Max(WindowSize, blockSize)];
+                threadWindowHandle = null;
+            }
+
+            var windowStart = threadWindowStart;
+            var windowLength = threadWindowHandle == handle ? threadWindowLength : 0;
+
+            long address = offset;
+            var bufferOffset = 0;
+
+            while (size > 0)
+            {
+                // A sector is the address of the next sector, in its first four bytes, and then its data.
+                var dataSize = (int)Math.Min(size, (uint)sectorDataSize);
+
+                if (address < windowStart || address + 4 + dataSize > windowStart + windowLength)
+                {
+                    // the window is nobody's until this read is through
+                    threadWindowHandle = null;
+
+                    windowStart = address;
+                    windowLength = 0;
+
+                    while (windowLength < 4 + dataSize)
+                    {
+                        var read = RandomAccess.Read(handle, window.AsSpan(windowLength), windowStart + windowLength);
+
+                        if (read == 0)
+                            throw new EndOfStreamException();
+
+                        windowLength += read;
+                    }
+                }
+
+                var sector = window.AsSpan((int)(address - windowStart), 4 + dataSize);
+
+                sector.Slice(4).CopyTo(buffer.AsSpan(bufferOffset));
+
+                bufferOffset += dataSize;
+                size -= (uint)dataSize;
+
+                var nextAddress = BitConverter.ToUInt32(sector);
+
+                if (nextAddress == 0 && size > 0)
+                {
+                    // There is no next sector, and the file is not through. The reader of a stream takes what follows the sector, so this one does too.
+                    var rest = buffer.AsSpan(bufferOffset);
+                    var restAddress = address + blockSize;
+
+                    while (rest.Length > 0)
+                    {
+                        var read = RandomAccess.Read(handle, rest, restAddress);
+
+                        if (read == 0)
+                            throw new EndOfStreamException();
+
+                        rest = rest.Slice(read);
+                        restAddress += read;
+                    }
+
+                    break;
+                }
+
+                address = nextAddress;
+            }
+
+            threadWindowHandle = handle;
+            threadWindowStart = windowStart;
+            threadWindowLength = windowLength;
+
+            return buffer;
         }
 
         private static byte[] ReadDat(FileStream stream, uint offset, uint size, uint blockSize)
