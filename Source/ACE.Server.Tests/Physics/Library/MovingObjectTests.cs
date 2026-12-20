@@ -474,6 +474,9 @@ namespace ACE.Server.Tests.Physics.Library
                 Assert.IsTrue((obj.TransientState & TransientStateFlags.Contact) == 0);
                 Assert.AreEqual(host != null, interp.ContactAllowsMove(WalkForward));
 
+                // nor jump. The server's physics lets an object without a weenie jump in the air
+                Assert.AreEqual(host == null, interp.JumpIsAllowed(0.5f, 0) == WeenieError.YouCantJumpWhileInTheAir);
+
                 interp.JumpExtent = 0.5f;
                 Assert.AreEqual(host == null ? 10.0f : 0.0f, interp.GetJumpVelocityZ());
 

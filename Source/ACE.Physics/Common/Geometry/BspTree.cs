@@ -39,24 +39,26 @@ namespace ACE.Physics.Common
 
             var tries = 0;
 
-            for (; tries < maxIterations; tries++)
+            for (;;)
             {
                 var touchTime = hitPoly.AdjustSphereToPoly(checkPos, curPos, movement);
 
+                // the movement starts at the polygon's plane: there is no place before it to take the sphere back to
                 if (touchTime == 1.0f)
+                    break;
+
+                checkPos.Center = curPos + movement * (float)touchTime;
+
+                // the polygon that is hit there is the one of the next try
+                if (!RootNode.SphereIntersectsPoly(checkPos, movement, ref hitPoly, ref contactPoint))
                 {
-                    checkPos.Center = curPos + movement * (float)touchTime;
-
-                    if (!RootNode.SphereIntersectsPoly(checkPos, movement, ref hitPoly, ref contactPoint))
-                    {
-                        lowerTime = touchTime;
-                        break;
-                    }
-
-                    upperTime = touchTime;
+                    lowerTime = touchTime;
+                    break;
                 }
 
-                if (tries == maxIterations - 1)
+                upperTime = touchTime;
+
+                if (++tries >= maxIterations)
                     return false;
             }
 

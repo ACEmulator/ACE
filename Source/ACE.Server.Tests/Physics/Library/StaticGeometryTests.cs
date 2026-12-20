@@ -205,16 +205,15 @@ namespace ACE.Server.Tests.Physics.Library
                     var adjusted = sphere;
                     var oldAdjusted = new OldSphere(center, radius);
 
-                    // The server's physics never answers yes: its second loop gives up where retail's ends the search. The library has
-                    // retail's loop, which answers yes with the sphere at a place that is clear of the tree. Both leave the sphere at the
-                    // same place.
+                    // The server's physics never answers yes. Its first loop tries only a movement that starts at the polygon's plane, which
+                    // is where retail's leaves the loop, and its second loop gives up where retail's ends the search. The library has
+                    // retail's loops: the sphere ends at the start of the movement, or at a place that was tried and is clear of the tree.
                     var oldFound = expected.adjust_to_plane(oldAdjusted, start, oldHit, oldContact);
                     var found = actual.AdjustToPlane(ref adjusted, start, hit, contact);
 
                     Assert.IsFalse(oldFound, what + " adjust_to_plane of the server's physics");
-                    SameBits.Assert(oldAdjusted.Center, adjusted.Center, what + " AdjustToPlane's sphere");
 
-                    if (found)
+                    if (found && adjusted.Center != start)
                     {
                         var touched = hit;
                         var touchedAt = contact;
@@ -311,9 +310,15 @@ namespace ACE.Server.Tests.Physics.Library
             SameBits.Assert(expected.polygon_hits_sphere(oldSphere, ref oldContact), actual.PolygonHitsSphere(sphere, ref contact), what + " PolygonHitsSphere");
             SameBits.Assert(oldContact, contact, what + " PolygonHitsSphere's contact point");
 
+            // The radius is taken from behind the plane for a movement that starts behind it. The server's physics does that for a short
+            // movement instead. Where the two differ, the library's answer is the server's for a sphere with its radius turned around.
+            var touchStart = sphere.Center - movement;
+            var startToPlane = Vector3.Dot(touchStart, expected.Plane.Normal) + expected.Plane.D;
+            var sameRadius = Math.Abs(startToPlane) < sphere.Radius || (startToPlane <= 0.0f) == (movement.LengthSquared() <= sphere.Radius * sphere.Radius);
+
             SameBits.Assert(
-                expected.adjust_sphere_to_poly(oldSphere, sphere.Center - movement, movement),
-                actual.AdjustSphereToPoly(sphere, sphere.Center - movement, movement), what + " AdjustSphereToPoly");
+                expected.adjust_sphere_to_poly(sameRadius ? oldSphere : new OldSphere(sphere.Center, -sphere.Radius), touchStart, movement),
+                actual.AdjustSphereToPoly(sphere, touchStart, movement), what + " AdjustSphereToPoly");
 
             var direction = movement.LengthSquared() < 1e-6f ? Vector3.UnitZ : Vector3.Normalize(movement);
             var ray = new Ray(sphere.Center - direction * 2, direction, 4);
