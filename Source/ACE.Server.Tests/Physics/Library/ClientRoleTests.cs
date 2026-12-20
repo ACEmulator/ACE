@@ -1132,6 +1132,94 @@ namespace ACE.Server.Tests.Physics.Library
             Assert.AreEqual(WeenieError.YouCantJumpFromThisPosition, interp.JumpIsAllowed(0.5f, 0));
         }
 
+        /// <summary>
+        /// A player that moves passes through every missile, as in retail (OBJECTINFO::missile_ignore).
+        /// Only a server stops it at a missile that is aimed at it or at nothing.
+        /// </summary>
+        [TestMethod]
+        public void APlayerPassesThroughEveryMissile()
+        {
+            foreach (var (world, passes) in new[] { (rig.World, true), (Worlds.Require(), false) })
+            {
+                var player = new PhysicsObj(world);
+
+                player.MakeAnimObject(ClientRig.Human, true);
+                player.SetObjectId(0x50000123);
+
+                var other = new PhysicsObj(world);
+
+                other.MakeAnimObject(ClientRig.Human, true);
+                other.SetObjectId(0x50000124);
+
+                var missile = new PhysicsObj(world);
+
+                missile.MakeAnimObject(ClientRig.Human, true);
+                missile.SetObjectId(0x80030190);
+                missile.State |= PhysicsState.Missile;
+
+                var info = new global::ACE.Physics.Common.ObjectInfo();
+
+                info.Init(player, global::ACE.Physics.Common.ObjectInfoState.Default);
+
+                Assert.AreEqual(passes, info.MissileIgnore(missile), $"{world.Role}: a missile aimed at nothing");
+
+                missile.ProjectileTarget = player;
+
+                Assert.AreEqual(passes, info.MissileIgnore(missile), $"{world.Role}: a missile aimed at the player");
+
+                missile.ProjectileTarget = other;
+
+                Assert.IsTrue(info.MissileIgnore(missile), $"{world.Role}: a missile aimed at another");
+
+                missile.DestroyObject();
+                other.DestroyObject();
+                player.DestroyObject();
+            }
+        }
+
+        /// <summary>
+        /// A place on the west edge of a landblock is found in a cell of the landblock next to it. A client's object enters there,
+        /// as in retail. A server's is refused: its host keeps it by the landblock that was asked for.
+        /// </summary>
+        [TestMethod]
+        public void AnObjectEntersTheWorldOnTheEdgeOfALandblock()
+        {
+            // open land on both sides of its west edge
+            const uint landblockId = 0x0D4AFFFF;
+
+            Assert.IsFalse(EntersOnTheWestEdge(Worlds.Require(), landblockId, out _), "a server's object changed its landblock on the way in");
+
+            Assert.IsTrue(EntersOnTheWestEdge(rig.World, landblockId, out var position), "a client's object was refused on the edge of a landblock");
+
+            Assert.AreEqual(0x0C4Au, position.Cell >> 16, "the place was not found in the landblock to the west");
+            Assert.AreEqual(192.0f, position.Frame.Origin.X, 0.01f);
+        }
+
+        private static bool EntersOnTheWestEdge(PhysicsWorld world, uint landblockId, out WorldPosition position)
+        {
+            var point = new Vector3(0, 108.0f, 0);
+
+            point.Z = world.GetLandblock(landblockId).GetZ(point) + 0.05f;
+
+            var obj = new PhysicsObj(world);
+
+            obj.MakeAnimObject(ClientRig.Human, true);
+            obj.SetObjectId(0x80030191);
+            obj.State = PhysicsState.Gravity | PhysicsState.ReportCollisions;
+
+            var cellId = LandDefs.GetOutdoorCell(landblockId, point);
+
+            obj.Position.Cell = cellId;
+
+            var entered = obj.EnterWorld(new WorldPosition(cellId, new WorldFrame(point, Quaternion.Identity))) && obj.CurCell != null;
+
+            position = obj.Position;
+
+            obj.DestroyObject();
+
+            return entered;
+        }
+
         private double now => rig.Now;
 
         private bool Step(PhysicsObj obj, double seconds)

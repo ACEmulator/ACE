@@ -63,7 +63,9 @@ namespace ACE.Physics.Common
         {
             if ((collideObj.State & PhysicsState.Missile) != 0)
             {
-                if (!Object.IsPlayer)
+                // retail: a mover passes through every missile. A server stops a player at a missile that is aimed at it or at nothing,
+                // so that a hit is found from both sides. A client does not know what a missile is aimed at
+                if (!Object.IsPlayer || !Object.World.IsServer)
                     return true;
 
                 if (collideObj.ProjectileTarget == null || collideObj.ProjectileTarget == Object)

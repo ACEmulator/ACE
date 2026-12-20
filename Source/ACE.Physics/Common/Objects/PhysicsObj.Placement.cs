@@ -138,10 +138,11 @@ namespace ACE.Physics.Common
 
             var reportEntryCollisions = transition.CollisionInfo.CollideObject.Count > 0 && WeenieObj.CollidesOnEntry();
 
-            if (EnteringWorld && transition.SpherePath.CurPos.Landblock != pos.Landblock)
+            if (EnteringWorld && World.IsServer && transition.SpherePath.CurPos.Landblock != pos.Landblock)
             {
                 // the cell that fits the place and the cell the search ended in can be in different landblocks, for a place on or near an edge.
-                // An object that enters the world does not change its landblock on the way in.
+                // A server's object does not change its landblock on the way in: its host keeps it by the landblock that was asked for.
+                // A client's takes the cell that was found, as in retail
                 log.LogDebug("{Name} ({Id:X8}) entering the world at {Pos} resulted in {CurPos}, discarding", Name, Id, pos.ShortLoc(), transition.SpherePath.CurPos.ShortLoc());
 
                 return SetPositionError.NoValidPosition;
