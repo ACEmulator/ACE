@@ -24,6 +24,12 @@ namespace ACE.Physics.Common
         public IReadOnlyList<ShadowObj> ShadowObjects => shadowObjects;
 
         /// <summary>
+        /// Whether an object that does not move reached for a cell that was not there when its cells were worked out,
+        /// or has forgotten one since. A landblock that arrives next to it has its cells worked out again.
+        /// </summary>
+        public bool HasMissingCells { get; private set; }
+
+        /// <summary>
         /// Puts an object that does not move into a cell, at a place in it, and into the cells it reaches from there.
         /// </summary>
         public void AddObjToCell(ObjCell newCell, in WorldFrame newFrame)
@@ -40,12 +46,18 @@ namespace ACE.Physics.Common
             CalcCrossCellsStatic();
         }
 
-        private void AddShadowsToCell(CellArray cells)
+        /// <returns>Whether every cell of the set was there.</returns>
+        private bool AddShadowsToCell(CellArray cells)
         {
+            var complete = true;
+
             foreach (var cell in cells.Cells.Values)
             {
                 if (cell == null)
+                {
+                    complete = false;
                     continue;
+                }
 
                 var shadowObj = TakeShadow(cell);
 
@@ -64,6 +76,8 @@ namespace ACE.Physics.Common
                 foreach (var child in Children.Objects)
                     child.AddShadowsToCell(cells);
             }
+
+            return complete;
         }
 
         private ShadowObj TakeShadow(ObjCell cell)
@@ -99,7 +113,10 @@ namespace ACE.Physics.Common
             var existing = FindShadow(cellId);
 
             if (existing >= 0)
+            {
                 shadowObjects.RemoveAt(existing);
+                HasMissingCells = true;
+            }
         }
 
         public void RemoveShadowsFromCells()
@@ -151,7 +168,10 @@ namespace ACE.Physics.Common
         public void CalcCrossCellsStatic()
         {
             cellArray ??= new CellArray();
-            cellArray.SetStatic();
+
+            // retail empties the set before it looks. The cells are worked out again when a landblock arrives next to the object,
+            // and a cell that was missing the last time must not stay in the set as missing
+            cellArray.Reset();
 
             if (PartArray != null && PartArray.GetNumCylsphere() != 0 && (State & PhysicsState.HasPhysicsBSP) == 0)
                 ObjCell.FindCellList(World, Position, PartArray.GetCylSphere(), cellArray);
@@ -159,7 +179,10 @@ namespace ACE.Physics.Common
                 FindBboxCellList(cellArray);
 
             RemoveShadowsFromCells();
-            AddShadowsToCell(cellArray);
+            HasMissingCells = !AddShadowsToCell(cellArray);
+
+            // the set is not looked at again, and must not hold on to the cells of a landblock that is dropped
+            cellArray.Reset();
         }
 
         public void RecalcCrossCells()

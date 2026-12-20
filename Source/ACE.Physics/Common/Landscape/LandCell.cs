@@ -131,9 +131,10 @@ namespace ACE.Physics.Common
         }
 
         /// <summary>
-        /// Adds the land cells of one landblock that the bounding boxes of an object's parts reach into.
+        /// Adds the land cells that the bounding boxes of an object's parts reach into: those of one landblock,
+        /// and in a client's world those of the landblocks around it that are held.
         /// </summary>
-        /// <param name="id">A cell of the landblock that cells are taken from.</param>
+        /// <param name="id">A cell of the object's own landblock.</param>
         public static void AddAllOutsideCells(PhysicsWorld world, PartArray parts, CellArray cellArray, uint id)
         {
             if (cellArray.AddedOutside)
@@ -209,10 +210,20 @@ namespace ACE.Physics.Common
 
                     var cellId = (((uj >> 3) | 32 * (ui & 0xFFFFFFF8)) << 16) | ((uj & 7) + 8 * (ui & 7) + 1);
 
-                    if (id >> 16 != cellId >> 16)
-                        continue;
+                    ObjCell cell;
 
-                    var cell = world.GetLandCell(cellId);
+                    if (id >> 16 == cellId >> 16)
+                        cell = world.GetLandCell(cellId);
+                    else if (world.IsServer)
+                    {
+                        // a server's landblocks come and go one at a time, so its objects keep to their own
+                        continue;
+                    }
+                    else
+                    {
+                        // retail: the cell of a landblock that is not held is added as missing. Asking for it the usual way would load the landblock
+                        cell = world.FindLandblock(cellId)?.GetLandCell(cellId);
+                    }
 
                     cellArray.AddCell(cellId, cell);
                 }

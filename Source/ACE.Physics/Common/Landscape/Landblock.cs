@@ -139,6 +139,50 @@ namespace ACE.Physics.Common
 
             if (World.UseSceneFiles)
                 GetLandScenes();
+
+            if (!World.IsServer)
+                RecalcCrossCellsAround();
+        }
+
+        // retail works the static objects of every landblock it holds out again each time it takes its landblocks (LScape::grab_visible_cells).
+        // Here the landblocks around one that arrives do it: only their objects can have reached for its cells
+        private void RecalcCrossCellsAround()
+        {
+            var blockX = (int)(Id >> 24);
+            var blockY = (int)((Id >> 16) & 0xFF);
+
+            for (var x = blockX - 1; x <= blockX + 1; x++)
+            {
+                for (var y = blockY - 1; y <= blockY + 1; y++)
+                {
+                    if (x < 0 || y < 0 || x > 0xFF || y > 0xFF || x == blockX && y == blockY)
+                        continue;
+
+                    World.FindLandblock(((uint)x << 24) | ((uint)y << 16) | 0xFFFF)?.RecalcCrossCells();
+                }
+            }
+        }
+
+        // the static objects that reached for a cell that was not there: the ones the dat places outdoors and in the indoor cells that are loaded, and the scenery
+        private void RecalcCrossCells()
+        {
+            RecalcCrossCells(StaticObjects);
+            RecalcCrossCells(Scenery);
+
+            foreach (var cell in envCells.Values)
+                RecalcCrossCells(cell.StaticObjects);
+        }
+
+        private static void RecalcCrossCells(List<PhysicsObj> objects)
+        {
+            if (objects == null)
+                return;
+
+            foreach (var obj in objects)
+            {
+                if (obj.HasMissingCells)
+                    obj.CalcCrossCellsStatic();
+            }
         }
 
         /// <summary>
@@ -826,7 +870,9 @@ namespace ACE.Physics.Common
         }
 
         /// <summary>
-        /// Makes the objects that reach into this landblock's cells forget those cells. Used when the landblock is unloaded.
+        /// Makes the objects that reach into this landblock's cells forget those cells. Used when the landblock is unloaded.<para />
+        /// In a client's world the landblock's own static objects leave their cells too, those of the landblocks around included:
+        /// there they would stay behind, and the landblock that comes back would add them a second time (retail: CLandBlock::release_objs).
         /// </summary>
         public void ReleaseShadowObjs()
         {
@@ -835,6 +881,24 @@ namespace ACE.Physics.Common
 
             foreach (var cell in envCells.Values)
                 cell.ReleaseShadowObjs();
+
+            if (World.IsServer)
+                return;
+
+            RemoveShadowsFromCells(StaticObjects);
+            RemoveShadowsFromCells(Scenery);
+
+            foreach (var cell in envCells.Values)
+                RemoveShadowsFromCells(cell.StaticObjects);
+        }
+
+        private static void RemoveShadowsFromCells(List<PhysicsObj> objects)
+        {
+            if (objects == null)
+                return;
+
+            foreach (var obj in objects)
+                obj.RemoveShadowsFromCells();
         }
 
         /// <summary>

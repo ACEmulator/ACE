@@ -95,6 +95,15 @@ namespace ACE.Physics.Common
         /// </summary>
         public Func<uint, Landblock> LandblockSource { get; set; }
 
+        /// <summary>
+        /// Gives the landblock of an id when the host holds it, and null when it does not. It must not load one.
+        /// Set by a client's host that keeps the landblocks itself (<see cref="LandblockSource"/>): the box of an object then enters
+        /// the cells of the landblocks around its own that are held. Left unset by such a host, it keeps to its own landblock.<para />
+        /// A host that sets it calls <see cref="Landblock.ReleaseShadowObjs"/> on a landblock before it drops it:
+        /// otherwise the objects of the two sides stay in each other's cells.
+        /// </summary>
+        public Func<uint, Landblock> HeldLandblockSource { get; set; }
+
         public int LandblockCount => landblocks.Count;
 
         public int ObjectCount => objects.Count;
@@ -159,6 +168,22 @@ namespace ACE.Physics.Common
 
                 return landblock;
             }
+        }
+
+        /// <summary>
+        /// The landblock of an id when it is held already. Nothing is loaded.
+        /// </summary>
+        /// <param name="blockCellId">The id of the landblock, or of any cell in it.</param>
+        public Landblock FindLandblock(uint blockCellId)
+        {
+            var landblockId = blockCellId | 0xFFFF;
+
+            if (LandblockSource != null)
+                return HeldLandblockSource?.Invoke(landblockId);
+
+            landblocks.TryGetValue(landblockId, out var landblock);
+
+            return landblock;
         }
 
         /// <summary>
