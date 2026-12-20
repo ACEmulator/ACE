@@ -18,6 +18,7 @@ namespace ACE.Networking.Tests.Server
         private readonly Stopwatch clock = Stopwatch.StartNew();
 
         public readonly ConcurrentQueue<string> Logins = new ConcurrentQueue<string>();
+        public readonly ConcurrentQueue<string> ClientVersions = new ConcurrentQueue<string>();
         public readonly ConcurrentQueue<(ushort ClientId, byte[] Message)> Messages = new ConcurrentQueue<(ushort, byte[])>();
         public readonly ConcurrentQueue<(ushort ClientId, ConnectionCloseReason Reason)> Closed = new ConcurrentQueue<(ushort, ConnectionCloseReason)>();
         public readonly ConcurrentDictionary<ushort, ServerConnection> Connected = new ConcurrentDictionary<ushort, ServerConnection>();
@@ -44,6 +45,7 @@ namespace ACE.Networking.Tests.Server
         public void OnLoginRequest(ServerConnection connection, in LoginRequestHeader loginRequest)
         {
             Logins.Enqueue(Encoding.ASCII.GetString(loginRequest.Account));
+            ClientVersions.Enqueue(Encoding.ASCII.GetString(loginRequest.ClientVersion));
 
             if (OnLogin != null)
                 OnLogin(connection);

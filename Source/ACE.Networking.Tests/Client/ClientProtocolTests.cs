@@ -55,6 +55,25 @@ namespace ACE.Networking.Tests.Client
         }
 
         [TestMethod]
+        public void Login_GivesTheClientVersionItWasMadeWith()
+        {
+            var host = new FakeClientHost();
+            var protocol = new ClientProtocol(host, ClientHarness.Account, ClientHarness.Password, "c119");
+
+            protocol.Start(0, ClientHarness.UnixTime);
+
+            var sent = host.TakeSent().Single();
+
+            Assert.IsTrue(InboundPacket.TryParse(sent.Data, out var packet));
+            Assert.IsTrue(packet.IsPlainChecksumValid);
+            Assert.IsTrue(LoginRequestHeader.TryParse(packet.LoginRequest, out var login));
+
+            Assert.IsTrue(login.ClientVersion.SequenceEqual("c119"u8));
+            Assert.IsTrue(login.Account.SequenceEqual("testaccount"u8));
+            Assert.IsTrue(login.Secret.SequenceEqual("testpassword"u8));
+        }
+
+        [TestMethod]
         public void Login_ResendsEveryTwoSeconds_AndGivesUpAfterTwenty()
         {
             var harness = new ClientHarness();
@@ -133,6 +152,30 @@ namespace ACE.Networking.Tests.Client
             Assert.IsFalse(harness.Host.Sent.Any(datagram => datagram.Has(PacketHeaderFlags.ConnectResponse)));
 
             CollectionAssert.AreEqual(new[] { ClientConnectionState.LoggingIn, ClientConnectionState.Connecting, ClientConnectionState.Connected }, harness.Host.States);
+        }
+
+        [TestMethod]
+        public void TheServersClock_IsKnownFromTheFirstTimeSync_AndFollowsTheLastOne()
+        {
+            var harness = new ClientHarness();
+
+            harness.Start();
+            harness.Deliver(harness.Server.ConnectRequest());
+
+            // The connect request has the server's time too. Retail sets its clock by a TimeSync alone.
+            Assert.IsNull(harness.Protocol.GetServerTime(harness.Now));
+
+            harness.Now = 0.25;
+            harness.Deliver(harness.Server.Send((ref PacketWriter writer) => writer.WriteTimeSync(TestServer.StartTime + 0.25)));
+
+            Assert.AreEqual(TestServer.StartTime + 0.25, harness.Protocol.GetServerTime(0.25).Value, 0.000001);
+            Assert.AreEqual(TestServer.StartTime + 3, harness.Protocol.GetServerTime(3).Value, 0.000001);
+
+            // The server's clock is two seconds ahead of where the client had it
+            harness.Now = 5;
+            harness.Deliver(harness.Server.Send((ref PacketWriter writer) => writer.WriteTimeSync(TestServer.StartTime + 7)));
+
+            Assert.AreEqual(TestServer.StartTime + 8, harness.Protocol.GetServerTime(6).Value, 0.000001);
         }
 
         [TestMethod]
@@ -920,6 +963,8 @@ namespace ACE.Networking.Tests.Client
 
             Assert.ThrowsExactly<ArgumentException>(() => new ClientProtocol(host, new string('a', 256), "password"));
             Assert.ThrowsExactly<ArgumentException>(() => new ClientProtocol(host, new string('a', 250), new string('p', 250)));
+            Assert.ThrowsExactly<ArgumentException>(() => new ClientProtocol(host, "account", "password", new string('v', 500)));
+            Assert.ThrowsExactly<ArgumentNullException>(() => new ClientProtocol(host, "account", "password", null));
         }
 
         [TestMethod]

@@ -26,6 +26,11 @@ namespace ACE.Networking.Client.Protocol
         public const int MaxCredentialLength = 255;
 
         /// <summary>
+        /// The version that the last retail client gives in its login request
+        /// </summary>
+        public const string RetailClientVersion = "1802";
+
+        /// <summary>
         /// The priority that the retail client gives every message it sends.<para />
         /// retail: Proto_UI::SendBlob
         /// </summary>
@@ -100,6 +105,7 @@ namespace ACE.Networking.Client.Protocol
         private readonly IClientProtocolHost host;
         private readonly byte[] account;
         private readonly byte[] password;
+        private readonly byte[] clientVersion;
 
         private readonly byte[] sendBuffer = new byte[WireFormat.MaxDatagramSize];
 
@@ -131,6 +137,8 @@ namespace ACE.Networking.Client.Protocol
         /// Added to the local time, it gives the server's clock. Zero until the first TimeSync arrives.
         /// </summary>
         private double serverTimeOffset;
+
+        private bool serverTimeKnown;
 
         /// <summary>
         /// When the last acknowledgement or request for retransmission was queued, on the server's clock.<para />
@@ -169,22 +177,24 @@ namespace ACE.Networking.Client.Protocol
         private bool disconnecting;
         private ConnectionClosed closing;
 
-        /// <exception cref="ArgumentException">The account and password don't fit in a login request.</exception>
-        public ClientProtocol(IClientProtocolHost host, string account, string password)
+        /// <exception cref="ArgumentException">The version, the account and the password don't fit in a login request.</exception>
+        public ClientProtocol(IClientProtocolHost host, string account, string password, string clientVersion = RetailClientVersion)
         {
             ArgumentNullException.ThrowIfNull(host);
             ArgumentNullException.ThrowIfNull(account);
             ArgumentNullException.ThrowIfNull(password);
+            ArgumentNullException.ThrowIfNull(clientVersion);
 
             this.host = host;
             this.account = encoding.GetBytes(account);
             this.password = encoding.GetBytes(password);
+            this.clientVersion = encoding.GetBytes(clientVersion);
 
             if (this.account.Length > MaxCredentialLength || this.password.Length > MaxCredentialLength)
                 throw new ArgumentException($"The account and password can each be at most {MaxCredentialLength} bytes.");
 
-            // It fails here, and not on the first send, when the two don't fit
-            LoginRequestHeader.Write(sendBuffer.AsSpan(0, WireFormat.MaxPayloadSize), "1802"u8, this.account, this.password, 0);
+            // It fails here, and not on the first send, when they don't fit
+            LoginRequestHeader.Write(sendBuffer.AsSpan(0, WireFormat.MaxPayloadSize), this.clientVersion, this.account, this.password, 0);
         }
 
         public ClientConnectionState State { get; private set; }
@@ -223,6 +233,16 @@ namespace ACE.Networking.Client.Protocol
         /// Messages still waiting for some of their fragments
         /// </summary>
         public int PartialMessages => assembler.PartialCount;
+
+        /// <summary>
+        /// The server's clock at a local time, in seconds: the time of the server's last TimeSync, counted on from there.
+        /// Null until the first one arrives.<para />
+        /// retail: Timer::cur_time, which ClientNet::HandleTimeSynch sets
+        /// </summary>
+        public double? GetServerTime(double now)
+        {
+            return serverTimeKnown ? now + serverTimeOffset : null;
+        }
 
         private bool HasConnection => State == ClientConnectionState.Connecting || State == ClientConnectionState.Connected;
 
@@ -599,7 +619,10 @@ namespace ACE.Networking.Client.Protocol
 
             // retail: ClientNet::HandleTimeSynch sets the client's clock to the server's
             if (packet.Has(PacketHeaderFlags.TimeSync))
+            {
                 serverTimeOffset = packet.TimeSync - now;
+                serverTimeKnown = true;
+            }
 
             // The answer waits for a packet to ride on, and says how long it waited.
             // Retail servers and ACE don't send echo requests, but the retail client answers one.
@@ -633,7 +656,7 @@ namespace ACE.Networking.Client.Protocol
 
             Span<byte> loginRequest = stackalloc byte[WireFormat.MaxPayloadSize];
 
-            var length = LoginRequestHeader.Write(loginRequest, "1802"u8, account, password, loginTimestamp);
+            var length = LoginRequestHeader.Write(loginRequest, clientVersion, account, password, loginTimestamp);
 
             // retail: ClientNet::SendLoginRequest. Every field of the header is zero.
             var writer = new PacketWriter(sendBuffer);

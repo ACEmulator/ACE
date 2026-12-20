@@ -1,5 +1,7 @@
 using System.Net;
 
+using ACE.Networking.Client.Protocol;
+
 namespace ACE.Networking.Client
 {
     /// <summary>
@@ -20,6 +22,12 @@ namespace ACE.Networking.Client
         public required string Account { get; init; }
 
         public required string Password { get; init; }
+
+        /// <summary>
+        /// The client's version, which the login request carries: the last retail client's by default.
+        /// A server for another version of the game asks for its own.
+        /// </summary>
+        public string ClientVersion { get; init; } = ClientProtocol.RetailClientVersion;
 
         /// <summary>
         /// The local UDP port to use, or 0 to let the system choose

@@ -38,6 +38,7 @@ namespace ACE.Networking.Tests.Client
 
             Assert.AreEqual(ClientConnectionState.Connected, connection.State);
             Assert.AreEqual("testaccount", app.Logins.Single());
+            Assert.AreEqual("1802", app.ClientVersions.Single());
 
             var message = new byte[] { 0xC8, 0xF7, 0, 0, 1, 2, 3 };
             var longMessage = new byte[3000];
@@ -281,6 +282,35 @@ namespace ACE.Networking.Tests.Client
         }
 
         [TestMethod]
+        public async Task LogsIn_WithTheClientVersionOfItsOptions()
+        {
+            using var server = LoopbackServer.Start(app, out var port);
+
+            var options = new ClientConnectionOptions { Host = "127.0.0.1", Port = port, Account = "testaccount", Password = "testpassword", ClientVersion = "c119" };
+
+            await using var connection = new ClientConnection(options);
+
+            await connection.ConnectAsync().WaitAsync(Patience);
+
+            Assert.AreEqual("c119", app.ClientVersions.Single());
+        }
+
+        [TestMethod]
+        public async Task TheServersClock_IsNullUntilTheServerGivesItsTime()
+        {
+            using var server = LoopbackServer.Start(app, out var port);
+
+            await using var connection = new ClientConnection(Options(port));
+
+            Assert.IsNull(connection.ServerTime);
+
+            await connection.ConnectAsync().WaitAsync(Patience);
+            await WaitFor(() => connection.ServerTime != null, "the server's time");
+
+            Assert.AreEqual(app.ServerTime, connection.ServerTime.Value, 5.0);
+        }
+
+        [TestMethod]
         public async Task Send_BeforeConnecting_IsRefused()
         {
             await using var connection = new ClientConnection(Options(9000));
@@ -299,6 +329,7 @@ namespace ACE.Networking.Tests.Client
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new ClientConnection(new ClientConnectionOptions { Host = "127.0.0.1", Port = 65535, Account = "a", Password = "p" }));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new ClientConnection(new ClientConnectionOptions { Host = "127.0.0.1", Account = "a", Password = "p", SimulatedPacketLoss = 1.5 }));
             Assert.ThrowsExactly<ArgumentException>(() => new ClientConnection(new ClientConnectionOptions { Host = "127.0.0.1", Account = new string('a', 256), Password = "p" }));
+            Assert.ThrowsExactly<ArgumentNullException>(() => new ClientConnection(new ClientConnectionOptions { Host = "127.0.0.1", Account = "a", Password = "p", ClientVersion = null }));
         }
 
         private static ClientConnectionOptions Options(int port, double loss = 0, ClientMessageHandler handler = null)

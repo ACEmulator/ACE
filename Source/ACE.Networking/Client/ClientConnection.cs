@@ -88,7 +88,7 @@ namespace ACE.Networking.Client
             this.timeProvider = timeProvider ?? TimeProvider.System;
             this.logger = logger ?? LogManager.GetLogger(typeof(ClientConnection));
 
-            protocol = new ClientProtocol(this, options.Account, options.Password);
+            protocol = new ClientProtocol(this, options.Account, options.Password, options.ClientVersion);
         }
 
         public ClientConnectionState State { get; private set; }
@@ -104,6 +104,19 @@ namespace ACE.Networking.Client
         /// Completes when the connection closes, with the reason.
         /// </summary>
         public Task<ConnectionClosed> Completion => closed.Task;
+
+        /// <summary>
+        /// The server's clock, in seconds: the time of its last TimeSync, counted on from there. Null until the first one arrives.<para />
+        /// retail: Timer::cur_time, which GameTime::UseTime reads for the time of day
+        /// </summary>
+        public double? ServerTime
+        {
+            get
+            {
+                lock (gate)
+                    return protocol.GetServerTime(Now);
+            }
+        }
 
         public ClientConnectionStatistics GetStatistics()
         {
