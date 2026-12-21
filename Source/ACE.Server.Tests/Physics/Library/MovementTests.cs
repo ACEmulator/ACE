@@ -111,6 +111,15 @@ namespace ACE.Server.Tests.Physics.Library
             (uint)MotionCommand.Ready,
         };
 
+        // The motions for which a server's world and a client's world give different answers to "can a jump begin", and the ones next to them
+        private static readonly uint[] JumpKeys =
+        {
+            (uint)MotionCommand.Fallen, (uint)MotionCommand.Falling, (uint)MotionCommand.Sanctuary, (uint)MotionCommand.WoahDuplicate2,
+            (uint)MotionCommand.DoubleThrustHigh, (uint)MotionCommand.TripleThrustLow, (uint)MotionCommand.TripleThrustHigh,
+            (uint)MotionCommand.MagicPowerUp01Purple, (uint)MotionCommand.MagicPowerUp07Purple, (uint)MotionCommand.MagicPowerUp08Purple,
+            (uint)MotionCommand.MagicPowerUp10Purple, (uint)MotionCommand.Helper,
+        };
+
         private static readonly Dictionary<uint, uint> MotionsByNumber = MakeMotionsByNumber();
 
         private PhysicsWorld world;
@@ -1265,8 +1274,11 @@ namespace ACE.Server.Tests.Physics.Library
             foreach (var key in Keys)
             {
                 SameBits.Assert(oldInterp.contact_allows_move(key), interp.ContactAllowsMove(key), $"{what} contact allows {key:X8}");
-                SameBits.Assert((uint)oldInterp.motion_allows_jump(key), (uint)MotionInterp.MotionAllowsJump(key), $"{what} motion {key:X8} allows a jump");
+                SameBits.Assert((uint)oldInterp.motion_allows_jump(key), (uint)interp.MotionAllowsJump(key), $"{what} motion {key:X8} allows a jump");
             }
+
+            foreach (var key in JumpKeys)
+                SameBits.Assert((uint)oldInterp.motion_allows_jump(key), (uint)interp.MotionAllowsJump(key), $"{what} motion {key:X8} allows a jump");
         }
 
         /// <summary>
@@ -1680,7 +1692,7 @@ namespace ACE.Server.Tests.Physics.Library
                         {
                             var interp = obj.GetMotionInterp();
                             var raw = interp.RawState;
-                            var allowJump = MotionInterp.MotionAllowsJump(interp.InterpretedState.ForwardCommand) == WeenieError.None;
+                            var allowJump = interp.MotionAllowsJump(interp.InterpretedState.ForwardCommand) == WeenieError.None;
 
                             raw.CurrentStyle = style;
                             raw.ForwardCommand = motion;
@@ -1785,7 +1797,7 @@ namespace ACE.Server.Tests.Physics.Library
                             raw.TurnHoldKey = turnKey;
                             raw.TurnSpeed = speed;
 
-                            interp.ApplyRawMovement(true, MotionInterp.MotionAllowsJump(interp.InterpretedState.ForwardCommand) == WeenieError.None);
+                            interp.ApplyRawMovement(true, interp.MotionAllowsJump(interp.InterpretedState.ForwardCommand) == WeenieError.None);
                         });
                     break;
                 }

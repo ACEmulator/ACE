@@ -77,7 +77,18 @@ namespace ACE.Physics.Common
         {
             MovementType = MovementType.Invalid;
 
-            MovementParams.DistanceToObject = 0;
+            // retail: MoveToManager::InitializeLocalVariables clears the flags and sets both distances to the largest number.
+            // A server's world clears the distance to the object and leaves those, as today's server does.
+            if (PhysicsObj.World.IsServer)
+                MovementParams.DistanceToObject = 0;
+            else
+            {
+                MovementParams.Flags = 0;
+
+                PreviousDistance = float.MaxValue;
+                OriginalDistance = float.MaxValue;
+            }
+
             MovementParams.ContextId = 0;
 
             PreviousDistanceTime = Now;
@@ -230,8 +241,11 @@ namespace ACE.Physics.Common
                 AddMoveToPositionNode();
             }
 
-            // the flag of the move before this one
-            if (MovementParams.UseFinalHeading)
+            // retail: MoveToManager::MoveToPosition asks the flag of this move.
+            // A server's world asks the flag of the move before this one, as today's server does.
+            var turnsAtTheEnd = PhysicsObj.World.IsServer ? MovementParams.UseFinalHeading : movementParams.UseFinalHeading;
+
+            if (turnsAtTheEnd)
                 AddTurnToHeadingNode(movementParams.DesiredHeading);
 
             SoughtPosition = position;
@@ -302,6 +316,11 @@ namespace ACE.Physics.Common
             MovementType = MovementType.TurnToHeading;
 
             PendingActions.Add(new MovementNode(MovementType.TurnToHeading, movementParams.DesiredHeading));
+
+            // retail: MoveToManager::TurnToHeading begins the turn here.
+            // A server's world leaves it to the next update of an object on the ground, as today's server does.
+            if (!PhysicsObj.World.IsServer)
+                BeginNextNode();
         }
 
         private void AddMoveToPositionNode()

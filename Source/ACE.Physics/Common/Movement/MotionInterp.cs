@@ -109,9 +109,7 @@ namespace ACE.Physics.Common
 
         public WeenieError DoMotion(uint motion, in MovementParameters movementParams)
         {
-            var currentParams = new MovementParameters();
-
-            currentParams.CopySome(movementParams);
+            var currentParams = ParametersToHandOn(movementParams);
 
             var currentMotion = motion;
 
@@ -273,23 +271,32 @@ namespace ACE.Physics.Common
             if (!Initted)
                 return;
 
+            // retail: CMotionInterp::ReportExhaustion leaves a jump allowed.
+            // A server's world forbids one until the motions that begin here are over, as today's server does.
+            var allowJump = !PhysicsObj.World.IsServer;
+
             if (GoesByItsOwnMotions)
-                ApplyRawMovement(false, false);
+                ApplyRawMovement(false, allowJump);
             else
-                ApplyInterpretedMovement(false, false);
+                ApplyInterpretedMovement(false, allowJump);
         }
 
         /// <summary>
-        /// Lets go of the run key. A key other than none does nothing here: <see cref="SetHoldRun"/> is the way to hold it.
+        /// Holds the run key or lets go of it. A server's world only lets go of it, as today's server does:
+        /// there <see cref="SetHoldRun"/> is the way to hold it.
         /// </summary>
         public void SetHoldKey(HoldKey key, bool cancelMoveTo)
         {
+            // retail: CMotionInterp::SetHoldKey
             if (key == RawState.CurrentHoldKey)
                 return;
 
-            if (key == HoldKey.None && RawState.CurrentHoldKey == HoldKey.Run)
+            var letsGo = key == HoldKey.None && RawState.CurrentHoldKey == HoldKey.Run;
+            var holds = key == HoldKey.Run && !PhysicsObj.World.IsServer;
+
+            if (letsGo || holds)
             {
-                RawState.CurrentHoldKey = HoldKey.None;
+                RawState.CurrentHoldKey = key;
 
                 ApplyCurrentMovement(cancelMoveTo, true);
             }
@@ -370,9 +377,7 @@ namespace ACE.Physics.Common
                 PhysicsObj.CancelMoveTo();
 
             var currentMotion = motion;
-            var currentParams = new MovementParameters();
-
-            currentParams.CopySome(movementParams);
+            var currentParams = ParametersToHandOn(movementParams);
 
             AdjustMotion(ref currentMotion, ref currentParams.Speed, movementParams.HoldKeyToApply);
 
@@ -382,6 +387,23 @@ namespace ACE.Physics.Common
                 RawState.RemoveMotion(motion);
 
             return result;
+        }
+
+        /// <summary>
+        /// The parameters that <see cref="DoMotion"/> and <see cref="StopMotion"/> carry a motion out with.
+        /// </summary>
+        private MovementParameters ParametersToHandOn(in MovementParameters movementParams)
+        {
+            // retail: CMotionInterp::DoMotion and StopMotion hand on all of them
+            if (!PhysicsObj.World.IsServer)
+                return movementParams;
+
+            // A server's world hands on some, as today's server does
+            var some = new MovementParameters();
+
+            some.CopySome(movementParams);
+
+            return some;
         }
 
         public void AddToQueue(int contextId, uint motion, WeenieError jumpErrorCode)
@@ -758,6 +780,10 @@ namespace ACE.Physics.Common
             if (forward == (uint)MotionCommand.Fallen || forward >= (uint)MotionCommand.Crouch && forward <= (uint)MotionCommand.Sleeping)
                 return WeenieError.YouCantJumpFromThisPosition;
 
+            // retail: the last client (11.6096) added this one, here and in charge_jump. A server's world is left as today's server is.
+            if (forward == (uint)MotionCommand.Sanctuary && !PhysicsObj.World.IsServer)
+                return WeenieError.YouCantJumpFromThisPosition;
+
             return WeenieError.None;
         }
 
@@ -790,16 +816,35 @@ namespace ACE.Physics.Common
             return WeenieError.YouCantJumpWhileInTheAir;
         }
 
-        public static WeenieError MotionAllowsJump(uint substate)
+        /// <summary>
+        /// Whether a jump can begin from a motion.
+        /// </summary>
+        public WeenieError MotionAllowsJump(uint substate)
         {
-            if (substate >= (uint)MotionCommand.Reload && substate <= (uint)MotionCommand.Pickup || substate >= (uint)MotionCommand.TripleThrustLow && substate <= (uint)MotionCommand.MagicPowerUp07Purple ||
-                substate >= (uint)MotionCommand.MagicPowerUp01 && substate <= (uint)MotionCommand.MagicPowerUp10 || substate >= (uint)MotionCommand.Crouch && substate <= (uint)MotionCommand.Sleeping ||
-                substate >= (uint)MotionCommand.AimLevel && substate <= (uint)MotionCommand.MagicPray || substate == (uint)MotionCommand.Falling)
-            {
-                return WeenieError.YouCantJumpFromThisPosition;
-            }
+            var refused = PhysicsObj.World.IsServer ? TodaysServerRefusesAJumpFrom(substate) : RetailRefusesAJumpFrom(substate);
 
-            return WeenieError.None;
+            return refused ? WeenieError.YouCantJumpFromThisPosition : WeenieError.None;
+        }
+
+        // retail: CMotionInterp::motion_allows_jump of the last client (11.6096). The client of 2013 has neither Sanctuary nor the last line.
+        private static bool RetailRefusesAJumpFrom(uint substate)
+        {
+            return substate == (uint)MotionCommand.Fallen || substate == (uint)MotionCommand.Sanctuary ||
+                substate >= (uint)MotionCommand.Reload && substate <= (uint)MotionCommand.Pickup ||
+                substate >= (uint)MotionCommand.AimLevel && substate <= (uint)MotionCommand.MagicPray ||
+                substate >= (uint)MotionCommand.Crouch && substate <= (uint)MotionCommand.Sleeping ||
+                substate >= (uint)MotionCommand.MagicPowerUp01 && substate <= (uint)MotionCommand.MagicPowerUp10 ||
+                substate >= (uint)MotionCommand.MagicPowerUp01Purple && substate <= (uint)MotionCommand.MagicPowerUp10Purple ||
+                substate == (uint)MotionCommand.WoahDuplicate2; // 0x1000019B, the last client's AI_TelegraphCast
+        }
+
+        // Today's server has Falling where retail has Fallen. Its purple power-ups go by the numbers of the client of 2013,
+        // which are three lower than the last client's and this enum's: it takes three thrusts for them and leaves the last three out.
+        private static bool TodaysServerRefusesAJumpFrom(uint substate)
+        {
+            return substate >= (uint)MotionCommand.Reload && substate <= (uint)MotionCommand.Pickup || substate >= (uint)MotionCommand.TripleThrustLow && substate <= (uint)MotionCommand.MagicPowerUp07Purple ||
+                substate >= (uint)MotionCommand.MagicPowerUp01 && substate <= (uint)MotionCommand.MagicPowerUp10 || substate >= (uint)MotionCommand.Crouch && substate <= (uint)MotionCommand.Sleeping ||
+                substate >= (uint)MotionCommand.AimLevel && substate <= (uint)MotionCommand.MagicPray || substate == (uint)MotionCommand.Falling;
         }
 
         public bool MotionsPending()

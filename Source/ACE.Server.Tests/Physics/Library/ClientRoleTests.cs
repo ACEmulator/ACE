@@ -1220,6 +1220,272 @@ namespace ACE.Server.Tests.Physics.Library
             return entered;
         }
 
+        /// <summary>
+        /// An object that runs at an edge it does not go over slides along it, at what its speed comes to that way.
+        /// Here the edge is where level ground ends: the object has a walkable polygon under it and none ahead.<para />
+        /// retail: CTransition::edge_slide, SPHEREPATH::precipice_slide
+        /// </summary>
+        [TestMethod]
+        public void AnObjectThatRunsAtAPrecipiceSlidesAlongItAtItsSpeedThatWay()
+        {
+            // Level ground in landblock 0xA21E that ends to the south, along a line from west to east.
+            // The object looks 30 degrees west of south, so half of its 4 m a second is westwards.
+            var start = new WorldFrame(new Vector3(128.5f, 118.6f, 576.005f), Quaternion.Identity);
+
+            start.SetHeading(210.0f);
+
+            var (from, to) = RunAtAnEdge(0xA21E002D, start, 2.0);
+
+            Assert.AreEqual(from.Y, to.Y, 0.01f, "the object left the edge");
+            Assert.AreEqual(from.Z, to.Z, 0.01f, "the object went over the edge");
+            Assert.AreEqual(-4.0f, to.X - from.X, 0.1f, "the object went along the edge at another speed than it runs that way");
+        }
+
+        /// <summary>
+        /// The same at an edge where the ground ahead is too steep to walk.<para />
+        /// The place is in landblock 0x0907: ground to the south, a drop to the north, and the edge between them runs east along y = 48.
+        /// A retail client's character ran at it facing east-north-east and went east at its speed in that direction
+        /// (the capture replay of Mag-ACClient, its ACE-ISSUES.md).<para />
+        /// retail: CTransition::edge_slide, CTransition::cliff_slide
+        /// </summary>
+        [TestMethod]
+        public void AnObjectThatRunsAtGroundTooSteepToWalkSlidesAlongItAtItsSpeedThatWay()
+        {
+            // it looks 61 degrees east of north
+            var start = new WorldFrame(new Vector3(150.36f, 47.5f, 69.65f), new Quaternion(0, 0, 0.506f, -0.863f));
+
+            var (from, to) = RunAtAnEdge(0x09070032, start, 3.0);
+
+            Assert.IsLessThan(48.1f, to.Y, "the object went over the edge");
+
+            // 4 m a second, and 0.87 of it eastwards: 10.4 m on the level. The edge rises here.
+            Assert.IsGreaterThan(9.0f, to.X - from.X, "the object went along the edge slower than it runs that way");
+        }
+
+        /// <summary>
+        /// Puts a human that slides at edges into the world, has it run for a second, and gives where it is then and after the seconds asked for.
+        /// </summary>
+        private (Vector3 From, Vector3 To) RunAtAnEdge(uint cellId, WorldFrame start, double seconds)
+        {
+            var obj = new PhysicsObj(world);
+
+            obj.MakeAnimObject(ClientRig.Human, true);
+            obj.SetObjectId(0x80030192);
+            obj.SetMotionTableId(ClientRig.HumanMotionTable);
+            obj.State = PhysicsState.Gravity | PhysicsState.ReportCollisions | PhysicsState.EdgeSlide;
+            obj.Position.Cell = cellId;
+
+            try
+            {
+                Assert.IsTrue(obj.EnterWorld(new WorldPosition(cellId, start)), "the object found no place to stand");
+
+                world.PlayerObject = obj;
+
+                SimulateAll(1.0);
+
+                Assert.AreEqual(WeenieError.None, obj.DoMotion((uint)MotionCommand.RunForward, new MovementParameters()));
+
+                SimulateAll(1.0);
+
+                var from = obj.Position.Frame.Origin;
+
+                SimulateAll(seconds);
+
+                return (from, obj.Position.Frame.Origin);
+            }
+            finally
+            {
+                world.PlayerObject = null;
+                obj.DestroyObject();
+            }
+        }
+
+        /// <summary>
+        /// retail: CMotionInterp::DoMotion and StopMotion carry a motion out with all the parameters they were given.
+        /// A server's world hands on some of them: not the context, and not that no jump may begin.
+        /// </summary>
+        [TestMethod]
+        public void AMotionIsCarriedOutWithAllOfItsParameters()
+        {
+            var obj = PlaceOne(96.0f);
+            var interp = obj.GetMotionInterp();
+
+            var asked = new MovementParameters { ContextId = 7, DisableJumpDuringLink = true };
+
+            Assert.AreEqual(WeenieError.None, obj.DoMotion((uint)MotionCommand.WalkForward, asked));
+
+            var begun = interp.PendingMotions.Last();
+
+            Assert.AreEqual((uint)MotionCommand.WalkForward, begun.Motion);
+            Assert.AreEqual(7, begun.ContextId);
+            Assert.AreEqual(WeenieError.YouCantJumpFromThisPosition, begun.JumpErrorCode);
+
+            asked.ContextId = 8;
+
+            Assert.AreEqual(WeenieError.None, obj.StopMotion((uint)MotionCommand.WalkForward, asked, false));
+            Assert.AreEqual(8, interp.PendingMotions.Last().ContextId);
+        }
+
+        /// <summary>
+        /// retail: CMotionInterp::ReportExhaustion begins the object's motions again and leaves a jump allowed.
+        /// A server's world forbids a jump until those motions are over.
+        /// </summary>
+        [TestMethod]
+        public void AnObjectOutOfBreathCanStillJump()
+        {
+            var obj = PlaceOne(96.0f);
+            var interp = obj.GetMotionInterp();
+
+            Assert.AreEqual(WeenieError.None, obj.DoMotion((uint)MotionCommand.RunForward, new MovementParameters()));
+
+            for (var i = 0; i < 300 && interp.PendingMotions.Count > 0; i++)
+                Simulate(obj, ClientRig.Tick);
+
+            Assert.AreEqual(0, interp.PendingMotions.Count, "the run did not begin");
+
+            interp.ReportExhaustion();
+
+            Assert.AreNotEqual(0, interp.PendingMotions.Count, "nothing began again");
+
+            foreach (var pending in interp.PendingMotions)
+                Assert.AreEqual(WeenieError.None, pending.JumpErrorCode, $"motion {pending.Motion:X8}");
+        }
+
+        /// <summary>
+        /// retail: CMotionInterp::SetHoldKey holds the run key as well as letting go of it, and works the object's motions out again.
+        /// A server's world only lets go of it.
+        /// </summary>
+        [TestMethod]
+        public void TheRunKeyTurnsThePlayersWalkIntoARun()
+        {
+            const uint WalkForward = (uint)MotionCommand.WalkForward;
+            const uint RunForward = (uint)MotionCommand.RunForward;
+
+            var player = PlaceOne(96.0f);
+            var interp = player.GetMotionInterp();
+
+            world.PlayerObject = player;
+
+            Assert.AreEqual(WeenieError.None, player.DoMotion(WalkForward, new MovementParameters()));
+            Assert.AreEqual(WalkForward, player.InqInterpretedMotionState().ForwardCommand);
+
+            interp.SetHoldKey(HoldKey.Run, false);
+
+            Assert.AreEqual(HoldKey.Run, interp.RawState.CurrentHoldKey);
+            Assert.AreEqual(RunForward, player.InqInterpretedMotionState().ForwardCommand);
+
+            interp.SetHoldKey(HoldKey.None, false);
+
+            Assert.AreEqual(HoldKey.None, interp.RawState.CurrentHoldKey);
+            Assert.AreEqual(WalkForward, player.InqInterpretedMotionState().ForwardCommand);
+        }
+
+        /// <summary>
+        /// retail: CMotionInterp::motion_allows_jump and jump_charge_is_allowed of the last client (11.6096).<para />
+        /// A server's world keeps today's server's rule, which MovementTests compare: Falling for Fallen, and the purple power-ups three
+        /// numbers off, which are the client of 2013's numbers in the last client's enum.
+        /// </summary>
+        [TestMethod]
+        public void AJumpBeginsFromTheMotionsTheLastRetailClientAllows()
+        {
+            var obj = PlaceOne(96.0f);
+            var interp = obj.GetMotionInterp();
+
+            var refused = new[]
+            {
+                MotionCommand.Fallen, MotionCommand.Sanctuary, MotionCommand.WoahDuplicate2,
+                MotionCommand.Reload, MotionCommand.Pickup, MotionCommand.AimLevel, MotionCommand.MagicPray,
+                MotionCommand.Crouch, MotionCommand.Sleeping, MotionCommand.MagicPowerUp01, MotionCommand.MagicPowerUp10,
+                MotionCommand.MagicPowerUp01Purple, MotionCommand.MagicPowerUp08Purple, MotionCommand.MagicPowerUp10Purple,
+            };
+
+            var allowed = new[]
+            {
+                MotionCommand.Ready, MotionCommand.RunForward, MotionCommand.Falling,
+                MotionCommand.TripleThrustLow, MotionCommand.TripleThrustHigh, MotionCommand.Helper,
+            };
+
+            foreach (var motion in refused)
+                Assert.AreEqual(WeenieError.YouCantJumpFromThisPosition, interp.MotionAllowsJump((uint)motion), motion.ToString());
+
+            foreach (var motion in allowed)
+                Assert.AreEqual(WeenieError.None, interp.MotionAllowsJump((uint)motion), motion.ToString());
+
+            // a jump is not charged from Sanctuary either
+            Assert.AreEqual(WeenieError.None, interp.JumpChargeIsAllowed());
+
+            obj.InqInterpretedMotionState().ForwardCommand = (uint)MotionCommand.Sanctuary;
+
+            Assert.AreEqual(WeenieError.YouCantJumpFromThisPosition, interp.JumpChargeIsAllowed());
+            Assert.AreEqual(WeenieError.YouCantJumpFromThisPosition, interp.ChargeJump());
+        }
+
+        /// <summary>
+        /// retail: MoveToManager::MoveToPosition turns the object at the end when this move asks for it.
+        /// A server's world goes by what the move before this one asked for.
+        /// </summary>
+        [TestMethod]
+        public void AnObjectTurnsAtTheEndOfAMoveThatAsksForIt()
+        {
+            var obj = PlaceOne(96.0f);
+            var goal = Ahead(obj, 6.0f);
+
+            obj.ApplyMoveToPosition(NonCombat, goal, new MovementParameters { UseFinalHeading = true, DesiredHeading = 200.0f }, 1.0f);
+
+            Simulate(obj, 15.0);
+
+            Assert.IsFalse(obj.IsMovingTo(), "the move did not end");
+            Assert.IsLessThan(1.0f, obj.Position.Distance(goal));
+            Assert.AreEqual(200.0f, obj.GetHeading(), 0.5f);
+
+            // the next move does not ask for it: the object stays as it walked, to the east
+            obj.ApplyMoveToPosition(NonCombat, Ahead(obj, 6.0f), new MovementParameters { DesiredHeading = 300.0f }, 1.0f);
+
+            Simulate(obj, 15.0);
+
+            Assert.IsFalse(obj.IsMovingTo(), "the second move did not end");
+            Assert.AreEqual(East, obj.GetHeading(), 25.0f);
+        }
+
+        /// <summary>
+        /// retail: MoveToManager::InitializeLocalVariables clears the flags of a move that ends, and sets the two distances
+        /// that its progress is measured by to the largest number. A server's world leaves all three.
+        /// </summary>
+        [TestMethod]
+        public void AMoveThatEndsLeavesNoneOfItsFlags()
+        {
+            var obj = PlaceOne(96.0f);
+
+            obj.ApplyMoveToPosition(NonCombat, Ahead(obj, 6.0f), new MovementParameters(), 1.0f);
+
+            var moveTo = obj.MovementManager.MoveToManager;
+
+            Assert.AreNotEqual((MovementParams)0, moveTo.MovementParams.Flags);
+
+            Simulate(obj, 12.0);
+
+            Assert.IsFalse(obj.IsMovingTo(), "the move did not end");
+
+            Assert.AreEqual((MovementParams)0, moveTo.MovementParams.Flags);
+            Assert.AreEqual(float.MaxValue, moveTo.PreviousDistance);
+            Assert.AreEqual(float.MaxValue, moveTo.OriginalDistance);
+        }
+
+        /// <summary>
+        /// retail: MoveToManager::TurnToHeading begins the turn in the call.
+        /// A server's world begins it at the object's next update on the ground.
+        /// </summary>
+        [TestMethod]
+        public void ATurnBeginsWhenTheServerAsksForIt()
+        {
+            var obj = PlaceOne(96.0f);
+
+            obj.ApplyTurnToHeading(NonCombat, new MovementParameters { DesiredHeading = 120.0f });
+
+            Assert.AreEqual((uint)MotionCommand.TurnRight, obj.MovementManager.MoveToManager.CurrentCommand);
+            Assert.AreEqual((uint)MotionCommand.TurnRight, obj.InqInterpretedMotionState().TurnCommand);
+        }
+
         private double now => rig.Now;
 
         private bool Step(PhysicsObj obj, double seconds)

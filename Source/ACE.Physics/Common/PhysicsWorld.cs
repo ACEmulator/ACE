@@ -45,6 +45,12 @@ namespace ACE.Physics.Common
         public double CurrentTime { get; set; }
 
         /// <summary>
+        /// The time of the world at which <see cref="UpdateObjects"/> last moved the objects on.
+        /// A host that needs the places before a step asks this whether the next call will step.
+        /// </summary>
+        public double LastUpdate => lastUpdate;
+
+        /// <summary>
         /// Whether landblocks grow their scenery: the trees and rocks that the terrain places.
         /// </summary>
         public bool UseSceneFiles { get; set; } = true;

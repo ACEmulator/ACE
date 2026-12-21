@@ -557,7 +557,7 @@ namespace ACE.Server.Tests.Physics.Library
                             raw.TurnHoldKey = HoldKey.Invalid;
                             raw.TurnSpeed = 1.0f;
 
-                            interp.ApplyRawMovement(true, MotionInterp.MotionAllowsJump(interp.InterpretedState.ForwardCommand) == WeenieError.None);
+                            interp.ApplyRawMovement(true, interp.MotionAllowsJump(interp.InterpretedState.ForwardCommand) == WeenieError.None);
                         });
 
                     actor.Patience = inputs.Plain(0.1f, 1.5f);
@@ -673,7 +673,7 @@ namespace ACE.Server.Tests.Physics.Library
                         {
                             var interp = obj.GetMotionInterp();
                             var raw = interp.RawState;
-                            var allowJump = MotionInterp.MotionAllowsJump(interp.InterpretedState.ForwardCommand) == WeenieError.None;
+                            var allowJump = interp.MotionAllowsJump(interp.InterpretedState.ForwardCommand) == WeenieError.None;
 
                             raw.CurrentStyle = style;
                             raw.ForwardCommand = motion;

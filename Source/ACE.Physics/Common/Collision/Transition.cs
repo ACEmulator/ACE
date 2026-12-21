@@ -316,15 +316,43 @@ namespace ACE.Physics.Common
                 return true;
             }
 
+            // retail: CTransition::edge_slide puts the checked position back first and slides from there. A client's world does that.
+            // A server's world slides first, as today's server does: putting the position back afterwards undoes what the slide moved
+            var slidesFirst = ObjectInfo.Object.World.IsServer;
+
             if (CollisionInfo.ContactPlaneValid && CollisionInfo.ContactPlane.Normal.Z < zval)
             {
-                transitionState = SetEdgeSlide(true, false, CliffSlide(CollisionInfo.ContactPlane));
+                if (slidesFirst)
+                {
+                    transitionState = SetEdgeSlide(true, false, CliffSlide(CollisionInfo.ContactPlane));
+                    return false;
+                }
+
+                SpherePath.Walkable = null;
+                SpherePath.RestoreCheckPos();
+
+                transitionState = CliffSlide(CollisionInfo.ContactPlane);
+
+                CollisionInfo.ContactPlaneValid = false;
+                CollisionInfo.ContactPlaneIsWater = false;
+
                 return false;
             }
 
             if (SpherePath.Walkable != null)
             {
-                transitionState = SetEdgeSlide(false, false, SpherePath.PrecipiceSlide(this));
+                if (slidesFirst)
+                {
+                    transitionState = SetEdgeSlide(false, false, SpherePath.PrecipiceSlide(this));
+                    return transitionState == TransitionState.Collided;
+                }
+
+                SpherePath.RestoreCheckPos();
+
+                CollisionInfo.ContactPlaneValid = false;
+                CollisionInfo.ContactPlaneIsWater = false;
+
+                transitionState = SpherePath.PrecipiceSlide(this);
                 return transitionState == TransitionState.Collided;
             }
 
