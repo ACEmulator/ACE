@@ -8,16 +8,16 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.KeyMap)]
     public class KeyMap : FileType
     {
-        public string Name { get; private set; }
-        public Guid MapGuid { get; private set; }
+        public string Name { get; set; }
+        public Guid MapGuid { get; set; }
 
-        public List<KeyMapDevice> Devices { get; } =
+        public List<KeyMapDevice> Devices { get; set; } =
             new List<KeyMapDevice>();
 
-        public List<KeyMapControl> MetaKeys { get; } =
+        public List<KeyMapControl> MetaKeys { get; set; } =
             new List<KeyMapControl>();
 
-        public Dictionary<uint, List<KeyMapBinding>> InputMaps { get; } =
+        public Dictionary<uint, List<KeyMapBinding>> InputMaps { get; set; } =
             new Dictionary<uint, List<KeyMapBinding>>();
 
         public override void Unpack(BinaryReader reader)
@@ -107,6 +107,49 @@ namespace ACE.DatLoader.FileTypes
             InputMaps.Clear();
             foreach (var entry in inputMaps)
                 InputMaps.Add(entry.Key, entry.Value);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            if (writer == null)
+                throw new ArgumentNullException(nameof(writer));
+
+            writer.Write(Id);
+            writer.Write(Name);
+            writer.Write(MapGuid.ToByteArray());
+
+            writer.Write((uint)Devices.Count);
+            foreach (var device in Devices)
+            {
+                writer.Write(device.Type);
+                writer.Write(device.Id.ToByteArray());
+            }
+
+            writer.Write((uint)MetaKeys.Count);
+            foreach (var metaKey in MetaKeys)
+                WriteControl(writer, metaKey);
+
+            writer.Write((uint)InputMaps.Count);
+            foreach (var entry in InputMaps)
+            {
+                writer.Write(entry.Key);
+
+                writer.Write((uint)entry.Value.Count);
+                foreach (var binding in entry.Value)
+                {
+                    WriteControl(writer, binding.Control);
+                    writer.Write(binding.Activation);
+                    writer.Write(binding.Unknown);
+                }
+            }
+        }
+
+        private static void WriteControl(
+            BinaryWriter writer,
+            KeyMapControl control)
+        {
+            writer.Write(control.Key);
+            writer.Write(control.Modifier);
         }
 
         private static Guid ReadGuid(BinaryReader reader)

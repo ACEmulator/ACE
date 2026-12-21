@@ -9,7 +9,7 @@ namespace ACE.DatLoader.Entity
 {
     public class BSPPortal : BSPNode
     {
-        public List<PortalPoly> InPortals { get; } = new List<PortalPoly>();
+        public List<PortalPoly> InPortals { get; set; } = new List<PortalPoly>();
 
         /// <summary>
         /// You must use the Unpack(BinaryReader reader, BSPType treeType) method.
@@ -43,6 +43,34 @@ namespace ACE.DatLoader.Entity
                     InPolys.Add(reader.ReadUInt16());
 
                 InPortals.Unpack(reader, numPortals);
+            }
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override void Pack(BinaryWriter writer, BSPType treeType)
+        {
+            writer.Write(Encoding.ASCII.GetBytes(Type.Reverse()));
+
+            SplittingPlane.Pack(writer);
+
+            PosNode.Pack(writer, treeType);
+            NegNode.Pack(writer, treeType);
+
+            if (treeType == BSPType.Drawing)
+            {
+                Sphere.Pack(writer);
+
+                writer.Write((uint)InPolys.Count);
+                writer.Write((uint)InPortals.Count);
+
+                foreach (var poly in InPolys)
+                    writer.Write(poly);
+
+                InPortals.PackItems(writer);
             }
         }
     }

@@ -17,31 +17,31 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.Setup)]
     public class SetupModel : FileType
     {
-        public SetupFlags Flags { get; private set; }
-        public bool AllowFreeHeading { get; private set; }
-        public bool HasPhysicsBSP { get; private set; }
-        public List<uint> Parts { get; } = new List<uint>();
-        public List<uint> ParentIndex { get; } = new List<uint>();
-        public List<Vector3> DefaultScale { get; } = new List<Vector3>();
-        public Dictionary<int, LocationType> HoldingLocations { get; } = new Dictionary<int, LocationType>();
-        public Dictionary<int, LocationType> ConnectionPoints { get; } = new Dictionary<int, LocationType>();
-        public Dictionary<int, PlacementType> PlacementFrames { get; } = new Dictionary<int, PlacementType>();
-        public List<CylSphere> CylSpheres { get; } = new List<CylSphere>();
-        public List<Sphere> Spheres { get; } = new List<Sphere>();
-        public float Height { get; private set; }
-        public float Radius { get; private set; }
-        public float StepUpHeight { get; private set; }
-        public float StepDownHeight { get; private set; }
-        public Sphere SortingSphere { get; private set; } = new Sphere();
-        public Sphere SelectionSphere { get; private set; } = new Sphere();
-        public Dictionary<int, LightInfo> Lights { get; } = new Dictionary<int, LightInfo>();
-        public uint DefaultAnimation { get; private set; }
-        public uint DefaultScript { get; private set; }
-        public uint DefaultMotionTable { get; private set; }
-        public uint DefaultSoundTable { get; private set; }
-        public uint DefaultScriptTable { get; private set; }
+        public SetupFlags Flags { get; set; }
+        public bool AllowFreeHeading { get; set; }
+        public bool HasPhysicsBSP { get; set; }
+        public List<uint> Parts { get; set; } = new List<uint>();
+        public List<uint> ParentIndex { get; set; } = new List<uint>();
+        public List<Vector3> DefaultScale { get; set; } = new List<Vector3>();
+        public Dictionary<int, LocationType> HoldingLocations { get; set; } = new Dictionary<int, LocationType>();
+        public Dictionary<int, LocationType> ConnectionPoints { get; set; } = new Dictionary<int, LocationType>();
+        public Dictionary<int, PlacementType> PlacementFrames { get; set; } = new Dictionary<int, PlacementType>();
+        public List<CylSphere> CylSpheres { get; set; } = new List<CylSphere>();
+        public List<Sphere> Spheres { get; set; } = new List<Sphere>();
+        public float Height { get; set; }
+        public float Radius { get; set; }
+        public float StepUpHeight { get; set; }
+        public float StepDownHeight { get; set; }
+        public Sphere SortingSphere { get; set; } = new Sphere();
+        public Sphere SelectionSphere { get; set; } = new Sphere();
+        public Dictionary<int, LightInfo> Lights { get; set; } = new Dictionary<int, LightInfo>();
+        public uint DefaultAnimation { get; set; }
+        public uint DefaultScript { get; set; }
+        public uint DefaultMotionTable { get; set; }
+        public uint DefaultSoundTable { get; set; }
+        public uint DefaultScriptTable { get; set; }
 
-        public bool HasMissileFlightPlacement { get; private set; } = false;
+        public bool HasMissileFlightPlacement { get; set; } = false;
 
         public override void Unpack(BinaryReader reader)
         {
@@ -103,6 +103,54 @@ namespace ACE.DatLoader.FileTypes
             DefaultMotionTable  = reader.ReadUInt32();
             DefaultSoundTable   = reader.ReadUInt32();
             DefaultScriptTable  = reader.ReadUInt32();
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            writer.Write((uint)Flags);
+
+            writer.Write((uint)Parts.Count);
+            foreach (var part in Parts)
+                writer.Write(part);
+
+            if ((Flags & SetupFlags.HasParent) != 0)
+            {
+                foreach (var parent in ParentIndex)
+                    writer.Write(parent);
+            }
+
+            if ((Flags & SetupFlags.HasDefaultScale) != 0)
+            {
+                foreach (var scale in DefaultScale)
+                    writer.WriteVector3(scale);
+            }
+
+            HoldingLocations.Pack(writer);
+            ConnectionPoints.Pack(writer);
+
+            PlacementFrames.Pack(writer);
+
+            CylSpheres.Pack(writer);
+
+            Spheres.Pack(writer);
+
+            writer.Write(Height);
+            writer.Write(Radius);
+            writer.Write(StepUpHeight);
+            writer.Write(StepDownHeight);
+
+            SortingSphere.Pack(writer);
+            SelectionSphere.Pack(writer);
+
+            Lights.Pack(writer);
+
+            writer.Write(DefaultAnimation);
+            writer.Write(DefaultScript);
+            writer.Write(DefaultMotionTable);
+            writer.Write(DefaultSoundTable);
+            writer.Write(DefaultScriptTable);
         }
 
         public static SetupModel CreateSimpleSetup()

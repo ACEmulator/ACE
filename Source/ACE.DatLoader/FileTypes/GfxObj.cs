@@ -14,19 +14,19 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.GraphicsObject)]
     public class GfxObj : FileType
     {
-        public GfxObjFlags Flags { get; private set; }
-        public List<uint> Surfaces { get; } = new List<uint>(); // also referred to as m_rgSurfaces in the client
-        public CVertexArray VertexArray { get; } = new CVertexArray();
+        public GfxObjFlags Flags { get; set; }
+        public List<uint> Surfaces { get; set; } = new List<uint>(); // also referred to as m_rgSurfaces in the client
+        public CVertexArray VertexArray { get; set; } = new CVertexArray();
 
-        public Dictionary<ushort, Polygon> PhysicsPolygons { get; } = new Dictionary<ushort, Polygon>();
-        public BSPTree PhysicsBSP { get; } = new BSPTree();
+        public Dictionary<ushort, Polygon> PhysicsPolygons { get; set; } = new Dictionary<ushort, Polygon>();
+        public BSPTree PhysicsBSP { get; set; } = new BSPTree();
 
-        public Vector3 SortCenter { get; private set; }
+        public Vector3 SortCenter { get; set; }
 
-        public Dictionary<ushort, Polygon> Polygons { get; } = new Dictionary<ushort, Polygon>();
-        public BSPTree DrawingBSP { get; } = new BSPTree();
+        public Dictionary<ushort, Polygon> Polygons { get; set; } = new Dictionary<ushort, Polygon>();
+        public BSPTree DrawingBSP { get; set; } = new BSPTree();
 
-        public uint DIDDegrade { get; private set; }
+        public uint DIDDegrade { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
@@ -58,6 +58,36 @@ namespace ACE.DatLoader.FileTypes
 
             if ((Flags & GfxObjFlags.HasDIDDegrade) != 0)
                 DIDDegrade = reader.ReadUInt32();
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            writer.Write((uint)Flags);
+
+            Surfaces.PackSmartArray(writer);
+
+            VertexArray.Pack(writer);
+
+            if ((Flags & GfxObjFlags.HasPhysics) != 0)
+            {
+                PhysicsPolygons.PackSmartArray(writer);
+
+                PhysicsBSP.Pack(writer, BSPType.Physics);
+            }
+
+            writer.WriteVector3(SortCenter);
+
+            if ((Flags & GfxObjFlags.HasDrawing) != 0)
+            {
+                Polygons.PackSmartArray(writer);
+
+                DrawingBSP.Pack(writer, BSPType.Drawing);
+            }
+
+            if ((Flags & GfxObjFlags.HasDIDDegrade) != 0)
+                writer.Write(DIDDegrade);
         }
     }
 }

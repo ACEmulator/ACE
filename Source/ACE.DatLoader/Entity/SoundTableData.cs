@@ -5,12 +5,12 @@ using System.Text;
 
 namespace ACE.DatLoader.Entity
 {
-    public class SoundTableData : IUnpackable
+    public class SoundTableData : IUnpackable, IPackable
     {
-        public uint SoundId; // Corresponds to the DatFileType.Wave
-        public float Priority;
-        public float Probability;
-        public float Volume;
+        public uint SoundId { get; set; } // Corresponds to the DatFileType.Wave
+        public float Priority { get; set; }
+        public float Probability { get; set; }
+        public float Volume { get; set; }
 
         public void Unpack(BinaryReader reader)
         {
@@ -18,6 +18,14 @@ namespace ACE.DatLoader.Entity
             Priority = reader.ReadSingle();
             Probability = reader.ReadSingle();
             Volume = reader.ReadSingle();
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(SoundId);
+            writer.Write(Priority);
+            writer.Write(Probability);
+            writer.Write(Volume);
         }
     }
 }

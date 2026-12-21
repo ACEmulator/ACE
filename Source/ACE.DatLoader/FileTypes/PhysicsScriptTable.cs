@@ -19,5 +19,12 @@ namespace ACE.DatLoader.FileTypes
 
             ScriptTable.Unpack(reader);
         }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            ScriptTable.Pack(writer);
+        }
     }
 }

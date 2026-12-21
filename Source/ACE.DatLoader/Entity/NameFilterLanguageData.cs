@@ -3,15 +3,15 @@ using System.IO;
 
 namespace ACE.DatLoader.Entity
 {
-    public class NameFilterLanguageData : IUnpackable
+    public class NameFilterLanguageData : IUnpackable, IPackable
     {
-        public uint MaximumSameCharactersInARow;
-        public uint MaximumVowelsInARow; 
-        public uint FirstNCharactersMustHaveAVowel;
-        public uint VowelContainingSubstringLength;
-        public string ExtraAllowedCharacters;
+        public uint MaximumSameCharactersInARow { get; set; }
+        public uint MaximumVowelsInARow { get; set; } 
+        public uint FirstNCharactersMustHaveAVowel { get; set; }
+        public uint VowelContainingSubstringLength { get; set; }
+        public string ExtraAllowedCharacters { get; set; }
 
-        public List<string> CompoundLetterGroups = new List<string>();
+        public List<string> CompoundLetterGroups { get; set; } = new List<string>();
 
         public void Unpack(BinaryReader reader)
         {
@@ -24,6 +24,19 @@ namespace ACE.DatLoader.Entity
             uint numLetterGroup = reader.ReadUInt32();
             for (uint i = 0; i < numLetterGroup; i++)
                 CompoundLetterGroups.Add(reader.ReadUnicodeString());
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(MaximumSameCharactersInARow);
+            writer.Write(MaximumVowelsInARow);
+            writer.Write(FirstNCharactersMustHaveAVowel);
+            writer.Write(VowelContainingSubstringLength);
+            writer.WriteUnicodeString(ExtraAllowedCharacters);
+
+            writer.Write((uint)CompoundLetterGroups.Count);
+            foreach (var letterGroup in CompoundLetterGroups)
+                writer.WriteUnicodeString(letterGroup);
         }
     }
 }

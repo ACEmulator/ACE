@@ -4,30 +4,30 @@ using System.IO;
 
 namespace ACE.DatLoader.Entity
 {
-    public class SexCG : IUnpackable
+    public class SexCG : IUnpackable, IPackable
     {
-        public string Name { get; private set; }
-        public uint Scale { get; private set; }
-        public uint SetupID { get; private set; }
-        public uint SoundTable { get; private set; }
-        public uint IconImage { get; private set; }
-        public uint BasePalette { get; private set; }
-        public uint SkinPalSet { get; private set; }
-        public uint PhysicsTable { get; private set; }
-        public uint MotionTable { get; private set; }
-        public uint CombatTable { get; private set; }
-        public ObjDesc BaseObjDesc { get; } = new ObjDesc();
-        public List<uint> HairColorList { get; } = new List<uint>();
-        public List<HairStyleCG> HairStyleList { get; } = new List<HairStyleCG>();
-        public List<uint> EyeColorList { get; } = new List<uint>();
-        public List<EyeStripCG> EyeStripList { get; } = new List<EyeStripCG>();
-        public List<FaceStripCG> NoseStripList { get; } = new List<FaceStripCG>();
-        public List<FaceStripCG> MouthStripList { get; } = new List<FaceStripCG>();
-        public List<GearCG> HeadgearList { get; } = new List<GearCG>();
-        public List<GearCG> ShirtList { get; } = new List<GearCG>();
-        public List<GearCG> PantsList { get; } = new List<GearCG>();
-        public List<GearCG> FootwearList { get; } = new List<GearCG>();
-        public List<uint> ClothingColorsList { get; } = new List<uint>();
+        public string Name { get; set; }
+        public uint Scale { get; set; }
+        public uint SetupID { get; set; }
+        public uint SoundTable { get; set; }
+        public uint IconImage { get; set; }
+        public uint BasePalette { get; set; }
+        public uint SkinPalSet { get; set; }
+        public uint PhysicsTable { get; set; }
+        public uint MotionTable { get; set; }
+        public uint CombatTable { get; set; }
+        public ObjDesc BaseObjDesc { get; set; } = new ObjDesc();
+        public List<uint> HairColorList { get; set; } = new List<uint>();
+        public List<HairStyleCG> HairStyleList { get; set; } = new List<HairStyleCG>();
+        public List<uint> EyeColorList { get; set; } = new List<uint>();
+        public List<EyeStripCG> EyeStripList { get; set; } = new List<EyeStripCG>();
+        public List<FaceStripCG> NoseStripList { get; set; } = new List<FaceStripCG>();
+        public List<FaceStripCG> MouthStripList { get; set; } = new List<FaceStripCG>();
+        public List<GearCG> HeadgearList { get; set; } = new List<GearCG>();
+        public List<GearCG> ShirtList { get; set; } = new List<GearCG>();
+        public List<GearCG> PantsList { get; set; } = new List<GearCG>();
+        public List<GearCG> FootwearList { get; set; } = new List<GearCG>();
+        public List<uint> ClothingColorsList { get; set; } = new List<uint>();
 
         // Eyes
         public uint GetEyeTexture(uint eyesStrip, bool isBald)
@@ -173,6 +173,35 @@ namespace ACE.DatLoader.Entity
             PantsList.UnpackSmartArray(reader);
             FootwearList.UnpackSmartArray(reader);
             ClothingColorsList.UnpackSmartArray(reader);
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(Name);
+            writer.Write(Scale);
+            writer.Write(SetupID);
+            writer.Write(SoundTable);
+            writer.Write(IconImage);
+            writer.Write(BasePalette);
+            writer.Write(SkinPalSet);
+            writer.Write(PhysicsTable);
+            writer.Write(MotionTable);
+            writer.Write(CombatTable);
+
+            BaseObjDesc.Pack(writer);
+
+            HairColorList.PackSmartArray(writer);
+            HairStyleList.PackSmartArray(writer);
+            EyeColorList.PackSmartArray(writer);
+            EyeStripList.PackSmartArray(writer);
+            NoseStripList.PackSmartArray(writer);
+            MouthStripList.PackSmartArray(writer);
+
+            HeadgearList.PackSmartArray(writer);
+            ShirtList.PackSmartArray(writer);
+            PantsList.PackSmartArray(writer);
+            FootwearList.PackSmartArray(writer);
+            ClothingColorsList.PackSmartArray(writer);
         }
     }
 }

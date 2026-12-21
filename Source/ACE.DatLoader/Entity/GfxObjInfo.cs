@@ -2,13 +2,13 @@ using System.IO;
 
 namespace ACE.DatLoader.Entity
 {
-    public class GfxObjInfo : IUnpackable
+    public class GfxObjInfo : IUnpackable, IPackable
     {
-        public uint Id { get; private set; }
-        public uint DegradeMode { get; private set; }
-        public float MinDist { get; private set; }
-        public float IdealDist { get; private set; }
-        public float MaxDist { get; private set; }
+        public uint Id { get; set; }
+        public uint DegradeMode { get; set; }
+        public float MinDist { get; set; }
+        public float IdealDist { get; set; }
+        public float MaxDist { get; set; }
 
         public void Unpack(BinaryReader reader)
         {
@@ -17,6 +17,15 @@ namespace ACE.DatLoader.Entity
             MinDist     = reader.ReadSingle();
             IdealDist   = reader.ReadSingle();
             MaxDist     = reader.ReadSingle();
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+            writer.Write(DegradeMode);
+            writer.Write(MinDist);
+            writer.Write(IdealDist);
+            writer.Write(MaxDist);
         }
     }
 }

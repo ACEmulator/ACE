@@ -3,16 +3,16 @@ using System.IO;
 
 namespace ACE.DatLoader.Entity
 {
-    public class GameTime : IUnpackable
+    public class GameTime : IUnpackable, IPackable
     {
-        public double ZeroTimeOfYear { get; private set; }
-        public uint ZeroYear { get; private set; } // Year "0" is really "P.Y. 10" in the calendar.
-        public float DayLength { get; private set; }
-        public uint DaysPerYear { get; private set; } // 360. Likely for easier math so each month is same length
-        public string YearSpec { get; private set; } // "P.Y."
-        public List<TimeOfDay> TimesOfDay { get; } = new List<TimeOfDay>();
-        public List<string> DaysOfTheWeek { get; } = new List<string>();
-        public List<Season> Seasons { get; } = new List<Season>();
+        public double ZeroTimeOfYear { get; set; }
+        public uint ZeroYear { get; set; } // Year "0" is really "P.Y. 10" in the calendar.
+        public float DayLength { get; set; }
+        public uint DaysPerYear { get; set; } // 360. Likely for easier math so each month is same length
+        public string YearSpec { get; set; } // "P.Y."
+        public List<TimeOfDay> TimesOfDay { get; set; } = new List<TimeOfDay>();
+        public List<string> DaysOfTheWeek { get; set; } = new List<string>();
+        public List<Season> Seasons { get; set; } = new List<Season>();
 
         public void Unpack(BinaryReader reader)
         {
@@ -34,6 +34,27 @@ namespace ACE.DatLoader.Entity
             }
 
             Seasons.Unpack(reader);
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(ZeroTimeOfYear);
+            writer.Write(ZeroYear);
+            writer.Write(DayLength);
+            writer.Write(DaysPerYear);
+            writer.WritePString(YearSpec);
+            writer.AlignBoundary();
+
+            TimesOfDay.Pack(writer);
+
+            writer.Write((uint)DaysOfTheWeek.Count);
+            foreach (var weekDay in DaysOfTheWeek)
+            {
+                writer.WritePString(weekDay);
+                writer.AlignBoundary();
+            }
+
+            Seasons.Pack(writer);
         }
     }
 }

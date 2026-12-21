@@ -8,26 +8,35 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.TabooTable)]
     public class TabooTable : FileType
     {
-        internal const uint FILE_ID = 0x0E00001E;
+        public const uint FILE_ID = 0x0E00001E;
 
         /// <summary>
         /// The key is a 32 bit flag variable, and only one flag is set per entry.<para />
         /// In the current dats, this isn't used for anything. All tables share the same values for any given flag.<para />
         /// It's possible the intended use for the flags was to separate words based on the type of offense, ie: racist, sexual, harassment, etc...
         /// </summary>
-        public Dictionary<uint, TabooTableEntry> TabooTableEntries { get; } = new Dictionary<uint, TabooTableEntry>();
+        public Dictionary<uint, TabooTableEntry> TabooTableEntries { get; set; } = new Dictionary<uint, TabooTableEntry>();
+        public byte TabooTableEntriesBucketSizeIndex { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
             Id = reader.ReadUInt32();
 
-            // I don't actually know the structure of TabooTableEntries. It could be a Dictionary as I have it defined, or it could be a List where the key is just a variable in TabooTableEntry
-            // I was unable to find the unpack code in the client. If someone can point me to it, I can make sure we match what the client is doing. - Mag
+            // The client (TabooTable::Serialize) reads a table of tables: for each key, a table of pattern lists.
+            // TabooTableEntry reads the inner table's header as Unknown1 and Unknown2: bucket size index 1, count 1, key 1.
 
-            /*var x01 = */reader.ReadByte();
-            var length = reader.ReadByte();
+            TabooTableEntriesBucketSizeIndex = reader.ReadByte();
+            var length = reader.ReadCompressedUInt32();
 
             TabooTableEntries.Unpack(reader, length);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            writer.Write(TabooTableEntriesBucketSizeIndex);
+            TabooTableEntries.PackSmartArray(writer);
         }
 
         /// <summary>

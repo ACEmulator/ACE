@@ -6,13 +6,13 @@ using ACE.Entity.Enum;
 
 namespace ACE.DatLoader.Entity
 {
-    public class MotionData : IUnpackable
+    public class MotionData : IUnpackable, IPackable
     {
-        public byte Bitfield { get; private set; }
-        public MotionDataFlags Flags { get; private set; }
-        public List<AnimData> Anims { get; } = new List<AnimData>();
-        public Vector3 Velocity { get; private set; }
-        public Vector3 Omega { get; private set; }
+        public byte Bitfield { get; set; }
+        public MotionDataFlags Flags { get; set; }
+        public List<AnimData> Anims { get; set; } = new List<AnimData>();
+        public Vector3 Velocity { get; set; }
+        public Vector3 Omega { get; set; }
 
         public void Unpack(BinaryReader reader)
         {
@@ -28,6 +28,22 @@ namespace ACE.DatLoader.Entity
 
             if ((Flags & MotionDataFlags.HasOmega) != 0)
                 Omega = reader.ReadVector3();
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write((byte)Anims.Count);
+            writer.Write(Bitfield);
+            writer.Write((byte)Flags);
+            writer.AlignBoundary();
+
+            Anims.PackItems(writer);
+
+            if ((Flags & MotionDataFlags.HasVelocity) != 0)
+                writer.WriteVector3(Velocity);
+
+            if ((Flags & MotionDataFlags.HasOmega) != 0)
+                writer.WriteVector3(Omega);
         }
     }
 }

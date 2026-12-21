@@ -14,11 +14,12 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.UiLayout)]
     public class LayoutDesc : FileType
     {
-        public int DisplayWidth;
-        public int DisplayHeight;
+        public int DisplayWidth { get; set; }
+        public int DisplayHeight { get; set; }
 
         // Enum name for the Keys can be looked up in EnumMapper file 0x2200001B
-        public Dictionary<uint, ElementDesc> Elements = new Dictionary<uint, ElementDesc>();
+        public Dictionary<uint, ElementDesc> Elements { get; set; } = new Dictionary<uint, ElementDesc>();
+        public byte ElementsBucketSizeIndex { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
@@ -27,8 +28,8 @@ namespace ACE.DatLoader.FileTypes
             DisplayWidth = reader.ReadInt32();
             DisplayHeight = reader.ReadInt32();
 
-            reader.ReadByte();
-            var totalObjects = reader.ReadByte();
+            ElementsBucketSizeIndex = reader.ReadByte();
+            var totalObjects = reader.ReadCompressedUInt32();
             for (int i = 0; i < totalObjects; i++)
             {
                 var key = reader.ReadUInt32();
@@ -37,6 +38,17 @@ namespace ACE.DatLoader.FileTypes
                 item.Unpack(reader);
                 Elements.Add(key, item);
             }
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            writer.Write(DisplayWidth);
+            writer.Write(DisplayHeight);
+
+            writer.Write(ElementsBucketSizeIndex);
+            Elements.PackSmartArray(writer);
         }
     }
 }

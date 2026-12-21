@@ -9,12 +9,12 @@ using ACE.Entity.Enum;
 
 namespace ACE.DatLoader.Entity
 {
-    public class AnimationHook : IUnpackable
+    public class AnimationHook : IUnpackable, IPackable
     {
         private static readonly ILogger log = LogManager.GetLogger(typeof(AnimationHook));
 
-        public AnimationHookType HookType { get; private set; }
-        public AnimationHookDir Direction { get; private set; }
+        public AnimationHookType HookType { get; set; }
+        public AnimationHookDir Direction { get; set; }
 
         public static AnimationHook AnimDoneHook;
 
@@ -32,6 +32,12 @@ namespace ACE.DatLoader.Entity
         {
             HookType = (AnimationHookType)reader.ReadUInt32();
             Direction = (AnimationHookDir)reader.ReadInt32();
+        }
+
+        public virtual void Pack(BinaryWriter writer)
+        {
+            writer.Write((uint)HookType);
+            writer.Write((int)Direction);
         }
 
         public static AnimationHook ReadHook(BinaryReader reader)
@@ -141,8 +147,10 @@ namespace ACE.DatLoader.Entity
                     break;
 
                 // The following HookTypes have no additional properties:
+                // AnimationHookType.NoOp
                 // AnimationHookType.AnimationDone
                 // AnimationHookType.DefaultScript
+                case AnimationHookType.NoOp:
                 case AnimationHookType.AnimationDone:
                 case AnimationHookType.DefaultScript:
                     hook = new AnimationHook();

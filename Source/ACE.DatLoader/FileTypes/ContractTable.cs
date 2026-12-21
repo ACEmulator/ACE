@@ -11,16 +11,17 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.ContractTable)]
     public class ContractTable : FileType
     {
-        internal const uint FILE_ID = 0x0E00001D;
+        public const uint FILE_ID = 0x0E00001D;
 
-        public Dictionary<uint, Contract> Contracts { get; } = new Dictionary<uint, Contract>();
+        public Dictionary<uint, Contract> Contracts { get; set; } = new Dictionary<uint, Contract>();
+        public ushort ContractsBucketSize { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
             Id = reader.ReadUInt32();
 
             ushort num_contracts = reader.ReadUInt16();
-            /*ushort table_size = */reader.ReadUInt16(); // We don't need this since C# handles it's own memory
+            ContractsBucketSize = reader.ReadUInt16();
 
             for (ushort i = 0; i < num_contracts; i++)
             {
@@ -31,6 +32,13 @@ namespace ACE.DatLoader.FileTypes
 
                 Contracts.Add(key, value);
             }
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            Contracts.PackPackedHashTable(writer, ContractsBucketSize);
         }
     }
 }

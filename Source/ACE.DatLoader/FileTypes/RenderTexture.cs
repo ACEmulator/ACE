@@ -21,9 +21,9 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.RenderTexture)]
     public class RenderTexture : FileType
     {
-        public uint DataCategory { get; private set; }
-        public TextureType TextureType { get; private set; }
-        public List<uint> Textures { get; private set; } = new List<uint>(); // These values correspond to a Surface (0x06) entry
+        public uint DataCategory { get; set; }
+        public TextureType TextureType { get; set; }
+        public List<uint> Textures { get; set; } = new List<uint>(); // These values correspond to a Surface (0x06) entry
 
         public override void Unpack(BinaryReader reader)
         {
@@ -31,6 +31,14 @@ namespace ACE.DatLoader.FileTypes
             DataCategory = reader.ReadUInt32();
             TextureType = (TextureType)reader.ReadByte();
             Textures.Unpack(reader);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+            writer.Write(DataCategory);
+            writer.Write((byte)TextureType);
+            Textures.Pack(writer);
         }
     }
 }
