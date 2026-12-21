@@ -163,7 +163,7 @@ namespace ACE.Server.Physics.Common
                 // Very rarely though, as we iterate through it, the collection will change.
                 // To avoid the InvalidOperationException, we use a for loop.
                 // We do not yet know why the collection changes.
-                for (int i = ShadowObjectList.Count - 1; i >= 0; i--)
+                for (int i = 0; i < ShadowObjectList.Count; i++)
                 {
                     var shadowObj = ShadowObjectList[i];
 
