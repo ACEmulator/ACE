@@ -245,7 +245,8 @@ obj.DestroyObject();
   one.
 - Names are today's in PascalCase (`update_object` is `UpdateObject`). Others: `get_minterp` is
   `GetMotionInterp`, `set_object_guid` is `SetObjectId`, `transition` is `FindTransition`,
-  `LScape` and `ServerObjectManager` are the world (`GetLandblock`, `GetLandCell`, `GetObject`),
+  `LScape` and `ServerObjectManager` are the world (`GetLandblock`, `GetLandCell`, `GetObject`,
+  `GetObjects` for a copy of them all),
   `PhysicsTimer.CurrentTime` is the world's, `Position.ObjCellID` is `WorldPosition.Cell`,
   `MovementParamFlags` is `ACE.Entity.Enum.MovementParams`, and `ObjectMaint`'s queries fill a
   list the caller gives.
