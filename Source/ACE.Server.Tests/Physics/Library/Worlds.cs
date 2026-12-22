@@ -7,16 +7,10 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ACE.DatLoader.FileTypes;
 using ACE.Physics.Common;
 
-using OldLandblock = global::ACE.Server.Physics.Common.Landblock;
-using OldLScape = global::ACE.Server.Physics.Common.LScape;
-using OldPhysicsObj = global::ACE.Server.Physics.PhysicsObj;
-using PhysicsObj = global::ACE.Physics.Common.PhysicsObj;
-
 namespace ACE.Server.Tests.Physics.Library
 {
     /// <summary>
-    /// The two worlds that the tests of the landscape and of moving objects compare: ACE.Server's, which is global, and one of the library.
-    /// Both are filled from the same dat files, and stay as the tests leave them: a test puts its objects in landblocks of its own.
+    /// The worlds that the tests share. They stay as the tests leave them: a test puts its objects in landblocks of its own.
     /// </summary>
     internal static class Worlds
     {
@@ -38,7 +32,7 @@ namespace ACE.Server.Tests.Physics.Library
         }
 
         /// <summary>
-        /// A world as a client has it: no server to compare with, shared by the tests of the client's role.
+        /// A world as a client has it, shared by the tests of the client's role.
         /// </summary>
         public static PhysicsWorld RequireClient()
         {
@@ -46,15 +40,6 @@ namespace ACE.Server.Tests.Physics.Library
 
             lock (Gate)
                 return clientWorld ??= new PhysicsWorld(data, PhysicsRole.Client);
-        }
-
-        /// <summary>
-        /// The server's landblock of an id, initialised as the server initialises it.
-        /// The server's own landblock starts to load its objects from a database in the background, which fails here and is not waited for.
-        /// </summary>
-        public static OldLandblock OldLandblock(uint landblockId)
-        {
-            return OldLScape.get_landblock(landblockId | 0xFFFF);
         }
 
         /// <summary>
@@ -106,11 +91,6 @@ namespace ACE.Server.Tests.Physics.Library
 
                 return samples;
             }
-        }
-
-        public static string Describe(OldPhysicsObj obj)
-        {
-            return $"{obj.ID:X8} data {(obj.PartArray == null ? 0 : obj.PartArray.GetDataID()):X8} at {obj.Position.ObjCellID:X8} {obj.Position.Frame.Origin}";
         }
 
         public static string Describe(PhysicsObj obj)

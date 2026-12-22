@@ -1,4 +1,6 @@
 
+using LoginCompleteMessage = ACE.Networking.Common.Messages.GameActions.GameActionLoginComplete;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionLoginComplete
@@ -8,7 +10,7 @@ namespace ACE.Server.Network.GameAction.Actions
         /// It includes initial login, as well as portaling / teleporting
         /// </summary>
         [GameAction(GameActionType.LoginComplete)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in LoginCompleteMessage message)
         {
             session.Player.OnTeleportComplete();
 

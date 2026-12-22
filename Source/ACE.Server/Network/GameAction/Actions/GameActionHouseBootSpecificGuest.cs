@@ -1,5 +1,7 @@
 using ACE.Common.Extensions;
 
+using BootSpecificHouseGuestMessage = ACE.Networking.Common.Messages.GameActions.GameActionBootSpecificHouseGuest;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,11 +10,11 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionHouseBootSpecificGuest
     {
         [GameAction(GameActionType.BootSpecificHouseGuest)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in BootSpecificHouseGuestMessage message)
         {
             //Console.WriteLine("Received 0x24A - BootSpecificHouseGuest");
 
-            var playerName = message.Payload.ReadString16L();   // player name to boot from your house
+            var playerName = message.PlayerName;   // player name to boot from your house
 
             session.Player.HandleActionBoot(playerName);
         }

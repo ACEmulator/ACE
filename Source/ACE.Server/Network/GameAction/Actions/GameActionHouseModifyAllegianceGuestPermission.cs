@@ -1,5 +1,7 @@
 using System;
 
+using ModifyAllegianceGuestPermissionMessage = ACE.Networking.Common.Messages.GameActions.GameActionModifyAllegianceGuestPermission;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,12 +10,12 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionHouseModifyAllegianceGuestPermission
     {
         [GameAction(GameActionType.ModifyAllegianceGuestPermission)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in ModifyAllegianceGuestPermissionMessage message)
         {
             //Console.WriteLine("Received 0x267 - House - ModifyAllegianceGuestPermission");
 
             // whether we are adding or removing permissions
-            var add = Convert.ToBoolean(message.Payload.ReadUInt32());
+            var add = message.Add;
 
             session.Player.HandleActionModifyAllegianceGuestPermission(add);
         }

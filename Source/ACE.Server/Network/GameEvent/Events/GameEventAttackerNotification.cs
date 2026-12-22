@@ -1,19 +1,21 @@
 using System;
 using ACE.Entity.Enum;
 
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventAttackerNotification;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     public class GameEventAttackerNotification : GameEventMessage
     {
         public GameEventAttackerNotification(Session session, string defenderName, DamageType damageType, float percent, uint damage, bool criticalHit, AttackConditions attackConditions)
-            : base(GameEventType.AttackerNotification, GameMessageGroup.UIQueue, session, 76) // 76 is the max seen in retail pcaps
+            : base(GameEventType.AttackerNotification, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(
+                defenderName,
+                damageType,
+                (double)percent,
+                damage,
+                criticalHit,
+                attackConditions)))
         {
-            Writer.WriteString16L(defenderName);
-            Writer.Write((uint)damageType);
-            Writer.Write((double)percent);
-            Writer.Write(damage);
-            Writer.Write(Convert.ToUInt32(criticalHit));
-            Writer.Write((ulong)attackConditions);
         }
     }
 }

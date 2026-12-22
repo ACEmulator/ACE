@@ -3,6 +3,8 @@ using System;
 using ACE.Entity;
 using ACE.Server.Network.GameMessages;
 
+using Library = ACE.Networking.Common.Messages;
+
 namespace ACE.Server.Network.GameEvent
 {
     public abstract class GameEventMessage : GameMessage
@@ -43,6 +45,38 @@ namespace ACE.Server.Network.GameEvent
             Writer.Write(session.GameEventSequence++);
             //Console.WriteLine(debugMessage + $" and is now {session.GameEventSequence}");
             Writer.Write((uint)EventType);
+        }
+
+        /// <summary>
+        /// For an event that is built before its constructor runs, with BuildEvent.
+        /// </summary>
+        /// <param name="data">The whole message, as BuildEvent returns it.</param>
+        protected GameEventMessage(GameEventType eventType, GameMessageGroup group, Session session, byte[] data) : base(GameMessageOpcode.GameEvent, group, data)
+        {
+            EventType = eventType;
+            Session = session;
+        }
+
+        /// <summary>
+        /// Returns a whole event as its definition in ACE.Networking writes it, behind the header that every event has. It takes the session's next event number.
+        /// </summary>
+        protected static byte[] BuildEvent<T>(Session session, in T gameEvent) where T : Library.IGameEvent<T>
+        {
+            var guid = session.Player != null ? session.Player.Guid.Full : 0;
+
+            var writer = new Library.MessageWriter(stackalloc byte[BuildBufferSize], growable: true);
+
+            try
+            {
+                Library.MessageHeader.WriteGameEvent(ref writer, guid, session.GameEventSequence++, T.EventType);
+                gameEvent.Write(ref writer);
+
+                return writer.WrittenSpan.ToArray();
+            }
+            finally
+            {
+                writer.Dispose();
+            }
         }
     }
 }

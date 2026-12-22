@@ -1,11 +1,13 @@
 using ACE.Server.Managers;
 
+using CloseTradeNegotiationsMessage = ACE.Networking.Common.Messages.GameActions.GameActionCloseTradeNegotiations;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionCloseTradeNegotiations
     {
         [GameAction(GameActionType.CloseTradeNegotiations)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in CloseTradeNegotiationsMessage message)
         {
             var target = PlayerManager.GetOnlinePlayer(session.Player.TradePartner);
 

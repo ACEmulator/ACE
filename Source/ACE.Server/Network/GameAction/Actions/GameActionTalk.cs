@@ -8,6 +8,8 @@ using ACE.Entity.Enum;
 using ACE.Server.Command;
 using ACE.Server.Network.GameMessages.Messages;
 
+using TalkMessage = ACE.Networking.Common.Messages.GameActions.GameActionTalk;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionTalk
@@ -15,9 +17,9 @@ namespace ACE.Server.Network.GameAction.Actions
         private static readonly ILogger log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
         [GameAction(GameActionType.Talk)]
-        public static void Handle(ClientMessage clientMessage, Session session)
+        public static void Handle(Session session, in TalkMessage clientMessage)
         {
-            var message = clientMessage.Payload.ReadString16L();
+            var message = clientMessage.Text;
             
             if (message.StartsWith("@"))
             {

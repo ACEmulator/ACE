@@ -21,8 +21,7 @@ using ACE.Server.Network.Enum;
 using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Managers;
-using ACE.Server.Physics;
-using ACE.Server.Physics.Common;
+using ACE.Physics.Common;
 
 using Character = ACE.Database.Models.Shard.Character;
 using Position = ACE.Entity.Position;
@@ -32,8 +31,6 @@ namespace ACE.Server.Managers
     public static class WorldManager
     {
         private static readonly ILogger log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
-
-        private static readonly PhysicsEngine Physics;
 
         public static bool WorldActive { get; private set; }
         private static volatile bool pendingWorldStop;
@@ -48,12 +45,6 @@ namespace ACE.Server.Managers
 
         public static readonly ActionQueue ActionQueue = new ActionQueue();
         public static readonly DelayManager DelayManager = new DelayManager();
-
-        static WorldManager()
-        {
-            Physics = new PhysicsEngine(new ObjectMaint(), new SmartBox());
-            Physics.Server = true;
-        }
 
         public static void Initialize()
         {

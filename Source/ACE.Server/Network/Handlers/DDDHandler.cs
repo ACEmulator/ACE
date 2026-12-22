@@ -14,6 +14,9 @@ using ACE.Server.Network.GameMessages;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Structure;
 
+using EndDDDMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageDDDEndDDD;
+using RequestDataMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageDDDRequestDataMessage;
+
 namespace ACE.Server.Network.Handlers
 {
     public static class DDDHandler
@@ -228,7 +231,7 @@ namespace ACE.Server.Network.Handlers
         }
 
         [GameMessage(GameMessageOpcode.DDD_EndDDD, SessionState.AuthConnected)]
-        public static void DDD_EndDDD(ClientMessage message, Session session)
+        public static void DDD_EndDDD(Session session, in EndDDDMessage message)
         {
             // We don't need to reply to this message unless GameMessageDDDBeginDDD was sent.
 
@@ -248,13 +251,13 @@ namespace ACE.Server.Network.Handlers
         }
 
         [GameMessage(GameMessageOpcode.DDD_RequestDataMessage, SessionState.WorldConnected)]
-        public static void DDD_RequestDataMessage(ClientMessage message, Session session)
+        public static void DDD_RequestDataMessage(Session session, in RequestDataMessage message)
         {
             var enableDATpatching = ConfigManager.Config.DDD.EnableDATPatching;
             var showDatWarning = PropertyManager.GetBool("show_dat_warning").Item;
 
-            var qdid_type = (DatFileType)message.Payload.ReadUInt32();
-            var qdid_ID = message.Payload.ReadUInt32();
+            var qdid_type = (DatFileType)message.ResourceType;
+            var qdid_ID = message.DataId;
 
             log.LogInformation("[DDD] client {Account} requested data on 0x{Qdid_ID:X8} | {Qdid_type}{DatPatchingNote}", session.Account, qdid_ID, qdid_type, (!enableDATpatching ? $"; DAT patching is disabled{(showDatWarning ? " and client will be booted" : "")}" : ""));
 

@@ -9,10 +9,12 @@ using Microsoft.Extensions.Logging;
 
 using ACE.Common;
 using ACE.Common.Logging;
+using ACE.Networking.Common.Packets;
+using ACE.Networking.Server;
 using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Managers;
-using ACE.Server.Network.Packets;
+using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Handlers;
 using ACE.Server.Network.Enum;
 
@@ -21,7 +23,6 @@ namespace ACE.Server.Network.Managers
     public static class NetworkManager
     {
         private static readonly ILogger log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
-        private static readonly ILogger packetLog = LogManager.GetLogger("Packets");
 
         // Hard coded server Id, this will need to change if we move to multi-process or multi-server model
         public const ushort ServerId = 0xB;
@@ -43,159 +44,146 @@ namespace ACE.Server.Network.Managers
         /// </summary>
         public static readonly ActionQueue InboundMessageQueue = new ActionQueue();
 
-        public static void ProcessPacket(ConnectionListener connectionListener, ClientPacket packet, IPEndPoint endPoint)
+        /// <summary>
+        /// One for each configured host
+        /// </summary>
+        private static NetworkServer[] servers = Array.Empty<NetworkServer>();
+
+        /// <summary>
+        /// Starts listening on each configured host, on the configured port and on the port after it.
+        /// </summary>
+        public static void Initialize()
         {
-            if (connectionListener.ListenerEndpoint.Port == ConfigManager.Config.Server.Network.Port + 1)
+            var network = ConfigManager.Config.Server.Network;
+
+            var hosts = new List<IPAddress>();
+
+            try
             {
-                //ServerPerformanceMonitor.RestartEvent(ServerPerformanceMonitor.MonitorType.ProcessPacket_1);
-                if (packet.Header.Flags.HasFlag(PacketHeaderFlags.ConnectResponse))
-                {
-                    if (packetLog.IsEnabled(LogLevel.Debug))
-                        packetLog.LogDebug("{Packet}, {EndPoint}", packet, endPoint);
-                    PacketInboundConnectResponse connectResponse = new PacketInboundConnectResponse(packet);
-
-                    // This should be set on the second packet to the server from the client.
-                    // This completes the three-way handshake.
-                    sessionLock.EnterReadLock();
-                    Session session = null;
-                    try
-                    {
-                        session =
-                            (from k in sessionMap
-                             where
-                                 k != null &&
-                                 k.State == SessionState.AuthConnectResponse &&
-                                 k.Network.ConnectionData.ConnectionCookie == connectResponse.Check &&
-                                 k.EndPointC2S.Address.Equals(endPoint.Address)
-                             select k).FirstOrDefault();
-                    }
-                    finally
-                    {
-                        sessionLock.ExitReadLock();
-                    }
-                    if (session != null)
-                    {
-                        session.SetS2CEndpoint(endPoint);
-                        session.State = SessionState.AuthConnected;
-                        session.Network.sendResync = true;
-                        AuthenticationHandler.HandleConnectResponse(session);
-                    }
-
-                }
-                else if (packet.Header.Id == 0 && packet.Header.HasFlag(PacketHeaderFlags.CICMDCommand))
-                {
-                    // TODO: Not sure what to do with these packets yet
-                }
-                else
-                {
-                    log.LogError("Packet from {EndPoint} rejected. Packet sent to listener 1 and is not a ConnectResponse or CICMDCommand", endPoint);
-                }
-                //ServerPerformanceMonitor.RegisterEventEnd(ServerPerformanceMonitor.MonitorType.ProcessPacket_1);
+                foreach (var split in network.Host.Split(","))
+                    hosts.Add(IPAddress.Parse(split));
             }
-            else // ConfigManager.Config.Server.Network.Port + 0
+            catch (Exception ex)
             {
-                //ServerPerformanceMonitor.RestartEvent(ServerPerformanceMonitor.MonitorType.ProcessPacket_0);
-                if (packet.Header.HasFlag(PacketHeaderFlags.LoginRequest))
-                {
-                    if (packetLog.IsEnabled(LogLevel.Debug))
-                        packetLog.LogDebug("{Packet}, {EndPoint}", packet, endPoint);
-                    if (GetAuthenticatedSessionCount() >= ConfigManager.Config.Server.Network.MaximumAllowedSessions)
-                    {
-                        log.LogInformation("Login Request from {EndPoint} rejected. Server full.", endPoint);
-                        SendLoginRequestReject(connectionListener, endPoint, CharacterError.LogonServerFull);
-                    }
-                    else if (ServerManager.ShutdownInProgress)
-                    {
-                        log.LogInformation("Login Request from {EndPoint} rejected. Server is shutting down.", endPoint);
-                        SendLoginRequestReject(connectionListener, endPoint, CharacterError.ServerCrash1);
-                    }
-                    else if (ServerManager.ShutdownInitiated && (ServerManager.ShutdownTime - DateTime.UtcNow).TotalMinutes < 2)
-                    {
-                        log.LogInformation("Login Request from {EndPoint} rejected. Server shutting down in less than 2 minutes.", endPoint);
-                        SendLoginRequestReject(connectionListener, endPoint, CharacterError.ServerCrash1);
-                    }
-                    else
-                    {
-                        log.LogDebug("Login Request from {EndPoint}", endPoint);
+                log.LogError("Unable to use {Host} as host due to: {Ex}", network.Host, ex);
+                log.LogError("Using IPAddress.Any as host instead.");
+                hosts.Clear();
+                hosts.Add(IPAddress.Any);
+            }
 
-                        var ipAllowsUnlimited = ConfigManager.Config.Server.Network.AllowUnlimitedSessionsFromIPAddresses.Contains(endPoint.Address.ToString());
-                        if (ipAllowsUnlimited || ConfigManager.Config.Server.Network.MaximumAllowedSessionsPerIPAddress == -1 || GetSessionEndpointTotalByAddressCount(endPoint.Address) < ConfigManager.Config.Server.Network.MaximumAllowedSessionsPerIPAddress)
-                        {
-                            var session = FindOrCreateSession(connectionListener, endPoint);
-                            if (session != null)
-                            {
-                                if (session.State == SessionState.AuthConnectResponse)
-                                {
-                                    // The client repeats its LoginRequest every 2 seconds until it sees our ConnectRequest, so that one was lost or is late.
-                                    // Send the same one again. Removing the session here would leave the client answering a ConnectRequest for a session
-                                    // that no longer exists, and its next LoginRequest would start the same cycle over.
-                                    log.LogDebug("Login Request from {EndPoint} repeated, sending the ConnectRequest again", endPoint);
-                                    session.Network.ResendConnectRequest();
-                                }
-                                else if (!session.Network.LoginRequestReceived)
-                                    session.ProcessPacket(packet);
-                                // Otherwise the login that the first LoginRequest started is still running, or the session is past the handshake.
-                                // Starting a second login on this session would find the seeds discarded and end it as a bad handshake.
-                            }
-                            else
-                            {
-                                log.LogInformation("Login Request from {EndPoint} rejected. Failed to find or create session.", endPoint);
-                                SendLoginRequestReject(connectionListener, endPoint, CharacterError.LogonServerFull);
-                            }
-                        }
-                        else
-                        {
-                            log.LogInformation("Login Request from {EndPoint} rejected. Session would exceed MaximumAllowedSessionsPerIPAddress limit.", endPoint);
-                            SendLoginRequestReject(connectionListener, endPoint, CharacterError.LogonServerFull);
-                        }
-                    }
-                }
-                else if (sessionMap.Length > packet.Header.Id)
+            var refusedLoginHost = new RefusedLoginHost();
+
+            servers = new NetworkServer[hosts.Count];
+
+            for (var i = 0; i < hosts.Count; i++)
+            {
+                var options = new NetworkServerOptions
                 {
-                    var session = sessionMap[packet.Header.Id];
-                    if (session != null)
-                    {
-                        if (session.EndPointC2S.Equals(endPoint))
-                            session.ProcessPacket(packet);
-                        else
-                            log.LogDebug("Session for Id {Id} has IP {EndPointC2S} but packet has IP {EndPoint}", packet.Header.Id, session.EndPointC2S, endPoint);
-                    }
-                    else
-                    {
-                        log.LogDebug("Unsolicited Packet from {EndPoint} with Id {Id}", endPoint, packet.Header.Id);
-                    }
-                }
-                else
-                {
-                    log.LogDebug("Unsolicited Packet from {EndPoint} with Id {Id}", endPoint, packet.Header.Id);
-                }
-                //ServerPerformanceMonitor.RegisterEventEnd(ServerPerformanceMonitor.MonitorType.ProcessPacket_0);
+                    Address = hosts[i],
+                    Port = (int)network.Port,
+                    ServerId = ServerId,
+                    MaxConnections = sessionMap.Length
+                };
+
+                options.Connection.HandshakeTimeout = AuthenticationHandler.DefaultAuthTimeout;
+                options.Connection.ReceiveTimeout = DefaultSessionTimeout;
+
+                servers[i] = new NetworkServer(options, OnConnectionRequested, refusedLoginHost);
+
+                log.LogInformation("Binding NetworkServer to {Host}:{Port} and {Host}:{Port1}", hosts[i], network.Port, hosts[i], network.Port + 1);
+
+                servers[i].Start();
             }
         }
 
-        private static void SendLoginRequestReject(ConnectionListener connectionListener, IPEndPoint endPoint, CharacterError error)
+        /// <summary>
+        /// The counters of the listening servers, for the netstats command.
+        /// </summary>
+        public static string GetStatistics()
         {
-            var tempSession = new Session(connectionListener, endPoint, (ushort)(sessionMap.Length + 1), ServerId);
+            long connections = 0, received = 0, dropped = 0, refused = 0, sendErrors = 0;
 
-            SendLoginRequestReject(tempSession, error);
+            foreach (var server in servers)
+            {
+                connections += server.ConnectionCount;
+                received += server.DatagramsReceived;
+                dropped += server.DatagramsDropped;
+                refused += server.ConnectionsRefused;
+                sendErrors += server.SendErrors;
+            }
+
+            return $"Connections: {connections:N0}, datagrams received: {received:N0}, dropped: {dropped:N0}, logins refused: {refused:N0}, send errors: {sendErrors:N0}";
         }
 
-        public static void SendLoginRequestReject(Session session, CharacterError error)
+        /// <summary>
+        /// A login request from an address that has no connection. The session is the connection's host. Null refuses the login.
+        /// </summary>
+        private static IServerConnectionHost OnConnectionRequested(IPEndPoint endPoint)
         {
-            // First we must send the connect request response
-            var connectRequest = new PacketOutboundConnectRequest(
-                Timers.PortalYearTicks,
-                session.Network.ConnectionData.ConnectionCookie,
-                session.Network.ClientId,
-                session.Network.ConnectionData.ServerSeed,
-                session.Network.ConnectionData.ClientSeed);
-            session.Network.ConnectionData.DiscardSeeds();
-            session.Network.EnqueueSend(connectRequest);
+            if (GetAuthenticatedSessionCount() >= ConfigManager.Config.Server.Network.MaximumAllowedSessions)
+            {
+                log.LogInformation("Login Request from {EndPoint} rejected. Server full.", endPoint);
+                return null;
+            }
 
-            // Then we send the error
-            session.SendCharacterError(error);
+            if (ServerManager.ShutdownInProgress)
+            {
+                log.LogInformation("Login Request from {EndPoint} rejected. Server is shutting down.", endPoint);
+                return null;
+            }
 
-            session.Network.Update();
+            if (ServerManager.ShutdownInitiated && (ServerManager.ShutdownTime - DateTime.UtcNow).TotalMinutes < 2)
+            {
+                log.LogInformation("Login Request from {EndPoint} rejected. Server shutting down in less than 2 minutes.", endPoint);
+                return null;
+            }
+
+            var ipAllowsUnlimited = ConfigManager.Config.Server.Network.AllowUnlimitedSessionsFromIPAddresses.Contains(endPoint.Address.ToString());
+
+            if (!ipAllowsUnlimited && ConfigManager.Config.Server.Network.MaximumAllowedSessionsPerIPAddress != -1 && GetSessionEndpointTotalByAddressCount(endPoint.Address) >= ConfigManager.Config.Server.Network.MaximumAllowedSessionsPerIPAddress)
+            {
+                log.LogInformation("Login Request from {EndPoint} rejected. Session would exceed MaximumAllowedSessionsPerIPAddress limit.", endPoint);
+                return null;
+            }
+
+            log.LogDebug("Login Request from {EndPoint}", endPoint);
+
+            return new Session(endPoint);
+        }
+
+        /// <summary>
+        /// The host of a login that <see cref="OnConnectionRequested"/> refused: it tells the client why.
+        /// </summary>
+        private sealed class RefusedLoginHost : IServerConnectionHost
+        {
+            public double ServerTime => Timers.PortalYearTicks;
+
+            public void OnLoginRequest(ServerConnection connection, in LoginRequestHeader loginRequest)
+            {
+                var shuttingDown = ServerManager.ShutdownInProgress || ServerManager.ShutdownInitiated && (ServerManager.ShutdownTime - DateTime.UtcNow).TotalMinutes < 2;
+
+                RefuseLogin(connection, shuttingDown ? CharacterError.ServerCrash1 : CharacterError.LogonServerFull);
+            }
+
+            public void OnConnected(ServerConnection connection) { }
+
+            public void OnMessage(ServerConnection connection, ReadOnlySpan<byte> message) { }
+
+            public void OnEchoRequest(ServerConnection connection, float clientTime) { }
+
+            public void OnClosed(ServerConnection connection, ConnectionCloseReason reason) { }
+        }
+
+        /// <summary>
+        /// Turns a login down: the client gets the connect request, the error that says why, and nothing after.
+        /// </summary>
+        public static void RefuseLogin(ServerConnection connection, CharacterError error)
+        {
+            var message = new GameMessageCharacterError(error);
+
+            connection.AcceptLogin();
+            connection.Send((ACE.Networking.Common.GameMessageGroup)message.Group, new ReadOnlySpan<byte>(message.DataBuffer, 0, message.DataLength));
+            connection.Close();
         }
 
         public static int GetSessionCount()
@@ -266,42 +254,31 @@ namespace ACE.Server.Network.Managers
             }
         }
 
-        public static Session FindOrCreateSession(ConnectionListener connectionListener, IPEndPoint endPoint)
+        /// <summary>
+        /// Gives a session its place among the sessions. False when every place is taken.
+        /// </summary>
+        public static bool AddSession(Session session)
         {
-            Session session;
-
-            sessionLock.EnterUpgradeableReadLock();
+            sessionLock.EnterWriteLock();
             try
             {
-                session = sessionMap.SingleOrDefault(s => s != null && endPoint.Equals(s.EndPointC2S));
-                if (session == null)
+                for (var i = 0; i < sessionMap.Length; i++)
                 {
-                    sessionLock.EnterWriteLock();
-                    try
+                    if (sessionMap[i] == null)
                     {
-                        for (ushort i = 0; i < sessionMap.Length; i++)
-                        {
-                            if (sessionMap[i] == null)
-                            {
-                                log.LogDebug("Creating new session for {EndPoint} with id {I}", endPoint, i);
-                                session = new Session(connectionListener, endPoint, i, ServerId);
-                                sessionMap[i] = session;
-                                break;
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        sessionLock.ExitWriteLock();
+                        log.LogDebug("Creating new session for {EndPoint} with id {I}", session.EndPointC2S, i);
+                        sessionMap[i] = session;
+                        session.MapIndex = i;
+                        return true;
                     }
                 }
             }
             finally
             {
-                sessionLock.ExitUpgradeableReadLock();
+                sessionLock.ExitWriteLock();
             }
 
-            return session;
+            return false;
         }
 
         public static Session Find(uint accountId)
@@ -338,9 +315,9 @@ namespace ACE.Server.Network.Managers
             sessionLock.EnterWriteLock();
             try
             {
-                log.LogDebug("Removing session for {EndPointC2S} with id {ClientId}", session.EndPointC2S, session.Network.ClientId);
-                if (sessionMap[session.Network.ClientId] == session)
-                    sessionMap[session.Network.ClientId] = null;
+                log.LogDebug("Removing session for {EndPointC2S} with id {ClientId}", session.EndPointC2S, session.MapIndex);
+                if (session.MapIndex >= 0 && sessionMap[session.MapIndex] == session)
+                    sessionMap[session.MapIndex] = null;
             }
             finally
             {

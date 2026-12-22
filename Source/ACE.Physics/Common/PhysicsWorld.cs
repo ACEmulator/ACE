@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Threading;
 
 using ACE.DatLoader.Entity;
@@ -240,6 +241,14 @@ namespace ACE.Physics.Common
         {
             objects.TryGetValue(objectId, out var obj);
             return obj;
+        }
+
+        /// <summary>
+        /// The objects that can be found by their id, as they are at the time of the call. The answer is a copy.
+        /// </summary>
+        public ICollection<PhysicsObj> GetObjects()
+        {
+            return objects.Values;
         }
     }
 }

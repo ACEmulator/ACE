@@ -250,7 +250,7 @@ namespace ACE.Server.WorldObjects
                 /*if (Location.SquaredDistanceTo(creature.Location) > chaseDistSq)
                     continue;*/
 
-                if (PhysicsObj.get_distance_sq_to_object(creature.PhysicsObj, true) > chaseDistSq)
+                if (PhysicsObj.GetDistanceSqToObject(creature.PhysicsObj, true) > chaseDistSq)
                     continue;
 
                 // if this monster belongs to a faction,
@@ -285,7 +285,7 @@ namespace ACE.Server.WorldObjects
 
             foreach (var target in targets)
                 //targetDistance.Add(new TargetDistance(target, distSq ? Location.SquaredDistanceTo(target.Location) : Location.DistanceTo(target.Location)));
-                targetDistance.Add(new TargetDistance(target, distSq ? (float)PhysicsObj.get_distance_sq_to_object(target.PhysicsObj, true) : (float)PhysicsObj.get_distance_to_object(target.PhysicsObj, true)));
+                targetDistance.Add(new TargetDistance(target, distSq ? (float)PhysicsObj.GetDistanceSqToObject(target.PhysicsObj, true) : (float)PhysicsObj.GetDistanceToObject(target.PhysicsObj, true)));
 
             return targetDistance.OrderBy(i => i.Distance).ToList();
         }
@@ -357,7 +357,7 @@ namespace ACE.Server.WorldObjects
                     continue;
 
                 //var distSq = Location.SquaredDistanceTo(creature.Location);
-                var distSq = PhysicsObj.get_distance_sq_to_object(creature.PhysicsObj, true);
+                var distSq = PhysicsObj.GetDistanceSqToObject(creature.PhysicsObj, true);
                 if (distSq < closestDistSq)
                 {
                     closestDistSq = (float)distSq;
@@ -453,7 +453,7 @@ namespace ACE.Server.WorldObjects
 
             foreach (var obj in visibleObjs)
             {
-                var nearbyCreature = obj.WeenieObj.WorldObject as Creature;
+                var nearbyCreature = obj.GetWorldObject() as Creature;
                 if (nearbyCreature == null || nearbyCreature.IsAwake || !nearbyCreature.Attackable && nearbyCreature.TargetingTactic == TargetingTactic.None)
                     continue;
 
@@ -464,7 +464,7 @@ namespace ACE.Server.WorldObjects
                       FriendType != null && FriendType == nearbyCreature.CreatureType)
                 {
                     //var distSq = Location.SquaredDistanceTo(nearbyCreature.Location);
-                    var distSq = PhysicsObj.get_distance_sq_to_object(nearbyCreature.PhysicsObj, true);
+                    var distSq = PhysicsObj.GetDistanceSqToObject(nearbyCreature.PhysicsObj, true);
                     if (distSq > nearbyCreature.AuralAwarenessRangeSq)
                         continue;
 
@@ -527,7 +527,7 @@ namespace ACE.Server.WorldObjects
                     continue;
 
                 // ensure within detection range
-                if (PhysicsObj.get_distance_sq_to_object(creature.PhysicsObj, true) > VisualAwarenessRangeSq)
+                if (PhysicsObj.GetDistanceSqToObject(creature.PhysicsObj, true) > VisualAwarenessRangeSq)
                     continue;
 
                 creature.AlertMonster(this);

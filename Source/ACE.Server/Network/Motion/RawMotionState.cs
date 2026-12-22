@@ -10,6 +10,8 @@ using ACE.Entity.Enum;
 using ACE.Server.Entity;
 using ACE.Server.Network.Enum;
 
+using ReceivedRawMotionState = ACE.Networking.Common.Messages.Structures.RawMotionState;
+
 namespace ACE.Server.Network.Structure
 {
     /// <summary>
@@ -89,6 +91,93 @@ namespace ACE.Server.Network.Structure
                 for (var i = 0; i < CommandListLength; i++)
                 {
                     var motionItem = new MotionItem(moveToState.WorldObject, reader);
+                    if (SoulEmote.SoulEmotes.Contains(motionItem.MotionCommand) && motionItem.Speed == 1.0f)
+                        Commands.Add(motionItem);
+                    else
+                        log.LogError("RawMotionState reader - received non-standard action {MotionCommand}, Speed: {Speed} for {Name}", motionItem.MotionCommand, motionItem.Speed, moveToState.WorldObject?.Name);
+                }
+            }
+        }
+
+        public RawMotionState(MoveToState moveToState, in ReceivedRawMotionState state)
+        {
+            MoveToState = moveToState;
+
+            if (state.CurrentHoldKey != null)
+            {
+                Flags |= RawMotionFlags.CurrentHoldKey;
+                CurrentHoldKey = state.CurrentHoldKey.GetValueOrDefault();
+            }
+
+            if (state.CurrentStyle != null)
+            {
+                Flags |= RawMotionFlags.CurrentStyle;
+                CurrentStyle = state.CurrentStyle.GetValueOrDefault();
+            }
+
+            if (state.ForwardCommand != null)
+            {
+                Flags |= RawMotionFlags.ForwardCommand;
+                ForwardCommand = state.ForwardCommand.GetValueOrDefault();
+            }
+
+            if (state.ForwardHoldKey != null)
+            {
+                Flags |= RawMotionFlags.ForwardHoldKey;
+                ForwardHoldKey = state.ForwardHoldKey.GetValueOrDefault();
+            }
+
+            if (state.ForwardSpeed != null)
+            {
+                Flags |= RawMotionFlags.ForwardSpeed;
+                ForwardSpeed = state.ForwardSpeed.GetValueOrDefault();
+            }
+
+            if (state.SidestepCommand != null)
+            {
+                Flags |= RawMotionFlags.SideStepCommand;
+                SidestepCommand = state.SidestepCommand.GetValueOrDefault();
+            }
+
+            if (state.SidestepHoldKey != null)
+            {
+                Flags |= RawMotionFlags.SideStepHoldKey;
+                SidestepHoldKey = state.SidestepHoldKey.GetValueOrDefault();
+            }
+
+            if (state.SidestepSpeed != null)
+            {
+                Flags |= RawMotionFlags.SideStepSpeed;
+                SidestepSpeed = state.SidestepSpeed.GetValueOrDefault();
+            }
+
+            if (state.TurnCommand != null)
+            {
+                Flags |= RawMotionFlags.TurnCommand;
+                TurnCommand = state.TurnCommand.GetValueOrDefault();
+            }
+
+            if (state.TurnHoldKey != null)
+            {
+                Flags |= RawMotionFlags.TurnHoldKey;
+                TurnHoldKey = state.TurnHoldKey.GetValueOrDefault();
+            }
+
+            if (state.TurnSpeed != null)
+            {
+                Flags |= RawMotionFlags.TurnSpeed;
+                TurnSpeed = state.TurnSpeed.GetValueOrDefault();
+            }
+
+            CommandListLength = (ushort)state.Commands.Count;
+            PackedFlags = (uint)Flags | ((uint)CommandListLength << 11);
+
+            if (CommandListLength > 0)
+            {
+                Commands = new List<MotionItem>();
+                for (var i = 0; i < CommandListLength; i++)
+                {
+                    var motionItem = new MotionItem(moveToState.WorldObject, state.Commands[i]);
                     if (SoulEmote.SoulEmotes.Contains(motionItem.MotionCommand) && motionItem.Speed == 1.0f)
                         Commands.Add(motionItem);
                     else

@@ -14,7 +14,7 @@ using ACE.Entity.Enum.Properties;
 using ACE.Entity.Models;
 using ACE.Server.Entity;
 using ACE.Server.Managers;
-using ACE.Server.Physics.Animation;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {
@@ -184,7 +184,7 @@ namespace ACE.Server.WorldObjects
 
             if (IsMoving)
             {
-                PhysicsObj.update_object();
+                PhysicsObj.UpdateObject();
 
                 UpdatePosition_SyncLocation();
 
@@ -250,7 +250,7 @@ namespace ACE.Server.WorldObjects
             PhysicsObj.MoveToObject(P_PetOwner.PhysicsObj, mvp);
 
             // prevent snap forward
-            PhysicsObj.UpdateTime = Physics.Common.PhysicsTimer.CurrentTime;
+            PhysicsObj.UpdateTime = PhysicsManager.CurrentTime;
         }
 
         /// <summary>

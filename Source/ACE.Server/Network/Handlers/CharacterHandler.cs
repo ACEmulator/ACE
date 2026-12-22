@@ -18,6 +18,12 @@ using ACE.Server.Network.Enum;
 using ACE.Server.Network.GameMessages;
 using ACE.Server.Network.GameMessages.Messages;
 
+using CharacterDeleteMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageCharacterDeleteRequest;
+using CharacterEnterWorldMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageCharacterEnterWorld;
+using CharacterEnterWorldRequestMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageCharacterEnterWorldRequest;
+using CharacterLogOffMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageCharacterLogOffRequest;
+using CharacterRestoreMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageCharacterRestore;
+
 namespace ACE.Server.Network.Handlers
 {
     public static class CharacterHandler
@@ -182,7 +188,7 @@ namespace ACE.Server.Network.Handlers
 
 
         [GameMessage(GameMessageOpcode.CharacterEnterWorldRequest, SessionState.AuthConnected)]
-        public static void CharacterEnterWorldRequest(ClientMessage message, Session session)
+        public static void CharacterEnterWorldRequest(Session session, in CharacterEnterWorldRequestMessage message)
         {
             if (ServerManager.ShutdownInProgress)
             {
@@ -197,11 +203,11 @@ namespace ACE.Server.Network.Handlers
         }
 
         [GameMessage(GameMessageOpcode.CharacterEnterWorld, SessionState.AuthConnected)]
-        public static void CharacterEnterWorld(ClientMessage message, Session session)
+        public static void CharacterEnterWorld(Session session, in CharacterEnterWorldMessage message)
         {
-            var guid = message.Payload.ReadUInt32();
+            var guid = message.CharacterId;
 
-            string clientString = message.Payload.ReadString16L();
+            string clientString = message.Account;
 
             if (ServerManager.ShutdownInProgress)
             {
@@ -265,17 +271,17 @@ namespace ACE.Server.Network.Handlers
 
 
         [GameMessage(GameMessageOpcode.CharacterLogOff, SessionState.WorldConnected)]
-        public static void CharacterLogOff(ClientMessage message, Session session)
+        public static void CharacterLogOff(Session session, in CharacterLogOffMessage message)
         {
             session.LogOffPlayer();
         }
 
 
         [GameMessage(GameMessageOpcode.CharacterDelete, SessionState.AuthConnected)]
-        public static void CharacterDelete(ClientMessage message, Session session)
+        public static void CharacterDelete(Session session, in CharacterDeleteMessage message)
         {
-            string clientString = message.Payload.ReadString16L();
-            uint characterSlot = message.Payload.ReadUInt32();
+            string clientString = message.Account;
+            uint characterSlot = message.Slot;
 
             if (ServerManager.ShutdownInProgress)
             {
@@ -330,9 +336,9 @@ namespace ACE.Server.Network.Handlers
         }
 
         [GameMessage(GameMessageOpcode.CharacterRestore, SessionState.AuthConnected)]
-        public static void CharacterRestore(ClientMessage message, Session session)
+        public static void CharacterRestore(Session session, in CharacterRestoreMessage message)
         {
-            var guid = message.Payload.ReadUInt32();
+            var guid = message.CharacterId;
 
             if (ServerManager.ShutdownInProgress)
             {

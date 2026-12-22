@@ -23,7 +23,7 @@ using ACE.Server.Factories;
 using ACE.Server.Managers;
 using ACE.Server.Network;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Physics.Extensions;
+using ACE.Physics.Common;
 using ACE.Server.WorldObjects;
 
 namespace ACE.Server.Command.Handlers.Processors
@@ -1747,17 +1747,17 @@ namespace ACE.Server.Command.Handlers.Processors
             var xPos = Math.Clamp(cellX * 24.0f, 0.5f, 191.5f);
             var yPos = Math.Clamp(cellY * 24.0f, 0.5f, 191.5f);
 
-            var newPos = new Physics.Common.Position();
-            newPos.ObjCellID = pos.Cell;
-            newPos.Frame = new Physics.Animation.AFrame(new Vector3(xPos, yPos, 0), Quaternion.Identity);
-            newPos.adjust_to_outside();
+            var newPos = new WorldPosition();
+            newPos.Cell = pos.Cell;
+            newPos.Frame = new WorldFrame(new Vector3(xPos, yPos, 0), Quaternion.Identity);
+            LandDefs.AdjustToOutside(ref newPos);
 
             newPos.Frame.Origin.Z = session.Player.CurrentLandblock.PhysicsLandblock.GetZ(newPos.Frame.Origin);
 
-            wo.Location = new Position(newPos.ObjCellID, newPos.Frame.Origin, newPos.Frame.Orientation);
+            wo.Location = new Position(newPos.Cell, newPos.Frame.Origin, newPos.Frame.Orientation);
 
-            var sortCell = Physics.Common.LScape.get_landcell(newPos.ObjCellID) as Physics.Common.SortCell;
-            if (sortCell != null && sortCell.has_building())
+            var landCell = PhysicsManager.World.GetLandCell(newPos.Cell) as LandCell;
+            if (landCell != null && landCell.HasBuilding)
             {
                 session.Network.EnqueueSend(new GameMessageSystemChat($"Failed to create encounter near building cell", ChatMessageType.Broadcast));
                 return null;
@@ -2868,10 +2868,10 @@ namespace ACE.Server.Command.Handlers.Processors
                 var newLoc = new Position(session.Player.Location);
 
                 // slide?
-                var setPos = new Physics.Common.SetPosition(newLoc.PhysPosition(), Physics.Common.SetPositionFlags.Teleport /* | Physics.Common.SetPositionFlags.Slide */);
+                var setPos = new SetPosition(newLoc.PhysPosition(), SetPositionFlags.Teleport /* | SetPositionFlags.Slide */);
                 var result = obj.PhysicsObj.SetPosition(setPos);
 
-                if (result != Physics.Common.SetPositionError.OK)
+                if (result != SetPositionError.OK)
                 {
                     session.Network.EnqueueSend(new GameMessageSystemChat($"Failed to move {obj.Name} ({obj.Guid}) to current location: {result}", ChatMessageType.Broadcast));
                     return;
@@ -2893,10 +2893,10 @@ namespace ACE.Server.Command.Handlers.Processors
                     var homePos = new Position(instance.ObjCellId, instance.OriginX, instance.OriginY, instance.OriginZ, instance.AnglesX, instance.AnglesY, instance.AnglesZ, instance.AnglesW);
 
                     // slide?
-                    var setPos = new Physics.Common.SetPosition(homePos.PhysPosition(), Physics.Common.SetPositionFlags.Teleport /* | Physics.Common.SetPositionFlags.Slide*/);
+                    var setPos = new SetPosition(homePos.PhysPosition(), SetPositionFlags.Teleport /* | SetPositionFlags.Slide*/);
                     var result = obj.PhysicsObj.SetPosition(setPos);
 
-                    if (result != Physics.Common.SetPositionError.OK)
+                    if (result != SetPositionError.OK)
                     {
                         session.Network.EnqueueSend(new GameMessageSystemChat($"Failed to move {obj.Name} ({obj.Guid}) to home position {homePos.ToLOCString()}", ChatMessageType.Broadcast));
                         return;
@@ -2904,10 +2904,10 @@ namespace ACE.Server.Command.Handlers.Processors
                 }
 
                 // perform physics transition
-                var newPos = new Physics.Common.Position(obj.PhysicsObj.Position);
-                newPos.add_offset(nudge.Value);
+                var newPos = obj.PhysicsObj.Position;
+                newPos.Frame.Origin += nudge.Value;
 
-                var transit = obj.PhysicsObj.transition(obj.PhysicsObj.Position, newPos, true);
+                var transit = obj.PhysicsObj.FindTransition(obj.PhysicsObj.Position, newPos, true);
 
                 var errorMsg = $"{obj.Name} ({obj.Guid}) failed to move from {obj.PhysicsObj.Position.ACEPosition()} to {newPos.ACEPosition()}";
 
@@ -2918,7 +2918,7 @@ namespace ACE.Server.Command.Handlers.Processors
                 }
 
                 // ensure same landblock
-                if ((transit.SpherePath.CurPos.ObjCellID >> 16) != (obj.PhysicsObj.Position.ObjCellID >> 16))
+                if ((transit.SpherePath.CurPos.Cell >> 16) != (obj.PhysicsObj.Position.Cell >> 16))
                 {
                     session.Network.EnqueueSend(new GameMessageSystemChat($"{errorMsg} - cannot change landblock", ChatMessageType.Broadcast));
                     return;

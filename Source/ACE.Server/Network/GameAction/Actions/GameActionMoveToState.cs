@@ -2,6 +2,8 @@ using System;
 
 using ACE.Server.Network.Structure;
 
+using MoveToStateMessage = ACE.Networking.Common.Messages.GameActions.GameActionMoveToState;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -10,13 +12,13 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionMoveToState
     {
         [GameAction(GameActionType.MoveToState)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in MoveToStateMessage message)
         {
             //Console.WriteLine($"{session.Player.Name}.MoveToState");
 
             if (session.Player.PKLogout) return;
 
-            var moveToState = new MoveToState(session.Player, message.Payload);
+            var moveToState = new MoveToState(session.Player, in message);
             session.Player.CurrentMoveToState = moveToState;
 
             if (session.Player.IsPlayerMovingTo)

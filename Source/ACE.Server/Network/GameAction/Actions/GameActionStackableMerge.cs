@@ -1,4 +1,6 @@
 
+using StackableMergeMessage = ACE.Networking.Common.Messages.GameActions.GameActionStackableMerge;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,11 +10,11 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionStackableMerge
     {
         [GameAction(GameActionType.StackableMerge)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in StackableMergeMessage message)
         {
-            uint mergeFromGuid = message.Payload.ReadUInt32();
-            uint mergeToGuid = message.Payload.ReadUInt32();
-            int amount = message.Payload.ReadInt32();
+            uint mergeFromGuid = message.FromId;
+            uint mergeToGuid = message.ToId;
+            int amount = message.Amount;
 
             session.Player.HandleActionStackableMerge(mergeFromGuid, mergeToGuid, amount);
         }

@@ -3,7 +3,7 @@ using System.IO;
 using System.Numerics;
 using ACE.Entity.Enum;
 using ACE.Server.Network.Sequence;
-using ACE.Server.Physics;
+using ACE.Physics.Common;
 using ACE.Server.WorldObjects;
 
 namespace ACE.Server.Network.Structure

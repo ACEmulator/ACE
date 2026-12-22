@@ -1,4 +1,6 @@
 
+using StackableSplitToContainerMessage = ACE.Networking.Common.Messages.GameActions.GameActionStackableSplitToContainer;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -10,13 +12,13 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionStackableSplitToContainer
     {
         [GameAction(GameActionType.StackableSplitToContainer)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in StackableSplitToContainerMessage message)
         {
             // Read in the applicable data.
-            uint stackId = message.Payload.ReadUInt32();
-            uint containerId = message.Payload.ReadUInt32();
-            int place = message.Payload.ReadInt32();
-            int amount = message.Payload.ReadInt32();
+            uint stackId = message.StackId;
+            uint containerId = message.ContainerId;
+            int place = message.Slot;
+            int amount = message.Amount;
 
             session.Player.HandleActionStackableSplitToContainer(stackId, containerId, place, amount);
         }

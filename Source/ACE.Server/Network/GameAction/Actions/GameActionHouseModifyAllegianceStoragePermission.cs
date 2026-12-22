@@ -1,5 +1,7 @@
 using System;
 
+using ModifyAllegianceStoragePermissionMessage = ACE.Networking.Common.Messages.GameActions.GameActionModifyAllegianceStoragePermission;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,12 +10,12 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionHouseModifyAllegianceStoragePermission
     {
         [GameAction(GameActionType.ModifyAllegianceStoragePermission)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in ModifyAllegianceStoragePermissionMessage message)
         {
             //Console.WriteLine("Received 0x268 - House - ModifyAllegianceStoragePermission");
 
             // whether we are adding or removing permissions
-            var add = Convert.ToBoolean(message.Payload.ReadUInt32());
+            var add = message.Add;
 
             session.Player.HandleActionModifyAllegianceStoragePermission(add);
         }

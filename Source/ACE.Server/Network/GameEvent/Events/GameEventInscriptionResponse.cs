@@ -1,5 +1,7 @@
 using ACE.Server.WorldObjects;
 
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventGetInscriptionResponse;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     public class GameEventInscriptionResponse : GameEventMessage
@@ -8,14 +10,13 @@ namespace ACE.Server.Network.GameEvent.Events
         /// THIS EVENT IS DEPRECIATED AND HAS NO HANDLER IN ACCLIENT
         /// </summary>
         public GameEventInscriptionResponse(Session session, WorldObject worldObject)
-                : base(GameEventType.GetInscriptionResponse, GameMessageGroup.UIQueue, session)
+            : base(GameEventType.GetInscriptionResponse, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(
+                worldObject.Guid.Full,
+                worldObject.Inscription,
+                session.Player.Guid.Full,
+                worldObject.ScribeName,
+                worldObject.ScribeAccount)))
         {
-            Writer.WriteGuid(worldObject.Guid);
-            Writer.WriteString16L(worldObject.Inscription);
-            Writer.WriteGuid(session.Player.Guid);
-            Writer.WriteString16L(worldObject.ScribeName);
-            Writer.WriteString16L(worldObject.ScribeAccount);
-            Writer.Align();
         }
     }
 }

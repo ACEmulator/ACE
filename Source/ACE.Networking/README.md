@@ -2,8 +2,13 @@
 
 The network protocol of Asheron's Call for a server and for a client: UDP packets with checksums,
 acknowledgement and retransmission, messages in fragments, and a definition for every game message.
-`Common` is for both roles, `Server` and `Client` for one each. ACE.Server does not use it yet: it
-has its own code in `ACE.Server/Network`.
+`Common` is for both roles, `Server` and `Client` for one each. ACE.Server sends and receives
+through it since branch `server-migration`: `NetworkManager` owns a `NetworkServer`, a `Session`
+is its connection's host, and `InboundMessageManager` hands what arrives to the server's handlers
+through a `MessageDispatcher<Session>`. Of the 155 classes in `ACE.Server/Network` for the
+messages that the server sends, 114 build their bytes from a definition (`GameMessage.BuildMessage`,
+`GameEventMessage.BuildEvent`), and the others still write their own. "Today's ACE.Server" below
+is the server's own packet code before that.
 
 Keep this file current: a change to what it describes changes it in the same commit.
 

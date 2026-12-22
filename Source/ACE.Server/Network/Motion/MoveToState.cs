@@ -1,6 +1,9 @@
 using ACE.Entity;
+using ACE.Server.Entity;
 using ACE.Server.WorldObjects;
 using System.IO;
+
+using MoveToStateMessage = ACE.Networking.Common.Messages.GameActions.GameActionMoveToState;
 
 namespace ACE.Server.Network.Structure
 {
@@ -48,6 +51,25 @@ namespace ACE.Server.Network.Structure
 
             // align to DWORD boundary
             reader.Align();
+        }
+
+        public MoveToState(WorldObject wo, in MoveToStateMessage message)
+        {
+            WorldObject = wo;
+
+            RawMotionState = new RawMotionState(this, message.State);
+
+            Position = message.Position.ReceivedPosition();
+
+            InstanceSequence = message.InstanceSequence;
+            ServerControlSequence = message.ServerControlSequence;
+            TeleportSequence = message.TeleportSequence;
+            ForcePositionSequence = message.ForcePositionSequence;
+
+            Contact = message.Contact;
+            StandingLongJump = message.StandingLongJump;
+
+            ContactLongJump = (byte)((Contact ? 0x1 : 0) | (StandingLongJump ? 0x2 : 0));
         }
     }
 }

@@ -13,10 +13,7 @@ namespace ACE.Physics.Common
         public const float DefaultMinDistance = 0.0f;
         public const float DefaultSpeed = 1.0f;
 
-        /// <summary>
-        /// The server's value. The retail client has 15.
-        /// </summary>
-        public const float DefaultWalkRunThreshold = 1.0f;
+        public const float DefaultWalkRunThreshold = 15.0f;
 
         public const MovementParams DefaultFlags =
             MovementParams.CanWalk | MovementParams.CanRun | MovementParams.CanSideStep | MovementParams.CanWalkBackwards | MovementParams.CanCharge |

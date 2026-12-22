@@ -3,12 +3,14 @@ using ACE.Server.Network.Enum;
 using ACE.Server.Network.GameMessages;
 using ACE.Server.Network.GameMessages.Messages;
 
+using GetServerVersionMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageGetServerVersion;
+
 namespace ACE.Server.Network.Handlers
 {
     public static class GetServerVersionHandler
     {
         [GameMessage(GameMessageOpcode.GetServerVersion, SessionState.WorldConnected)]
-        public static void GetServerVersion(ClientMessage message, Session session)
+        public static void GetServerVersion(Session session, in GetServerVersionMessage message)
         {
             // @version command is native to client. Client responds with the following (if using end of retail client/data):
 

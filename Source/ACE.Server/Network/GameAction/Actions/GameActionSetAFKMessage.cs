@@ -1,13 +1,15 @@
 using ACE.Common.Extensions;
 
+using SetAfkMessageMessage = ACE.Networking.Common.Messages.GameActions.GameActionSetAfkMessage;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionSetAFKMessage
     {
         [GameAction(GameActionType.SetAfkMessage)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in SetAfkMessageMessage message)
         {
-            var msg = message.Payload.ReadString16L();
+            var msg = message.Text;
 
             session.Player.HandleActionSetAFKMessage(msg);
         }

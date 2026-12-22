@@ -1,5 +1,7 @@
 using ACE.Server.Entity.Chess;
 
+using ChessMoveMessage = ACE.Networking.Common.Messages.GameActions.GameActionChessMove;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,10 +10,10 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionChessMove
     {
         [GameAction(GameActionType.ChessMove)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in ChessMoveMessage message)
         {
-            var from = message.Payload.ReadChessPieceCoord();
-            var to = message.Payload.ReadChessPieceCoord();
+            var from = new ChessPieceCoord(message.FromX, message.FromY);
+            var to = new ChessPieceCoord(message.ToX, message.ToY);
 
             session.Player.HandleActionChessMove(from, to);
         }

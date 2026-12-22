@@ -1,6 +1,8 @@
 using System;
 using System.Threading;
 
+using ACE.Networking.Common.Messages;
+
 namespace ACE.Server.Network.GameMessages
 {
     public abstract class GameMessage
@@ -137,6 +139,31 @@ namespace ACE.Server.Network.GameMessages
 
             return data;
         }
+
+        /// <summary>
+        /// Returns a whole message as its definition in ACE.Networking writes it, for the constructor that takes an array.
+        /// </summary>
+        protected static byte[] BuildMessage<T>(in T message) where T : IGameMessage<T>
+        {
+            var writer = new MessageWriter(stackalloc byte[BuildBufferSize], growable: true);
+
+            try
+            {
+                MessageHeader.Write(ref writer, T.Opcode);
+                message.Write(ref writer);
+
+                return writer.WrittenSpan.ToArray();
+            }
+            finally
+            {
+                writer.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// A longer message moves to an array from the pool while it is written.
+        /// </summary>
+        protected const int BuildBufferSize = 512;
 
         private System.IO.MemoryStream CreateData()
         {

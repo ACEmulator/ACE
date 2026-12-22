@@ -1,5 +1,7 @@
 using ACE.Entity;
 
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventGameOver;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     /// <summary>
@@ -8,10 +10,8 @@ namespace ACE.Server.Network.GameEvent.Events
     public class GameEventGameOver : GameEventMessage
     {
         public GameEventGameOver(Session session, ObjectGuid boardGuid, int teamWinner)
-            : base(GameEventType.GameOver, GameMessageGroup.UIQueue, session, 8)
+            : base(GameEventType.GameOver, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(boardGuid.Full, teamWinner)))
         {
-            Writer.Write(boardGuid.Full);
-            Writer.Write(teamWinner);
         }
     }
 }

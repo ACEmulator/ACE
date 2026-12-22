@@ -3,13 +3,10 @@ using System.Numerics;
 
 using ACE.Entity;
 
-using OldFrame = global::ACE.Server.Physics.Animation.AFrame;
-using OldPosition = global::ACE.Server.Physics.Common.Position;
-
 namespace ACE.Server.Tests.Physics.Library
 {
     /// <summary>
-    /// The same made-up inputs on every run, in the form each side takes them. A share of them are the awkward ones:
+    /// The same made-up inputs on every run. A share of them are the awkward ones:
     /// zero, values at the tolerance, NaN, and orientations that are not of unit length.
     /// </summary>
     internal sealed class Inputs
@@ -133,16 +130,6 @@ namespace ACE.Server.Tests.Physics.Library
         public WorldPosition PositionNear(in WorldPosition position)
         {
             return new WorldPosition(CellNear(position.Cell), Frame());
-        }
-
-        public static OldFrame Old(in WorldFrame frame)
-        {
-            return new OldFrame(frame.Origin, frame.Orientation);
-        }
-
-        public static OldPosition Old(in WorldPosition position)
-        {
-            return new OldPosition(position.Cell, Old(position.Frame));
         }
     }
 }

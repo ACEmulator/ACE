@@ -1,5 +1,7 @@
 using System;
 
+using BootEveryoneMessage = ACE.Networking.Common.Messages.GameActions.GameActionBootEveryone;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,7 +10,7 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionHouseBootEveryone
     {
         [GameAction(GameActionType.BootEveryone)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in BootEveryoneMessage message)
         {
             //Console.WriteLine("Received 0x25F - House - BootEveryone");
 

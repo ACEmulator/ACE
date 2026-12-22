@@ -134,7 +134,7 @@ namespace ACE.Server.WorldObjects
 
             IsBusy = true;
 
-            var animTime = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, MotionStance.NonCombat, MotionCommand.Off, MotionCommand.On);
+            var animTime = PhysicsManager.Data.GetAnimationLength(MotionTableId, MotionStance.NonCombat, MotionCommand.Off, MotionCommand.On);
 
             var actionChain = new ActionChain();
             actionChain.AddDelaySeconds(animTime);
@@ -154,7 +154,7 @@ namespace ACE.Server.WorldObjects
 
             IsOpen = false;
 
-            var animTime = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, MotionStance.NonCombat, MotionCommand.On, MotionCommand.Off);
+            var animTime = PhysicsManager.Data.GetAnimationLength(MotionTableId, MotionStance.NonCombat, MotionCommand.On, MotionCommand.Off);
 
             //Console.WriteLine($"AnimTime: {animTime}");
 
@@ -185,7 +185,7 @@ namespace ACE.Server.WorldObjects
             // ethereal must be set to false for ethereal_check_for_collisions
             Ethereal = false;
 
-            if (PropertyManager.GetBool("allow_door_hold").Item && PhysicsObj.ethereal_check_for_collisions())
+            if (PropertyManager.GetBool("allow_door_hold").Item && PhysicsObj.EtherealCheckForCollisions())
             {
                 // the source of this bug is EtherealHook for the door
                 // physics engine set_ethereal() -> ethereal_check_for_collisions() -> CheckEthereal state

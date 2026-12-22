@@ -9,8 +9,7 @@ using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Physics.Animation;
-using ACE.Server.Physics.Collision;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {
@@ -188,7 +187,7 @@ namespace ACE.Server.WorldObjects
         {
             //Console.WriteLine($"{Name}.MoveTo_Tick()");
 
-            PhysicsObj.update_object();
+            PhysicsObj.UpdateObject();
 
             if (IsMoving)
                 Enqueue_NextMoveTick();
@@ -238,8 +237,8 @@ namespace ACE.Server.WorldObjects
             var mvp = new MovementParameters();
 
             // set non-default params for player melee charge
-            mvp.Flags &= ~MovementParamFlags.CanWalk;
-            mvp.Flags |= MovementParamFlags.CanCharge | MovementParamFlags.FailWalk | MovementParamFlags.UseFinalHeading | MovementParamFlags.Sticky | MovementParamFlags.MoveAway;
+            mvp.Flags &= ~MovementParams.CanWalk;
+            mvp.Flags |= MovementParams.CanCharge | MovementParams.FailWalk | MovementParams.UseFinalHeading | MovementParams.Sticky | MovementParams.MoveAway;
             mvp.HoldKeyToApply = HoldKey.Run;
             mvp.FailDistance = 15.0f;
             mvp.Speed = 1.5f;

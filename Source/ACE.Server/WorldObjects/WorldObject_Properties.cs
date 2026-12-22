@@ -16,7 +16,7 @@ using ACE.Entity.Models;
 using ACE.Server.Entity;
 using ACE.Server.Managers;
 using ACE.Server.Network.Structure;
-using ACE.Server.Physics.Extensions;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {

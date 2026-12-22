@@ -237,7 +237,7 @@ namespace ACE.Server.WorldObjects
             var startPos = new Position(Location);
 
             // TODO: (OptimShi): Actual animation length is longer than in retail. 18.4s
-            // float mpAnimationLength = MotionTable.GetAnimationLength((uint)MotionTableId, MotionCommand.MarketplaceRecall);
+            // float mpAnimationLength = PhysicsManager.Data.GetAnimationLength((uint)MotionTableId, MotionCommand.MarketplaceRecall);
             // mpChain.AddDelaySeconds(mpAnimationLength);
             ActionChain mpChain = new ActionChain();
             mpChain.AddDelaySeconds(14);
@@ -697,7 +697,7 @@ namespace ACE.Server.WorldObjects
             DoTeleportPhysicsStateChanges();
 
             // force out of hotspots
-            PhysicsObj.report_collision_end(true);
+            PhysicsObj.ReportCollisionEnd(true);
 
             if (UnderLifestoneProtection)
                 LifestoneProtectionDispel();

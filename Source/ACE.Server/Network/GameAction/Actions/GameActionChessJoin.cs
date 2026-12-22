@@ -1,3 +1,5 @@
+using ChessJoinMessage = ACE.Networking.Common.Messages.GameActions.GameActionChessJoin;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -6,10 +8,10 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionChessJoin
     {
         [GameAction(GameActionType.ChessJoin)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in ChessJoinMessage message)
         {
-            var boardGuid = message.Payload.ReadUInt32();   // chessboard guid
-            var color = message.Payload.ReadInt32();        // expecting -1 here, unused?
+            var boardGuid = message.BoardId;   // chessboard guid
+            var color = message.Team;        // expecting -1 here, unused?
 
             session.Player.HandleActionChessJoin(boardGuid);
         }

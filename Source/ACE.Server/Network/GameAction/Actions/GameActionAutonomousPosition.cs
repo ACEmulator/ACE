@@ -1,6 +1,9 @@
 using System;
 
 using ACE.Entity;
+using ACE.Server.Entity;
+
+using AutonomousPositionMessage = ACE.Networking.Common.Messages.GameActions.GameActionAutonomousPosition;
 
 namespace ACE.Server.Network.GameAction.Actions
 {
@@ -11,26 +14,19 @@ namespace ACE.Server.Network.GameAction.Actions
         /// with the latest position from the client
         /// </summary>
         [GameAction(GameActionType.AutonomousPosition)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in AutonomousPositionMessage message)
         {
             //Console.WriteLine($"{session.Player.Name}.AutoPos");
 
-            var position = new Position(message.Payload);
+            var position = message.Position.ReceivedPosition();
 
-            var instanceTimestamp = message.Payload.ReadUInt16();
-            var serverControlTimestamp = message.Payload.ReadUInt16();
-            var teleportTimestamp = message.Payload.ReadUInt16();
-            var forcePositionTimestamp = message.Payload.ReadUInt16();
-
-            session.Player.LastContact = message.Payload.ReadByte() != 0;   // TRUE if player is currently on ground
+            session.Player.LastContact = message.Contact;   // TRUE if player is currently on ground
 
             if (session.Player.LastContact)
                 session.Player.LastGroundPos = position;
 
             if (!session.Player.Teleporting)
                 session.Player.SetRequestedLocation(position);
-
-            message.Payload.Align();
         }
     }
 }

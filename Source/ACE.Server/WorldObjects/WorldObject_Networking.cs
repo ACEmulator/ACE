@@ -21,7 +21,7 @@ using ACE.Server.Network.GameMessages;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Sequence;
 using ACE.Server.Network.Structure;
-using ACE.Server.Physics;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {
@@ -675,15 +675,9 @@ namespace ACE.Server.WorldObjects
             else
                 physicsState &= ~PhysicsState.Inelastic;
             ////HasDefaultAnim              = 0x00040000,
-            if (PhysicsObj != null && PhysicsObj.HasDefaultAnimation && CSetup.DefaultAnimation > 0)
-                physicsState |= PhysicsState.HasDefaultAnim;
-            else
-                physicsState &= ~PhysicsState.HasDefaultAnim;
+            physicsState &= ~PhysicsState.HasDefaultAnim;
             ////HasDefaultScript            = 0x00080000,
-            if (PhysicsObj != null && PhysicsObj.HasDefaultScript && CSetup.DefaultScript > 0)
-                physicsState |= PhysicsState.HasDefaultScript;
-            else
-                physicsState &= ~PhysicsState.HasDefaultScript;
+            physicsState &= ~PhysicsState.HasDefaultScript;
             ////Cloaked                     = 0x00100000,
             if (Cloaked ?? false)
                 physicsState |= PhysicsState.Cloaked;
@@ -1082,7 +1076,7 @@ namespace ACE.Server.WorldObjects
             var motion = new Motion(MotionStance.Magic, motionCommand, speed);
             motion.MotionState.TurnSpeed = 2.25f;  // ??
 
-            var animLength = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, MotionStance.Magic, motionCommand, speed);
+            var animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, MotionStance.Magic, motionCommand, speed);
 
             actionChain.AddAction(this, () =>
             {
@@ -1107,10 +1101,10 @@ namespace ACE.Server.WorldObjects
             var animLength = 0.0f;
             if (prevCommand != null)
             {
-                animLength = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, stance, prevCommand.Value, motionCommand, speed);
+                animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, stance, prevCommand.Value, motionCommand, speed);
             }
             else
-                animLength = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, stance, motionCommand, speed);
+                animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, stance, motionCommand, speed);
 
             actionChain.AddAction(this, () =>
             {
@@ -1136,7 +1130,7 @@ namespace ACE.Server.WorldObjects
             var motion = new Motion(stance, motionCommand, speed);
             motion.MotionState.TurnSpeed = 2.25f;  // ??
 
-            var animLength = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, stance, motionCommand, speed);
+            var animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, stance, motionCommand, speed);
 
             actionChain.AddAction(this, () =>
             {
@@ -1167,7 +1161,7 @@ namespace ACE.Server.WorldObjects
             var motion = new Motion(stance, motionCommand, speed);
             motion.MotionState.TurnSpeed = 2.25f;  // ??
 
-            var animLength = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, stance, motionCommand, speed);
+            var animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, stance, motionCommand, speed);
 
             actionChain.AddAction(this, () =>
             {
@@ -1203,10 +1197,10 @@ namespace ACE.Server.WorldObjects
             var animLength = 0.0f;
             if (prevCommand != null)
             {
-                animLength = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, stance, prevCommand.Value, motionCommand, speed);
+                animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, stance, prevCommand.Value, motionCommand, speed);
             }
             else
-                animLength = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, stance, motionCommand, speed);
+                animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, stance, motionCommand, speed);
 
             actionChain.AddAction(this, () =>
             {
@@ -1247,12 +1241,12 @@ namespace ACE.Server.WorldObjects
                 var prevCommand = CurrentMotionState.MotionState.ForwardCommand;
 
                 foreach (var motionCommand in motionCommands)
-                    animLength += Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, stance, prevCommand, motionCommand, speed);
+                    animLength += PhysicsManager.Data.GetAnimationLength(MotionTableId, stance, prevCommand, motionCommand, speed);
             }
             else
             {
                 foreach (var motionCommand in motionCommands)
-                    animLength += Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, stance, motionCommand, speed);
+                    animLength += PhysicsManager.Data.GetAnimationLength(MotionTableId, stance, motionCommand, speed);
             }
 
             actionChain.AddAction(this, () =>
@@ -1281,15 +1275,15 @@ namespace ACE.Server.WorldObjects
             var animLength = 0.0f;
 
             if (prevCommand == null)
-                animLength = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, stance, motionCommand, speed);
+                animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, stance, motionCommand, speed);
             else
             {
                 var isStance = Enum.IsDefined(typeof(MotionStance), (uint)prevCommand);
 
                 if (isStance)
-                    animLength = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, (MotionStance)prevCommand, motionCommand, (MotionCommand)stance, speed);
+                    animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, (MotionStance)prevCommand, motionCommand, (MotionCommand)stance, speed);
                 else
-                    animLength = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, stance, prevCommand.Value, motionCommand, speed);
+                    animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, stance, prevCommand.Value, motionCommand, speed);
             }
 
             actionChain.AddAction(this, () =>
@@ -1328,20 +1322,20 @@ namespace ACE.Server.WorldObjects
 
         public void ApplyPhysicsMotion(Motion motion)
         {
-            var minterp = PhysicsObj.get_minterp();
+            var minterp = PhysicsObj.GetMotionInterp();
             var rawState = minterp.RawState;
 
-            var allowJump = minterp.motion_allows_jump(minterp.InterpretedState.ForwardCommand) == WeenieError.None;
+            var allowJump = minterp.MotionAllowsJump(minterp.InterpretedState.ForwardCommand) == WeenieError.None;
 
             rawState.CurrentStyle = (uint)motion.Stance;
             rawState.ForwardCommand = (uint)motion.MotionState.ForwardCommand;
             rawState.ForwardSpeed = motion.MotionState.ForwardSpeed;
 
             if (!PhysicsObj.IsMovingOrAnimating)
-                //PhysicsObj.UpdateTime = Physics.Common.PhysicsTimer.CurrentTime - PhysicsGlobals.MinQuantum;
-                PhysicsObj.UpdateTime = Physics.Common.PhysicsTimer.CurrentTime;
+                //PhysicsObj.UpdateTime = PhysicsManager.CurrentTime - PhysicsGlobals.MinQuantum;
+                PhysicsObj.UpdateTime = PhysicsManager.CurrentTime;
 
-            minterp.apply_raw_movement(true, allowJump);
+            minterp.ApplyRawMovement(true, allowJump);
         }
 
 

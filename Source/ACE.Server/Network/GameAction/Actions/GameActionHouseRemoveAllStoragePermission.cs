@@ -1,5 +1,7 @@
 using System;
 
+using RemoveAllStoragePermissionMessage = ACE.Networking.Common.Messages.GameActions.GameActionRemoveAllStoragePermission;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,7 +10,7 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionHouseRemoveAllStoragePermission
     {
         [GameAction(GameActionType.RemoveAllStoragePermission)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in RemoveAllStoragePermissionMessage message)
         {
             //Console.WriteLine("Received 0x24C - House - RemoveAllStoragePermission");
             session.Player.HandleActionRemoveAllStorage();

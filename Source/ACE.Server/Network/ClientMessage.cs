@@ -15,20 +15,12 @@ namespace ACE.Server.Network
 
         public uint Opcode { get; }
 
-        /// <exception cref="EndOfStreamException">stream must be at least 4 bytes in length remaining to read</exception>
-        public ClientMessage(MemoryStream stream)
+        /// <param name="fields">What follows the message's header: for a game action, what follows its sequence and its type.</param>
+        public ClientMessage(uint opcode, byte[] fields)
         {
-            Data = stream;
+            Data = new MemoryStream(fields);
             Payload = new BinaryReader(Data, ClientEncoding);
-            Opcode = Payload.ReadUInt32();
-        }
-
-        /// <exception cref="EndOfStreamException">data must be at least 4 bytes in length</exception>
-        public ClientMessage(byte[] data)
-        {
-            Data = new MemoryStream(data);
-            Payload = new BinaryReader(Data, ClientEncoding);
-            Opcode = Payload.ReadUInt32();
+            Opcode = opcode;
         }
     }
 }

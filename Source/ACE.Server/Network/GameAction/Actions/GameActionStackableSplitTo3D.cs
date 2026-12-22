@@ -1,4 +1,6 @@
 
+using StackableSplitTo3DMessage = ACE.Networking.Common.Messages.GameActions.GameActionStackableSplitTo3D;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -9,11 +11,11 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionStackableSplitTo3D
     {
         [GameAction(GameActionType.StackableSplitTo3D)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in StackableSplitTo3DMessage message)
         {
             // Read in the applicable data.
-            uint stackId    = message.Payload.ReadUInt32();
-            int amount      = message.Payload.ReadInt32();
+            uint stackId    = message.StackId;
+            int amount      = message.Amount;
 
             session.Player.HandleActionStackableSplitTo3D(stackId, amount);
         }

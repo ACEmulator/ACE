@@ -7,6 +7,8 @@ using ACE.Entity.Enum;
 using ACE.Server.Network.Sequence;
 using ACE.Server.WorldObjects;
 
+using ReceivedMotionItem = ACE.Networking.Common.Messages.Structures.MotionItem;
+
 namespace ACE.Server.Network.Structure
 {
     public class MotionItem
@@ -48,6 +50,23 @@ namespace ACE.Server.Network.Structure
             ServerActionSequence = (ushort)(PackedSequence & 0x7FFF);
             IsAutonomous = (PackedSequence >> 15) == 1;
             Speed = reader.ReadSingle();
+        }
+
+        public MotionItem(WorldObject wo, in ReceivedMotionItem item)
+        {
+            WorldObject = wo;
+
+            var rawCommand = (ushort)item.Command;
+
+            if (!PackedCommandExtensions.RawToInterpreted.TryGetValue(rawCommand, out MotionCommand))
+            {
+                Console.WriteLine($"MotionPack: couldn't find interpreted command for raw command {rawCommand}");
+            }
+
+            PackedSequence = (ushort)(item.Sequence | (item.IsAutonomous ? 0x8000 : 0));
+            ServerActionSequence = item.Sequence;
+            IsAutonomous = item.IsAutonomous;
+            Speed = item.Speed;
         }
 
         public MotionItem(MotionItem motionItem)

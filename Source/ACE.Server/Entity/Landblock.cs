@@ -23,7 +23,7 @@ using ACE.Entity.Models;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Factories;
 using ACE.Server.Managers;
-using ACE.Server.Physics.Common;
+using ACE.Physics.Common;
 using ACE.Server.Network.GameMessages;
 using ACE.Server.WorldObjects;
 
@@ -187,8 +187,7 @@ namespace ACE.Server.Entity
 
             lastActiveTime = DateTime.UtcNow;
 
-            var cellLandblock = DBObj.GetCellLandblock(Id.Raw | 0xFFFF);
-            PhysicsLandblock = new Physics.Common.Landblock(cellLandblock);
+            PhysicsLandblock = PhysicsManager.World.CreateLandblock(Id.Raw | 0xFFFF);
         }
 
         public void Init(bool reload = false)
@@ -293,17 +292,17 @@ namespace ACE.Server.Entity
                     var xPos = Math.Clamp(encounter.CellX * 24.0f, 0.5f, 191.5f);
                     var yPos = Math.Clamp(encounter.CellY * 24.0f, 0.5f, 191.5f);
 
-                    var pos = new Physics.Common.Position();
-                    pos.ObjCellID = (uint)(Id.Landblock << 16) | 1;
-                    pos.Frame = new Physics.Animation.AFrame(new Vector3(xPos, yPos, 0), Quaternion.Identity);
-                    pos.adjust_to_outside();
+                    var pos = new WorldPosition();
+                    pos.Cell = (uint)(Id.Landblock << 16) | 1;
+                    pos.Frame = new WorldFrame(new Vector3(xPos, yPos, 0), Quaternion.Identity);
+                    LandDefs.AdjustToOutside(ref pos);
 
                     pos.Frame.Origin.Z = PhysicsLandblock.GetZ(pos.Frame.Origin);
 
-                    wo.Location = new Position(pos.ObjCellID, pos.Frame.Origin, pos.Frame.Orientation);
+                    wo.Location = new Position(pos.Cell, pos.Frame.Origin, pos.Frame.Orientation);
 
-                    var sortCell = LScape.get_landcell(pos.ObjCellID) as SortCell;
-                    if (sortCell != null && sortCell.has_building())
+                    var landCell = PhysicsManager.World.GetLandCell(pos.Cell) as LandCell;
+                    if (landCell != null && landCell.HasBuilding)
                     {
                         wo.Destroy();
                         return;
@@ -574,7 +573,7 @@ namespace ACE.Server.Entity
                             var spellProjectiles = worldObjects.Values.Where(i => i is SpellProjectile).ToList();
                             foreach (var spellProjectile in spellProjectiles)
                             {
-                                spellProjectile.PhysicsObj.set_active(false);
+                                spellProjectile.PhysicsObj.SetActive(false);
                                 spellProjectile.Destroy();
                             }
                         }
@@ -953,7 +952,7 @@ namespace ACE.Server.Entity
             if (wo.PhysicsObj == null)
                 wo.InitPhysicsObj();
             else
-                wo.PhysicsObj.set_object_guid(wo.Guid);  // re-add to ServerObjectManager
+                wo.PhysicsObj.SetObjectId(wo.Guid.Full);  // makes the world find it by its id again
 
             if (wo.PhysicsObj.CurCell == null)
             {
@@ -1255,10 +1254,8 @@ namespace ACE.Server.Entity
 
             actionQueue.Clear();
 
-            // remove physics landblock
-            LScape.unload_landblock(landblockID);
-
-            PhysicsLandblock.release_shadow_objs();
+            // the physics landblock goes with this landblock: objects around it forget its cells
+            PhysicsLandblock.ReleaseShadowObjs();
         }
 
         public void DestroyAllNonPlayerObjects()

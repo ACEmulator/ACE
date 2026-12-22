@@ -106,10 +106,6 @@ Deliberate:
 - A motion table's `re_modify` gives up a chain of modifiers past 32 levels. Retail's has no guard
   (`CMotionTable::re_modify`, [CMTable.c]) and runs out of stack on four motion tables of the
   dat: 0x090001A9, 0x090001FE, 0x0900020F and 0x09000230, with a turn and a sidestep or two turns.
-- By default a move walks within 1 m of its end (ACE #873). Retail's default is 15 m
-  (`MovementParameters::MovementParameters`, [CMovementManager.c]). It is read only for a move
-  that names no threshold and may walk and run: a server's chess pieces. A client's moves take
-  the threshold of their message. It becomes 15 when ACE.Server moves onto the library.
 
 Not fixed yet: mistakes of the port, which `ACE.Server/Physics` has too. Each changes results, so
 they stay until ACE.Server has moved onto the library. Retail's side is in the files named.
@@ -245,7 +241,8 @@ obj.DestroyObject();
   one.
 - Names are today's in PascalCase (`update_object` is `UpdateObject`). Others: `get_minterp` is
   `GetMotionInterp`, `set_object_guid` is `SetObjectId`, `transition` is `FindTransition`,
-  `LScape` and `ServerObjectManager` are the world (`GetLandblock`, `GetLandCell`, `GetObject`),
+  `LScape` and `ServerObjectManager` are the world (`GetLandblock`, `GetLandCell`, `GetObject`,
+  `GetObjects` for a copy of them all),
   `PhysicsTimer.CurrentTime` is the world's, `Position.ObjCellID` is `WorldPosition.Cell`,
   `MovementParamFlags` is `ACE.Entity.Enum.MovementParams`, and `ObjectMaint`'s queries fill a
   list the caller gives.

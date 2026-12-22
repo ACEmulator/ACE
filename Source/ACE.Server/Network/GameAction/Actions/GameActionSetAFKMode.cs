@@ -1,13 +1,15 @@
 using System;
 
+using SetAfkModeMessage = ACE.Networking.Common.Messages.GameActions.GameActionSetAfkMode;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionSetAFKMode
     {
         [GameAction(GameActionType.SetAfkMode)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in SetAfkModeMessage message)
         {
-            var afk = Convert.ToBoolean(message.Payload.ReadUInt32());
+            var afk = message.Afk;
 
             session.Player.HandleActionSetAFKMode(afk);
         }

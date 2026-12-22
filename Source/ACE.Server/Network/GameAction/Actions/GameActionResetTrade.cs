@@ -1,11 +1,13 @@
 using ACE.Server.Managers;
 
+using ResetTradeMessage = ACE.Networking.Common.Messages.GameActions.GameActionResetTrade;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionResetTrade
     {
         [GameAction(GameActionType.ResetTrade)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in ResetTradeMessage message)
         {
             var whoReset = session.Player.Guid;
 

@@ -2,6 +2,8 @@ using System.IO;
 using System.Numerics;
 using System.Text;
 
+using JumpMessage = ACE.Networking.Common.Messages.GameActions.GameActionJump;
+
 namespace ACE.Server.Network.Structure
 {
     public class JumpPack
@@ -23,6 +25,16 @@ namespace ACE.Server.Network.Structure
             ServerControlSequence = reader.ReadUInt16();
             TeleportSequence = reader.ReadUInt16();
             ForcePositionSequence = reader.ReadUInt16();
+        }
+
+        public JumpPack(in JumpMessage message)
+        {
+            Extent = message.Extent;
+            Velocity = message.Velocity;
+            InstanceSequence = message.InstanceSequence;
+            ServerControlSequence = message.ServerControlSequence;
+            TeleportSequence = message.TeleportSequence;
+            ForcePositionSequence = message.ForcePositionSequence;
         }
 
         public override string ToString()

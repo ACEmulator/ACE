@@ -1,14 +1,16 @@
 using ACE.Common.Extensions;
 
+using SetAllegianceOfficerTitleMessage = ACE.Networking.Common.Messages.GameActions.GameActionSetAllegianceOfficerTitle;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionSetAllegianceOfficerTitle
     {
         [GameAction(GameActionType.SetAllegianceOfficerTitle)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in SetAllegianceOfficerTitleMessage message)
         {
-            var level = message.Payload.ReadUInt32();
-            var title = message.Payload.ReadString16L();
+            var level = message.Level;
+            var title = message.Title;
 
             session.Player.HandleActionSetAllegianceOfficerTitle(level, title);
         }

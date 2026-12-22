@@ -1,3 +1,5 @@
+using TeleToPklArenaMessage = ACE.Networking.Common.Messages.GameActions.GameActionTeleToPklArena;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -6,7 +8,7 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionTeleToPklArena
     {
         [GameAction(GameActionType.TeleToPklArena)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in TeleToPklArenaMessage message)
         {
             session.Player.HandleActionTeleToPklArena();
         }
