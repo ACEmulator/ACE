@@ -7,12 +7,12 @@ namespace ACE.DatLoader.Entity
     /// <summary>
     /// A vertex position, normal, and texture coords
     /// </summary>
-    public class SWVertex : IUnpackable
+    public class SWVertex : IUnpackable, IPackable
     {
-        public Vector3 Origin { get; private set; }
-        public Vector3 Normal { get; private set; }
+        public Vector3 Origin { get; set; }
+        public Vector3 Normal { get; set; }
 
-        public List<Vec2Duv> UVs { get; private set; }
+        public List<Vec2Duv> UVs { get; set; }
 
         public void Unpack(BinaryReader reader)
         {
@@ -23,6 +23,16 @@ namespace ACE.DatLoader.Entity
             Normal = reader.ReadVector3();
 
             UVs.Unpack(reader, numUVs);
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write((ushort)UVs.Count);
+
+            writer.WriteVector3(Origin);
+            writer.WriteVector3(Normal);
+
+            UVs.PackItems(writer);
         }
     }
 }

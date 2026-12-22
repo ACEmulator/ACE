@@ -27,7 +27,7 @@ namespace ACE.DatLoader.FileTypes
         /// </summary>
         public bool HasObjects { get; set; }
 
-        public List<ushort> Terrain { get; } = new List<ushort>();
+        public List<ushort> Terrain { get; set; } = new List<ushort>();
 
         public static ushort TerrainMask_Road = 0x3;
         public static ushort TerrainMask_Type = 0x7C;
@@ -40,7 +40,7 @@ namespace ACE.DatLoader.FileTypes
         /// <summary>
         /// Z value in-game is double this height.
         /// </summary>
-        public List<byte> Height { get; } = new List<byte>();
+        public List<byte> Height { get; set; } = new List<byte>();
 
         public override void Unpack(BinaryReader reader)
         {
@@ -65,6 +65,24 @@ namespace ACE.DatLoader.FileTypes
             }
 
             reader.AlignBoundary();
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            if (Terrain.Count != 81 || Height.Count != 81)
+                throw new InvalidOperationException("A landblock holds 81 terrain values and 81 heights.");
+
+            writer.Write(Id);
+
+            writer.Write(HasObjects ? 1u : 0u);
+
+            foreach (var terrain in Terrain)
+                writer.Write(terrain);
+
+            foreach (var height in Height)
+                writer.Write(height);
+
+            writer.AlignBoundary();
         }
 
         public static ushort GetRoad(ushort terrain)

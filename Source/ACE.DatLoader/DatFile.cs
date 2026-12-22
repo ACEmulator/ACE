@@ -5,31 +5,44 @@ using System.Linq;
 
 namespace ACE.DatLoader
 {
-    public class DatFile : IUnpackable
+    public class DatFile : IUnpackable, IPackable
     {
         internal const uint ObjectSize = (sizeof(uint) * 6);
 
         
-        //public uint BitFlags { get; private set; }
+        /// <summary>
+        /// In the client's BTEntry, bit 0 says the file is compressed and the upper 16 bits are a version.
+        /// </summary>
+        public uint BitFlags { get; set; }
 
-        public uint ObjectId { get; private set; }
+        public uint ObjectId { get; set; }
 
-        public uint FileOffset { get; private set; }
+        public uint FileOffset { get; set; }
 
-        public uint FileSize { get; private set; }
+        public uint FileSize { get; set; }
 
-        public uint Date { get; private set; }
+        public uint Date { get; set; }
 
-        public uint Iteration { get; private set; }
+        public uint Iteration { get; set; }
 
         public void Unpack(BinaryReader reader)
         {
-            /*BitFlags    =*/ reader.ReadUInt32();
+            BitFlags    = reader.ReadUInt32();
             ObjectId    = reader.ReadUInt32();
             FileOffset  = reader.ReadUInt32();
             FileSize    = reader.ReadUInt32();
             Date        = reader.ReadUInt32();
             Iteration   = reader.ReadUInt32();
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(BitFlags);
+            writer.Write(ObjectId);
+            writer.Write(FileOffset);
+            writer.Write(FileSize);
+            writer.Write(Date);
+            writer.Write(Iteration);
         }
 
 

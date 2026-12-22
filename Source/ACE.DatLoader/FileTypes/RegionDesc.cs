@@ -10,22 +10,22 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.Region)]
     public class RegionDesc : FileType
     {
-        internal const uint FILE_ID = 0x13000000;
+        public const uint FILE_ID = 0x13000000;
 
-        public uint RegionNumber { get; private set; }
-        public uint Version { get; private set; }
-        public string RegionName { get; private set; }
+        public uint RegionNumber { get; set; }
+        public uint Version { get; set; }
+        public string RegionName { get; set; }
 
-        public LandDefs LandDefs { get; } = new LandDefs();
-        public GameTime GameTime { get; } = new GameTime();
+        public LandDefs LandDefs { get; set; } = new LandDefs();
+        public GameTime GameTime { get; set; } = new GameTime();
 
-        public uint PartsMask { get; private set; }
+        public uint PartsMask { get; set; }
 
-        public SkyDesc SkyInfo { get; } = new SkyDesc();
-        public SoundDesc SoundInfo { get; } = new SoundDesc();
-        public SceneDesc SceneInfo { get; } = new SceneDesc();
-        public TerrainDesc TerrainInfo { get; } = new TerrainDesc();
-        public RegionMisc RegionMisc { get; } = new RegionMisc();
+        public SkyDesc SkyInfo { get; set; } = new SkyDesc();
+        public SoundDesc SoundInfo { get; set; } = new SoundDesc();
+        public SceneDesc SceneInfo { get; set; } = new SceneDesc();
+        public TerrainDesc TerrainInfo { get; set; } = new TerrainDesc();
+        public RegionMisc RegionMisc { get; set; } = new RegionMisc();
 
         public override void Unpack(BinaryReader reader)
         {
@@ -54,6 +54,35 @@ namespace ACE.DatLoader.FileTypes
 
             if ((PartsMask & 0x0200) != 0)
                 RegionMisc.Unpack(reader);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            writer.Write(RegionNumber);
+            writer.Write(Version);
+            writer.WritePString(RegionName);
+            writer.AlignBoundary();
+
+            LandDefs.Pack(writer);
+            GameTime.Pack(writer);
+
+            writer.Write(PartsMask);
+
+            if ((PartsMask & 0x10) != 0)
+                SkyInfo.Pack(writer);
+
+            if ((PartsMask & 0x01) != 0)
+                SoundInfo.Pack(writer);
+
+            if ((PartsMask & 0x02) != 0)
+                SceneInfo.Pack(writer);
+
+            TerrainInfo.Pack(writer);
+
+            if ((PartsMask & 0x0200) != 0)
+                RegionMisc.Pack(writer);
         }
     }
 }

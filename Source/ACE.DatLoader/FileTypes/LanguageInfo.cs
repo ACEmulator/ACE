@@ -11,51 +11,51 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.StringState)]
     public class LanguageInfo : FileType
     {
-        internal const uint FILE_ID = 0x41000000;
+        public const uint FILE_ID = 0x41000000;
 
-        public int Version;
-        public short Base;
-        public short NumDecimalDigits;
-        public bool LeadingZero;
+        public int Version { get; set; }
+        public short Base { get; set; }
+        public short NumDecimalDigits { get; set; }
+        public bool LeadingZero { get; set; }
 
-        public short GroupingSize;
-        public List<char> Numerals;
-        public List<char> DecimalSeperator;
-        public List<char> GroupingSeperator;
-        public List<char> NegativeNumberFormat;
-        public bool IsZeroSingular;
-        public bool IsOneSingular;
-        public bool IsNegativeOneSingular;
-        public bool IsTwoOrMoreSingular;
-        public bool IsNegativeTwoOrLessSingular;
+        public short GroupingSize { get; set; }
+        public List<char> Numerals { get; set; }
+        public List<char> DecimalSeperator { get; set; }
+        public List<char> GroupingSeperator { get; set; }
+        public List<char> NegativeNumberFormat { get; set; }
+        public bool IsZeroSingular { get; set; }
+        public bool IsOneSingular { get; set; }
+        public bool IsNegativeOneSingular { get; set; }
+        public bool IsTwoOrMoreSingular { get; set; }
+        public bool IsNegativeTwoOrLessSingular { get; set; }
 
-        public List<char> TreasurePrefixLetters;
-        public List<char> TreasureMiddleLetters;
-        public List<char> TreasureSuffixLetters;
-        public List<char> MalePlayerLetters;
-        public List<char> FemalePlayerLetters;
-        public uint ImeEnabledSetting;
+        public List<char> TreasurePrefixLetters { get; set; }
+        public List<char> TreasureMiddleLetters { get; set; }
+        public List<char> TreasureSuffixLetters { get; set; }
+        public List<char> MalePlayerLetters { get; set; }
+        public List<char> FemalePlayerLetters { get; set; }
+        public uint ImeEnabledSetting { get; set; }
 
-        public uint SymbolColor;
-        public uint SymbolColorText;
-        public uint SymbolHeight;
-        public uint SymbolTranslucence;
-        public uint SymbolPlacement;
-        public uint CandColorBase;
-        public uint CandColorBorder;
-        public uint CandColorText;
-        public uint CompColorInput;
-        public uint CompColorTargetConv;
-        public uint CompColorConverted;
-        public uint CompColorTargetNotConv;
-        public uint CompColorInputErr;
-        public uint CompTranslucence;
-        public uint CompColorText;
-        public uint OtherIME;
+        public uint SymbolColor { get; set; }
+        public uint SymbolColorText { get; set; }
+        public uint SymbolHeight { get; set; }
+        public uint SymbolTranslucence { get; set; }
+        public uint SymbolPlacement { get; set; }
+        public uint CandColorBase { get; set; }
+        public uint CandColorBorder { get; set; }
+        public uint CandColorText { get; set; }
+        public uint CompColorInput { get; set; }
+        public uint CompColorTargetConv { get; set; }
+        public uint CompColorConverted { get; set; }
+        public uint CompColorTargetNotConv { get; set; }
+        public uint CompColorInputErr { get; set; }
+        public uint CompTranslucence { get; set; }
+        public uint CompColorText { get; set; }
+        public uint OtherIME { get; set; }
 
-        public int WordWrapOnSpace;
-        public List<char> AdditionalSettings;
-        public uint AdditionalFlags;
+        public int WordWrapOnSpace { get; set; }
+        public List<char> AdditionalSettings { get; set; }
+        public uint AdditionalFlags { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
@@ -103,6 +103,62 @@ namespace ACE.DatLoader.FileTypes
             WordWrapOnSpace = reader.ReadInt32();
             AdditionalSettings = UnpackList(reader);
             AdditionalFlags = reader.ReadUInt32();
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Version);
+            writer.Write(Base);
+            writer.Write(NumDecimalDigits);
+            writer.Write(LeadingZero);
+
+            writer.Write(GroupingSize);
+            PackList(writer, Numerals);
+            PackList(writer, DecimalSeperator);
+            PackList(writer, GroupingSeperator);
+            PackList(writer, NegativeNumberFormat);
+            writer.Write(IsZeroSingular);
+            writer.Write(IsOneSingular);
+            writer.Write(IsNegativeOneSingular);
+            writer.Write(IsTwoOrMoreSingular);
+            writer.Write(IsNegativeTwoOrLessSingular);
+            writer.AlignBoundary();
+
+            PackList(writer, TreasurePrefixLetters);
+            PackList(writer, TreasureMiddleLetters);
+            PackList(writer, TreasureSuffixLetters);
+            PackList(writer, MalePlayerLetters);
+            PackList(writer, FemalePlayerLetters);
+            writer.Write(ImeEnabledSetting);
+
+            writer.Write(SymbolColor);
+            writer.Write(SymbolColorText);
+            writer.Write(SymbolHeight);
+            writer.Write(SymbolTranslucence);
+            writer.Write(SymbolPlacement);
+            writer.Write(CandColorBase);
+            writer.Write(CandColorBorder);
+            writer.Write(CandColorText);
+            writer.Write(CompColorInput);
+            writer.Write(CompColorTargetConv);
+            writer.Write(CompColorConverted);
+            writer.Write(CompColorTargetNotConv);
+            writer.Write(CompColorInputErr);
+            writer.Write(CompTranslucence);
+            writer.Write(CompColorText);
+            writer.Write(OtherIME);
+
+            writer.Write(WordWrapOnSpace);
+            PackList(writer, AdditionalSettings);
+            writer.Write(AdditionalFlags);
+        }
+
+        private void PackList(BinaryWriter writer, List<char> l)
+        {
+            writer.Write((byte)l.Count);
+
+            foreach (var c in l)
+                writer.Write((ushort)c);
         }
 
         // just a little helper function...

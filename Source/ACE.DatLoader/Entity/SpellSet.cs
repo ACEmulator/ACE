@@ -6,19 +6,20 @@ using System.Linq;
 namespace ACE.DatLoader.Entity
 {
 
-    public class SpellSet : IUnpackable
+    public class SpellSet : IUnpackable, IPackable
     {
         // uint key is the total combined item level of all the equipped pieces in the set
         // client calls this m_PieceCount
-        public SortedDictionary<uint, SpellSetTiers> SpellSetTiers = new SortedDictionary<uint, SpellSetTiers>();
+        public SortedDictionary<uint, SpellSetTiers> SpellSetTiers { get; set; } = new SortedDictionary<uint, SpellSetTiers>();
+        public ushort SpellSetTiersBucketSize { get; set; }
 
-        public uint HighestTier = 0;
+        public uint HighestTier { get; set; } = 0;
 
-        public SortedDictionary<uint, SpellSetTiers> SpellSetTiersNoGaps = new SortedDictionary<uint, SpellSetTiers>();
+        public SortedDictionary<uint, SpellSetTiers> SpellSetTiersNoGaps { get; set; } = new SortedDictionary<uint, SpellSetTiers>();
 
         public void Unpack(BinaryReader reader)
         {
-            SpellSetTiers.UnpackPackedHashTable(reader);
+            SpellSetTiersBucketSize = SpellSetTiers.UnpackPackedHashTable(reader);
 
             HighestTier = SpellSetTiers.Keys.LastOrDefault();
 
@@ -32,6 +33,11 @@ namespace ACE.DatLoader.Entity
                 if (lastSpellSetTier != null)
                     SpellSetTiersNoGaps.Add(i, lastSpellSetTier);
             }
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            SpellSetTiers.PackPackedHashTable(writer, SpellSetTiersBucketSize);
         }
     }
 }

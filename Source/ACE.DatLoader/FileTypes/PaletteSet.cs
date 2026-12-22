@@ -11,13 +11,20 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.PaletteSet)]
     public class PaletteSet : FileType
     {
-        public List<uint> PaletteList { get; } = new List<uint>();
+        public List<uint> PaletteList { get; set; } = new List<uint>();
 
         public override void Unpack(BinaryReader reader)
         {
             Id = reader.ReadUInt32();
 
             PaletteList.Unpack(reader);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            PaletteList.Pack(writer);
         }
 
         /// <summary>

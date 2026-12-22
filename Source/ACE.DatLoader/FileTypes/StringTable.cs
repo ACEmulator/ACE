@@ -10,11 +10,11 @@ namespace ACE.DatLoader.FileTypes
     {
         public static uint CharacterTitle_FileID = 0x2300000E;
 
-        public uint Language { get; private set; } // This should always be 1 for English
+        public uint Language { get; set; } // This should always be 1 for English
 
-        public byte Unknown { get; private set; }
+        public byte Unknown { get; set; }
 
-        public List<StringTableData> StringTableData { get; } = new List<StringTableData>();
+        public List<StringTableData> StringTableData { get; set; } = new List<StringTableData>();
 
         public override void Unpack(BinaryReader reader)
         {
@@ -25,6 +25,17 @@ namespace ACE.DatLoader.FileTypes
             Unknown = reader.ReadByte();
 
             StringTableData.UnpackSmartArray(reader);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            writer.Write(Language);
+
+            writer.Write(Unknown);
+
+            StringTableData.PackSmartArray(writer);
         }
     }
 }

@@ -19,19 +19,30 @@ namespace ACE.DatLoader.FileTypes
         /// <summary>
         /// Key is the setup model id
         /// </summary>
-        public Dictionary<uint, ClothingBaseEffect> ClothingBaseEffects { get; } = new Dictionary<uint, ClothingBaseEffect>();
+        public Dictionary<uint, ClothingBaseEffect> ClothingBaseEffects { get; set; } = new Dictionary<uint, ClothingBaseEffect>();
+        public ushort ClothingBaseEffectsBucketSize { get; set; }
         /// <summary>
         /// Key is PaletteTemplate
         /// </summary>
-        public Dictionary<uint, CloSubPalEffect> ClothingSubPalEffects { get; } = new Dictionary<uint, CloSubPalEffect>();
+        public Dictionary<uint, CloSubPalEffect> ClothingSubPalEffects { get; set; } = new Dictionary<uint, CloSubPalEffect>();
+        public ushort ClothingSubPalEffectsBucketSize { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
             Id = reader.ReadUInt32();
 
-            ClothingBaseEffects.UnpackPackedHashTable(reader);
+            ClothingBaseEffectsBucketSize = ClothingBaseEffects.UnpackPackedHashTable(reader);
 
-            ClothingSubPalEffects.UnpackPackedHashTable(reader);
+            ClothingSubPalEffectsBucketSize = ClothingSubPalEffects.UnpackPackedHashTable(reader);
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+
+            ClothingBaseEffects.PackPackedHashTable(writer, ClothingBaseEffectsBucketSize);
+
+            ClothingSubPalEffects.PackPackedHashTable(writer, ClothingSubPalEffectsBucketSize);
         }
 
         public uint GetIcon(uint palEffectIdx)

@@ -13,11 +13,11 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.Animation)]
     public class Animation : FileType
     {
-        public AnimationFlags Flags { get; private set; }
-        public uint NumParts { get; private set; }
-        public uint NumFrames { get; private set; }
-        public List<Frame> PosFrames { get; } = new List<Frame>();
-        public List<AnimationFrame> PartFrames { get; } = new List<AnimationFrame>();
+        public AnimationFlags Flags { get; set; }
+        public uint NumParts { get; set; }
+        public uint NumFrames { get; set; }
+        public List<Frame> PosFrames { get; set; } = new List<Frame>();
+        public List<AnimationFrame> PartFrames { get; set; } = new List<AnimationFrame>();
 
         public override void Unpack(BinaryReader reader)
         {
@@ -35,6 +35,19 @@ namespace ACE.DatLoader.FileTypes
                 animationFrame.Unpack(reader, NumParts);
                 PartFrames.Add(animationFrame);
             }
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+            writer.Write((uint)Flags);
+            writer.Write(NumParts);
+            writer.Write((uint)PartFrames.Count);
+
+            if ((Flags & AnimationFlags.PosFrames) != 0)
+                PosFrames.PackItems(writer);
+
+            PartFrames.PackItems(writer);
         }
     }
 }

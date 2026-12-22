@@ -3,7 +3,7 @@ using System.IO;
 namespace ACE.DatLoader.Entity
 {
     // TODO: refactor to use existing PaletteOverride object
-    public class SubPalette : IUnpackable
+    public class SubPalette : IUnpackable, IPackable
     {
         public uint SubID { get; set; }
         public uint Offset { get; set; }
@@ -19,6 +19,13 @@ namespace ACE.DatLoader.Entity
                 NumColors = 256;
 
             NumColors *= 8;
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.WriteAsDataIDOfKnownType(SubID, 0x04000000);
+            writer.Write((byte)(Offset / 8));
+            writer.Write((byte)(NumColors / 8)); // 256 is stored as 0
         }
     }
 }

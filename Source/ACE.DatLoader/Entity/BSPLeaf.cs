@@ -9,8 +9,8 @@ namespace ACE.DatLoader.Entity
 {
     public class BSPLeaf : BSPNode
     {
-        public int LeafIndex { get; private set; }
-        public int Solid { get; private set; }
+        public int LeafIndex { get; set; }
+        public int Solid { get; set; }
 
         /// <summary>
         /// You must use the Unpack(BinaryReader reader, BSPType treeType) method.
@@ -39,6 +39,29 @@ namespace ACE.DatLoader.Entity
                 uint numPolys = reader.ReadUInt32();
                 for (uint i = 0; i < numPolys; i++)
                     InPolys.Add(reader.ReadUInt16());
+            }
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override void Pack(BinaryWriter writer, BSPType treeType)
+        {
+            writer.Write(Encoding.ASCII.GetBytes(Type.Reverse()));
+
+            writer.Write(LeafIndex);
+
+            if (treeType == BSPType.Physics)
+            {
+                writer.Write(Solid);
+
+                Sphere.Pack(writer);
+
+                writer.Write((uint)InPolys.Count);
+                foreach (var poly in InPolys)
+                    writer.Write(poly);
             }
         }
     }

@@ -3,11 +3,11 @@ using System.IO;
 
 namespace ACE.DatLoader.Entity
 {
-    public class CloObjectEffect : IUnpackable
+    public class CloObjectEffect : IUnpackable, IPackable
     {
-        public uint Index { get; private set; }
-        public uint ModelId { get; private set; }
-        public List<CloTextureEffect> CloTextureEffects { get; } = new List<CloTextureEffect>();
+        public uint Index { get; set; }
+        public uint ModelId { get; set; }
+        public List<CloTextureEffect> CloTextureEffects { get; set; } = new List<CloTextureEffect>();
 
         public void Unpack(BinaryReader reader)
         {
@@ -15,6 +15,14 @@ namespace ACE.DatLoader.Entity
             ModelId = reader.ReadUInt32();
 
             CloTextureEffects.Unpack(reader);
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(Index);
+            writer.Write(ModelId);
+
+            CloTextureEffects.Pack(writer);
         }
     }
 }

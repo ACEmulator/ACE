@@ -3,14 +3,14 @@ using ACE.Entity.Enum.Properties;
 
 namespace ACE.DatLoader.Entity
 {
-    public class SkillFormula : IUnpackable
+    public class SkillFormula : IUnpackable, IPackable
     {
-        public uint W;
-        public uint X;
-        public uint Y;
-        public uint Z;
-        public uint Attr1;
-        public uint Attr2;
+        public uint W { get; set; }
+        public uint X { get; set; }
+        public uint Y { get; set; }
+        public uint Z { get; set; }
+        public uint Attr1 { get; set; }
+        public uint Attr2 { get; set; }
 
         public void Unpack(BinaryReader reader)
         {
@@ -21,6 +21,17 @@ namespace ACE.DatLoader.Entity
 
             Attr1 = reader.ReadUInt32();
             Attr2 = reader.ReadUInt32();
+        }
+
+        public void Pack(BinaryWriter writer)
+        {
+            writer.Write(W);
+            writer.Write(X);
+            writer.Write(Y);
+            writer.Write(Z);
+
+            writer.Write(Attr1);
+            writer.Write(Attr2);
         }
 
         public SkillFormula() { }

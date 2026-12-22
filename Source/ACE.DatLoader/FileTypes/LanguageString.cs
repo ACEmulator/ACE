@@ -9,7 +9,7 @@ namespace ACE.DatLoader.FileTypes
     [DatFileType(DatFileType.String)]
     public class LanguageString : FileType
     {
-        public string CharBuffer;
+        public string CharBuffer { get; set; }
 
         public override void Unpack(BinaryReader reader)
         {
@@ -20,6 +20,15 @@ namespace ACE.DatLoader.FileTypes
                 byte[] thestring = reader.ReadBytes((int)strLen);
                 CharBuffer = System.Text.Encoding.Default.GetString(thestring);
             }
+        }
+
+        public override void Pack(BinaryWriter writer)
+        {
+            writer.Write(Id);
+            byte[] thestring = CharBuffer != null ? System.Text.Encoding.Default.GetBytes(CharBuffer) : new byte[0];
+
+            writer.WriteCompressedUInt32((uint)thestring.Length);
+            writer.Write(thestring);
         }
     }
 }
