@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
@@ -310,6 +311,49 @@ namespace ACE.Server.Tests.Physics.Library
 
             Assert.IsGreaterThan(1000, cells);
             Assert.IsGreaterThan(100, statics);
+        }
+
+        /// <summary>
+        /// Rooms load one another, and an object can reach into one that is not there yet. Whichever room is asked for first,
+        /// the objects end up in the rooms that the server's are in after a second look (Worlds.LoadRooms).
+        /// </summary>
+        [TestMethod]
+        [DataRow(PhysicsRole.Server, false)]
+        [DataRow(PhysicsRole.Server, true)]
+        [DataRow(PhysicsRole.Client, false)]
+        public void RoomObjects_AreInEveryRoomTheyReach(PhysicsRole role, bool lastRoomFirst)
+        {
+            var world = new PhysicsWorld(DatFiles.Require(), role);
+            var inSeveral = 0;
+
+            foreach (var sample in Worlds.Samples().Where(s => s.Cells > 0))
+            {
+                var firstRoom = (sample.Id & 0xFFFF0000) | 0x100;
+
+                string Rooms(IEnumerable<uint> cells) => string.Join(" ", cells.Where(id => id >= firstRoom && id < sample.Id).Order().Select(id => id.ToString("X8")));
+
+                for (var i = 0; i < sample.Cells; i++)
+                    world.GetLandCell(firstRoom + (uint)(lastRoomFirst ? sample.Cells - 1 - i : i));
+
+                for (var i = 0; i < sample.Cells; i++)
+                {
+                    var expected = ((OldEnvCell)OldLScape.get_landcell(firstRoom + (uint)i)).StaticObjects;
+                    var actual = ((EnvCell)world.GetLandCell(firstRoom + (uint)i)).StaticObjects;
+
+                    SameBits.Assert(expected.Count, actual.Count, $"cell {firstRoom + i:X8} placed objects");
+
+                    for (var j = 0; j < expected.Count; j++)
+                    {
+                        Assert.IsFalse(actual[j].HasMissingCells, Worlds.Describe(actual[j]));
+                        SameBits.Assert(Rooms(expected[j].ShadowObjects.Keys), Rooms(actual[j].ShadowObjects.Select(s => s.Cell.Id)), $"{Worlds.Describe(actual[j])} rooms it reaches into");
+
+                        if (actual[j].ShadowObjects.Count > 1)
+                            inSeveral++;
+                    }
+                }
+            }
+
+            Assert.IsGreaterThan(1000, inSeveral);
         }
     }
 }

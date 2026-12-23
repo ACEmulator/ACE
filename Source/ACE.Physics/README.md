@@ -13,6 +13,9 @@ The last client is 11.6096. [13-client-differences-2013-vs-2015.md] lists what i
 client's world has its jump rules, and its other changes near physics were read in those notes
 only. There is no retail server code. A server's world gives the results of `ACE.Server/Physics`
 bit for bit, wherever the tests reach, so it has that code's rules for a server and its mistakes.
+One difference shows: an object that the dat places indoors is in every room that it reaches into,
+as in retail (`CEnvCell::init_static_objects`, [CEnvCell.c]). `ACE.Server/Physics` leaves about
+one in a hundred out of a room, where nothing runs into it.
 
 ## Both Roles
 

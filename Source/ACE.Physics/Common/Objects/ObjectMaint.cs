@@ -945,6 +945,8 @@ namespace ACE.Physics.Common
                 if (table == null)
                     return;
 
+                results.EnsureCapacity(results.Count + table.Count);
+
                 foreach (var obj in table.Values)
                     results.Add(obj);
             }

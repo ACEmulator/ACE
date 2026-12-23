@@ -16,7 +16,7 @@ namespace ACE.Physics.Common
     {
         private readonly ConcurrentDictionary<uint, Landblock> landblocks = new ConcurrentDictionary<uint, Landblock>();
         private readonly ConcurrentDictionary<uint, PhysicsObj> objects = new ConcurrentDictionary<uint, PhysicsObj>();
-        private readonly object landblockLock = new object();
+        private readonly Lock landblockLock = new Lock();
 
         private double lastUpdate;
 

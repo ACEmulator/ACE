@@ -7,6 +7,9 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ACE.DatLoader.FileTypes;
 using ACE.Physics.Common;
 
+using EnvCell = global::ACE.Physics.Common.EnvCell;
+using OldCellArray = global::ACE.Server.Physics.Common.CellArray;
+using OldEnvCell = global::ACE.Server.Physics.Common.EnvCell;
 using OldLandblock = global::ACE.Server.Physics.Common.Landblock;
 using OldLScape = global::ACE.Server.Physics.Common.LScape;
 using OldPhysicsObj = global::ACE.Server.Physics.PhysicsObj;
@@ -104,8 +107,43 @@ namespace ACE.Server.Tests.Physics.Library
 
                 Assert.IsGreaterThan(100, samples.Count);
 
+                Require();
+
+                foreach (var sample in samples)
+                    LoadRooms(sample);
+
                 return samples;
             }
+        }
+
+        /// <summary>
+        /// Loads the rooms of a landblock in both worlds, and has their objects look for their cells once more.<para />
+        /// The server's rooms place their objects while they load one another. An object that reaches into a room that is not there yet is missing from it for good,
+        /// and which ones that are depends on the room that a test asks for first. The library's objects look again by themselves
+        /// (LandscapeTests.RoomObjects_AreInEveryRoomTheyReach). Here they do it with the server's, so that the objects of a cell are in the same order.
+        /// </summary>
+        private static void LoadRooms(LandblockSample sample)
+        {
+            var oldRooms = new List<OldEnvCell>();
+            var rooms = new List<EnvCell>();
+
+            for (var i = 0; i < sample.Cells; i++)
+            {
+                var cellId = (sample.Id & 0xFFFF0000) | (uint)(0x100 + i);
+
+                oldRooms.Add((OldEnvCell)OldLScape.get_landcell(cellId));
+                rooms.Add((EnvCell)world.GetLandCell(cellId));
+            }
+
+            foreach (var obj in oldRooms.SelectMany(room => room.StaticObjects))
+            {
+                // the server never empties the set, and a room that is in it as missing stays missing
+                obj.CellArray = new OldCellArray();
+                obj.calc_cross_cells_static();
+            }
+
+            foreach (var obj in rooms.SelectMany(room => room.StaticObjects))
+                obj.CalcCrossCellsStatic();
         }
 
         public static string Describe(OldPhysicsObj obj)
