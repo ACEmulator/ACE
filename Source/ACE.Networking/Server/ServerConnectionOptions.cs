@@ -77,6 +77,11 @@ namespace ACE.Networking.Server
         public int MaxHeldMessageBytes { get; set; } = 256 * 1024;
 
         /// <summary>
+        /// The most messages from a client that wait for an earlier message. A message can be empty, so the bytes alone are no limit.
+        /// </summary>
+        public int MaxHeldMessages { get; set; } = 4096;
+
+        /// <summary>
         /// The size that each of a connection's two buffers for messages waiting to be sent goes back to, half a minute after a burst
         /// </summary>
         public int RetainedSendQueueBytes { get; set; } = 8 * 1024;

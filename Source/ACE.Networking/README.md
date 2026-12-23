@@ -140,9 +140,6 @@ Deliberate:
 - No server switch, referral or logon server address is sent. Retail moved a client between
   servers with them (`ClientNet::HandleServerSwitch`, `ClientNet::HandleReferral`, [ClientNet.c]).
   ACE runs as one server, and this is not planned.
-- Messages are taken only from packets with an encrypted checksum. Retail's code takes them under
-  a plain one too (`SharedNet::SplitPacketData`, [ClientNet.c]). Anyone can make a plain checksum,
-  and no captured packet with fragments has one.
 - The limits of `ServerConnectionOptions` are ACE's own. They bound what a client can make the
   server hold. A packet more than 256 ahead of the last is dropped, where retail's code takes
   0x7FFF (`SharedNet::SeqIDSanityCheck`, [ClientNet.c]).
@@ -170,9 +167,8 @@ Kept from today's ACE.Server:
 
 Not fixed yet:
 
-- A login request from the address and port of a connected client is dropped, and counts as heard
-  from that client. A client that starts again on the same local port cannot log in until the old
-  connection times out, and each request pushes that back.
+- A login request from the address and port of a connected client is dropped. A client that starts
+  again on the same local port cannot log in until the old connection times out.
 - A packet with an encrypted checksum that arrives before the connect response is taken. The host
   gets its messages before `OnConnected`.
 - A packet that is sent again repeats the time and the acknowledgement that it first carried. The
@@ -236,9 +232,6 @@ Deliberate:
   the key first, and asks for a packet that then fails again, with every packet up to it
   (`SharedNet::ProcessNewSeqNum`, `SharedNet::ProcessPacket`, [ClientNet.c]). So a bad packet
   changes nothing here.
-- Messages are taken only from packets with an encrypted checksum. Retail takes them under a plain
-  one too (`SharedNet::SplitPacketData`, [ClientNet.c]). No captured packet with fragments has
-  one.
 - Messages are given in the order in which they became whole. Retail acts on an object's game
   events in the order of their numbers (`UIQueueManager::HandleOrderingForBlob`,
   [UIQueueManager.c]). That order is the host's to keep.

@@ -90,6 +90,7 @@ namespace ACE.Networking.Server
         private double lastHeardTime = double.NaN;
 
         private bool pendingAck;
+        private uint pendingAckSequence;
         private bool pendingRetransmitRequest;
         private bool pendingTimeSync;
         private bool pendingEchoResponse;
@@ -120,7 +121,7 @@ namespace ACE.Networking.Server
             outboundKeys = new ISAAC(BitConverter.GetBytes(serverSeed));
             inbound = new InboundSequenceTracker(clientSeed, options.MaxSequenceGap, options.MaxMissingPackets);
             assembler = new FragmentAssembler(options.MaxMessageFragments, options.MaxHeldFragments);
-            orderer = new InboundMessageOrderer(options.MaxHeldMessageBytes);
+            orderer = new InboundMessageOrderer(options.MaxHeldMessageBytes, options.MaxHeldMessages);
             sent = new SentPacketStore(options.MaxSentBytes, options.RetainedSentBytes);
 
             waiting = new OutboundMessageQueue(options.RetainedSendQueueBytes);
@@ -138,7 +139,7 @@ namespace ACE.Networking.Server
         public ulong Cookie { get; }
 
         /// <summary>
-        /// When the last packet with a valid checksum arrived: NaN before the first one
+        /// When the last packet with a valid checksum arrived: NaN before the first one. A login request on an open connection doesn't count.
         /// </summary>
         public double LastReceiveTime { get; private set; } = double.NaN;
 
@@ -241,6 +242,10 @@ namespace ACE.Networking.Server
 
                 return;
             }
+
+            // This is from a client that has started again at the same address and port. It must not keep the session that it left behind from timing out.
+            if (State == ServerConnectionState.Connected && packet.Has(PacketHeaderFlags.LoginRequest))
+                return;
 
             LastReceiveTime = now;
             lastHeardTime = now;
@@ -415,7 +420,10 @@ namespace ACE.Networking.Server
                 }
                 else if (now - lastAckTime >= options.AckInterval)
                 {
+                    // A packet can go missing before this is sent, and an acknowledgement above it would make the client forget it.
+                    // retail: SharedNet::EnqueuePak
                     pendingAck = true;
+                    pendingAckSequence = inbound.Highest;
                     lastAckTime = now;
                 }
 
@@ -590,7 +598,7 @@ namespace ACE.Networking.Server
                     if (writer.Remaining < WireFormat.AckSequenceSize)
                         SendUnsequenced(ref writer);
 
-                    writer.WriteAck(inbound.Highest);
+                    writer.WriteAck(pendingAckSequence);
                     pendingAck = false;
                 }
 
@@ -605,7 +613,7 @@ namespace ACE.Networking.Server
 
             if (pendingAck)
             {
-                writer.WriteAck(inbound.Highest);
+                writer.WriteAck(pendingAckSequence);
                 pendingAck = false;
             }
 

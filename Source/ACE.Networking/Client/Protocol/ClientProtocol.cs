@@ -617,8 +617,9 @@ namespace ACE.Networking.Client.Protocol
                 closing = new ConnectionClosed(DisconnectReason.ServerDisconnected, packet.NetErrorDisconnectStringId, packet.NetErrorDisconnectTableId);
             }
 
+            // With a time that is not a number, there would be no telling when the next update is due.
             // retail: ClientNet::HandleTimeSynch sets the client's clock to the server's
-            if (packet.Has(PacketHeaderFlags.TimeSync))
+            if (packet.Has(PacketHeaderFlags.TimeSync) && double.IsFinite(packet.TimeSync))
             {
                 serverTimeOffset = packet.TimeSync - now;
                 serverTimeKnown = true;
