@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 
 using ACE.DatLoader.FileTypes;
 using ACE.Entity;
@@ -88,7 +89,11 @@ namespace ACE.Physics.Common
 
         // the indoor cells that are loaded, by the low half of their id
         private readonly ConcurrentDictionary<uint, EnvCell> envCells = new ConcurrentDictionary<uint, EnvCell>();
-        private readonly object envCellLock = new object();
+        private readonly Lock envCellLock = new Lock();
+
+        // Under the lock: how many indoor cells are being loaded, one from within another, and the objects of them that reached for a cell that was not there
+        private int envCellsLoading;
+        private List<PhysicsObj> incompleteStatics;
 
         private List<Landblock> adjacents;
         private List<EnvCell> allEnvCells;
@@ -458,10 +463,40 @@ namespace ACE.Physics.Common
 
                 envCells.TryAdd(cellId, cell);
 
-                cell.PostInit();
+                envCellsLoading++;
+                try
+                {
+                    cell.PostInit();
+
+                    if (envCellsLoading == 1)
+                        RecalcIncompleteStatics();
+                }
+                finally
+                {
+                    envCellsLoading--;
+                }
             }
 
             return cell;
+        }
+
+        internal void AddIncompleteStatic(PhysicsObj obj)
+        {
+            (incompleteStatics ??= new List<PhysicsObj>()).Add(obj);
+        }
+
+        // A cell loads the ones that can be seen from it, and those place their objects before it knows its own neighbours.
+        // So an object that reached for a cell that was not there looks again once all of them are. retail: CEnvCell::init_static_objects
+        private void RecalcIncompleteStatics()
+        {
+            if (incompleteStatics == null)
+                return;
+
+            // looking for cells can load one, which adds to the list
+            for (var i = 0; i < incompleteStatics.Count; i++)
+                incompleteStatics[i].CalcCrossCellsStatic();
+
+            incompleteStatics = null;
         }
 
         /// <summary>

@@ -13,7 +13,7 @@ namespace ACE.Networking.Tests.Server
         [TestMethod]
         public void MessagesInOrder_AreHandedOnAtOnce()
         {
-            var orderer = new InboundMessageOrderer(maxHeldBytes: 1000);
+            var orderer = new InboundMessageOrderer(maxHeldBytes: 1000, maxHeldMessages: 100);
 
             for (var sequence = 1u; sequence < 100; sequence++)
             {
@@ -27,7 +27,7 @@ namespace ACE.Networking.Tests.Server
         [TestMethod]
         public void AMessageThatCameEarly_WaitsForItsTurn()
         {
-            var orderer = new InboundMessageOrderer(maxHeldBytes: 1000);
+            var orderer = new InboundMessageOrderer(maxHeldBytes: 1000, maxHeldMessages: 100);
 
             Assert.AreEqual(MessageOrder.Next, orderer.Offer(1, Message(1, 20)));
 
@@ -56,7 +56,7 @@ namespace ACE.Networking.Tests.Server
         [TestMethod]
         public void AMessageThatComesAgain_IsIgnored()
         {
-            var orderer = new InboundMessageOrderer(maxHeldBytes: 1000);
+            var orderer = new InboundMessageOrderer(maxHeldBytes: 1000, maxHeldMessages: 100);
 
             // Messages are numbered from 1
             Assert.AreEqual(MessageOrder.Ignored, orderer.Offer(0, Message(0, 20)));
@@ -73,7 +73,7 @@ namespace ACE.Networking.Tests.Server
         [TestMethod]
         public void AMessageThatThereIsNoRoomToHold_IsNotKept()
         {
-            var orderer = new InboundMessageOrderer(maxHeldBytes: 100);
+            var orderer = new InboundMessageOrderer(maxHeldBytes: 100, maxHeldMessages: 100);
 
             Assert.AreEqual(MessageOrder.Held, orderer.Offer(3, Message(3, 60)));
             Assert.AreEqual(MessageOrder.OverLimit, orderer.Offer(4, Message(4, 41)));
@@ -91,6 +91,28 @@ namespace ACE.Networking.Tests.Server
             Assert.IsFalse(orderer.TryTakeNext(out _));
         }
 
+        [TestMethod]
+        public void EmptyMessages_AreLimitedByTheirNumber()
+        {
+            var orderer = new InboundMessageOrderer(maxHeldBytes: 1000, maxHeldMessages: 3);
+
+            for (var sequence = 2u; sequence < 5; sequence++)
+                Assert.AreEqual(MessageOrder.Held, orderer.Offer(sequence, default));
+
+            Assert.AreEqual(MessageOrder.OverLimit, orderer.Offer(5, default));
+            Assert.AreEqual(3, orderer.HeldCount);
+            Assert.AreEqual(0, orderer.HeldBytes);
+
+            Assert.AreEqual(MessageOrder.Next, orderer.Offer(1, default));
+
+            while (orderer.TryTakeNext(out _))
+            {
+            }
+
+            Assert.AreEqual(4u, orderer.LastSequence);
+            Assert.AreEqual(MessageOrder.Held, orderer.Offer(6, default));
+        }
+
         /// <summary>
         /// Messages that arrive early, late and twice come out once each, in the order of their numbers, with the bytes they came with.
         /// </summary>
@@ -98,7 +120,7 @@ namespace ACE.Networking.Tests.Server
         public void MessagesInAnyOrder_ComeOutInOrder()
         {
             var random = new Random(2026);
-            var orderer = new InboundMessageOrderer(maxHeldBytes: int.MaxValue);
+            var orderer = new InboundMessageOrderer(maxHeldBytes: int.MaxValue, maxHeldMessages: 100);
 
             const uint count = 20000;
 
@@ -156,7 +178,7 @@ namespace ACE.Networking.Tests.Server
         [TestMethod]
         public void HoldingAMessage_AllocatesNothingOnceItsBufferExists()
         {
-            var orderer = new InboundMessageOrderer(maxHeldBytes: 1000);
+            var orderer = new InboundMessageOrderer(maxHeldBytes: 1000, maxHeldMessages: 100);
             var early = Message(2, 300);
             var next = Message(1, 20);
 

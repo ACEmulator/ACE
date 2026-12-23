@@ -333,6 +333,48 @@ namespace ACE.Networking.Tests.Server
             Assert.AreEqual(9u, client.FromServer.Highest);
         }
 
+        /// <summary>
+        /// The client forgets every packet below an acknowledged one, so one that is lost must not be covered.
+        /// </summary>
+        [TestMethod]
+        public void AnAcknowledgementThatHasToWait_DoesNotCoverAPacketLostSince()
+        {
+            connection = NewConnection();
+            Connect();
+            AcknowledgeAt(9.9);
+
+            ToServer(client.MessagePacket(Message(1, 20)), 10);
+
+            connection.Send((GameMessageGroup)9, Message(9, 20));
+            connection.Update(11.899);
+            ToClient();
+
+            // The acknowledgement is due, and has to wait for the send interval
+            connection.Update(11.901);
+
+            Assert.IsEmpty(host.Datagrams);
+
+            var lost = client.MessagePacket(Message(2, 20));
+
+            ToServer(client.MessagePacket(Message(3, 20)), 11.902);
+
+            connection.Update(11.91);
+            ToClient();
+
+            CollectionAssert.AreEqual(new[] { 2u }, client.AcksReceived);
+
+            // So the client can send it again when it is asked to
+            connection.Update(13);
+            ToClient();
+
+            CollectionAssert.AreEqual(new[] { 3u }, client.RequestedByServer);
+
+            ToServer(client.Outbox.Single(), 13.1);
+
+            Assert.HasCount(3, host.Messages);
+            Assert.IsNotNull(lost);
+        }
+
         [TestMethod]
         public void TheClientAsksForPacketsAgain()
         {
@@ -571,6 +613,35 @@ namespace ACE.Networking.Tests.Server
             Assert.IsEmpty(host.Datagrams);
         }
 
+        /// <summary>
+        /// A client that has started again at the same address and port repeats its login request every two seconds.
+        /// </summary>
+        [TestMethod]
+        public void ALoginRequest_DoesNotKeepAnOpenConnectionAlive()
+        {
+            options.ReceiveTimeout = 60;
+
+            connection = NewConnection();
+            Connect();
+
+            var loginRequest = client.LoginRequest("testaccount", "testpassword");
+
+            for (var now = 4; now <= 62; now += 2)
+            {
+                ToServer(loginRequest, now);
+                connection.Update(now);
+
+                Assert.AreEqual(ServerConnectionState.Connected, connection.State);
+            }
+
+            Assert.AreEqual(2, connection.LastReceiveTime);
+
+            connection.Update(62.1);
+
+            Assert.AreEqual(ConnectionCloseReason.TimedOut, host.Closed);
+            Assert.IsEmpty(host.Logins);
+        }
+
         [TestMethod]
         [DataRow(true)]
         [DataRow(false)]
@@ -680,6 +751,28 @@ namespace ACE.Networking.Tests.Server
 
             Assert.AreEqual(ConnectionCloseReason.TooMuchHeld, host.Closed);
             Assert.IsEmpty(host.Messages);
+        }
+
+        [TestMethod]
+        public void EarlyMessagesWithoutBytes_CloseTheConnectionOverTheirLimit()
+        {
+            options.MaxHeldMessages = 40;
+            connection = NewConnection();
+            Connect();
+
+            // The first message never comes
+            client.NextMessageSequence = 2;
+
+            var empty = Enumerable.Repeat(Array.Empty<byte>(), 20).ToArray();
+
+            ToServer(client.MessagePacket(empty), 10);
+            ToServer(client.MessagePacket(empty), 10);
+
+            Assert.AreEqual(ServerConnectionState.Connected, connection.State);
+
+            ToServer(client.MessagePacket(empty), 10);
+
+            Assert.AreEqual(ConnectionCloseReason.TooMuchHeld, host.Closed);
         }
 
         /// <summary>

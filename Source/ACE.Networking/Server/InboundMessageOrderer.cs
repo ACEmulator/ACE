@@ -25,6 +25,7 @@ namespace ACE.Networking.Server
         }
 
         private readonly int maxHeldBytes;
+        private readonly int maxHeldMessages;
 
         private readonly Dictionary<uint, HeldMessage> held = new Dictionary<uint, HeldMessage>();
 
@@ -34,9 +35,11 @@ namespace ACE.Networking.Server
         private byte[] taken;
 
         /// <param name="maxHeldBytes">The most bytes that the messages being held may have together</param>
-        public InboundMessageOrderer(int maxHeldBytes)
+        /// <param name="maxHeldMessages">The most messages that may be held</param>
+        public InboundMessageOrderer(int maxHeldBytes, int maxHeldMessages)
         {
             this.maxHeldBytes = maxHeldBytes;
+            this.maxHeldMessages = maxHeldMessages;
         }
 
         /// <summary>
@@ -68,7 +71,7 @@ namespace ACE.Networking.Server
             if (held.ContainsKey(sequence))
                 return MessageOrder.Ignored;
 
-            if (message.Length > maxHeldBytes - HeldBytes)
+            if (message.Length > maxHeldBytes - HeldBytes || held.Count >= maxHeldMessages)
                 return MessageOrder.OverLimit;
 
             var buffer = ArrayPool<byte>.Shared.Rent(message.Length);

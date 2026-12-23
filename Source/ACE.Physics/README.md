@@ -2,8 +2,8 @@
 
 The physics of Asheron's Call for a server and for a client: the landscape and its cells from the
 dat files, collision and placement, movement, motion tables and animation. `Common` is for both
-roles, `Client` holds a client's command interpreter. ACE.Server does not use it yet: it has its
-own code in `ACE.Server/Physics`.
+roles, `Client` holds a client's command interpreter. ACE.Server runs on it since branch
+`server-migration`. `ACE.Server/Physics` below is the server's own physics before that.
 
 Keep this file current: a change to what it describes changes it in the same commit.
 
@@ -12,7 +12,10 @@ the file linked after it, which is of the build of September 2013 (11.4186), the
 The last client is 11.6096. [13-client-differences-2013-vs-2015.md] lists what it changed: a
 client's world has its jump rules, and its other changes near physics were read in those notes
 only. There is no retail server code. A server's world gives the results of `ACE.Server/Physics`
-bit for bit, wherever the tests reach, so it has that code's rules for a server and its mistakes.
+bit for bit, wherever the tests reached, so it has that code's rules for a server and its mistakes.
+One difference shows: an object that the dat places indoors is in every room that it reaches into,
+as in retail (`CEnvCell::init_static_objects`, [CEnvCell.c]). `ACE.Server/Physics` left about
+one in a hundred out of a room, where nothing ran into it.
 
 ## Both Roles
 
@@ -68,9 +71,8 @@ if (!obj.EnterWorld(new WorldPosition(cellId, new WorldFrame(point, Quaternion.I
   and cells. An object has none: the host keeps two threads from updating the same object, as
   ACE.Server's landblock groups do.
 - Tests: `ACE.Server.Tests/Physics/Library`. Most need the dat files, in the folder that the
-  environment variable `ACE_DAT_FILES` names: without it 164 of the project's 267 tests are
-  skipped. Many compare a server's world with `ACE.Server/Physics` bit for bit, and go when that
-  code goes.
+  environment variable `ACE_DAT_FILES` names: without it 139 of the project's 321 tests are
+  skipped. Those that compared a server's world with `ACE.Server/Physics` went with that code.
 
 ### Differences From Retail
 
@@ -107,8 +109,8 @@ Deliberate:
   (`CMotionTable::re_modify`, [CMTable.c]) and runs out of stack on four motion tables of the
   dat: 0x090001A9, 0x090001FE, 0x0900020F and 0x09000230, with a turn and a sidestep or two turns.
 
-Not fixed yet: mistakes of the port, which `ACE.Server/Physics` has too. Each changes results, so
-they stay until ACE.Server has moved onto the library. Retail's side is in the files named.
+Not fixed yet: mistakes of the port, which `ACE.Server/Physics` had too. Each changes results, so
+none was fixed before ACE.Server moved onto the library. Retail's side is in the files named.
 
 - The transition ([CTransition.c], [CSpherePath.c]):
   - `ValidateTransition` takes two frames for the same by their origins alone.

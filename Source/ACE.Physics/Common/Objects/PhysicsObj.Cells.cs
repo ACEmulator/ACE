@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 using ACE.Entity;
@@ -9,6 +10,10 @@ namespace ACE.Physics.Common
     {
         // the cells the object reaches into; kept between calls, and never emptied
         private CellArray cellArray;
+
+        // The set for an object that does not move, which nobody looks at again: one for each thread, not one kept by every such object
+        [ThreadStatic]
+        private static CellArray staticCellArray;
 
         // the object's entry in each cell it reaches into
         private readonly List<ShadowObj> shadowObjects = new List<ShadowObj>(1);
@@ -167,22 +172,22 @@ namespace ACE.Physics.Common
         /// </summary>
         public void CalcCrossCellsStatic()
         {
-            cellArray ??= new CellArray();
-
-            // retail empties the set before it looks. The cells are worked out again when a landblock arrives next to the object,
-            // and a cell that was missing the last time must not stay in the set as missing
-            cellArray.Reset();
+            // looking for cells can load one, whose own objects then come through here
+            var cells = staticCellArray ?? new CellArray();
+            staticCellArray = null;
 
             if (PartArray != null && PartArray.GetNumCylsphere() != 0 && (State & PhysicsState.HasPhysicsBSP) == 0)
-                ObjCell.FindCellList(World, Position, PartArray.GetCylSphere(), cellArray);
+                ObjCell.FindCellList(World, Position, PartArray.GetCylSphere(), cells);
             else
-                FindBboxCellList(cellArray);
+                FindBboxCellList(cells);
 
             RemoveShadowsFromCells();
-            HasMissingCells = !AddShadowsToCell(cellArray);
+            HasMissingCells = !AddShadowsToCell(cells);
 
-            // the set is not looked at again, and must not hold on to the cells of a landblock that is dropped
-            cellArray.Reset();
+            // It starts empty, as retail's does: a cell that was missing the last time must not stay in the set as missing.
+            // And it must not hold on to the cells of a landblock that is dropped.
+            cells.Reset();
+            staticCellArray = cells;
         }
 
         public void RecalcCrossCells()

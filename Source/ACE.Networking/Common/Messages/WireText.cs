@@ -19,7 +19,7 @@ namespace ACE.Networking.Common.Messages
         }
 
         /// <summary>
-        /// A character that the code page doesn't have becomes a question mark.
+        /// A character that the code page doesn't have becomes the nearest one that it has, or a question mark.
         /// </summary>
         public static int GetByteCount(string text)
         {

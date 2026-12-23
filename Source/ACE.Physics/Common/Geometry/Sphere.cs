@@ -530,7 +530,9 @@ namespace ACE.Physics.Common
 
             disp = new Vector3(disp.X, disp.Y, disp.Z + interp) * invRadSum;
 
-            if (disp.Z <= path.WalkableAllowance)
+            // Not a number when it was the mover's second sphere that touched: the first is beside this one, and never comes to rest on it.
+            // Retail's comparison takes that for "too steep" as well (00536E65).
+            if (!(disp.Z > path.WalkableAllowance))
                 return TransitionState.OK;
 
             var scaledDisp = disp * radius + center;

@@ -179,6 +179,24 @@ namespace ACE.Networking.Tests.Client
         }
 
         [TestMethod]
+        [DataRow(double.NaN)]
+        [DataRow(double.PositiveInfinity)]
+        [DataRow(double.NegativeInfinity)]
+        public void ATimeThatIsNotANumber_IsIgnored(double time)
+        {
+            var harness = new ClientHarness();
+
+            harness.Connect();
+            harness.Now = 1;
+
+            // No key is needed for this one
+            harness.Deliver(harness.Server.SendPlain((ref PacketWriter writer) => writer.WriteTimeSync(time)));
+
+            Assert.AreEqual(TestServer.StartTime + 1, harness.Protocol.GetServerTime(1).Value, 0.000001);
+            Assert.IsTrue(double.IsFinite(harness.Protocol.GetNextUpdateTime()));
+        }
+
+        [TestMethod]
         public void FirstTimeSync_BringsAnAckAtOnce_ThenOneEveryTwoSeconds()
         {
             var harness = new ClientHarness();
