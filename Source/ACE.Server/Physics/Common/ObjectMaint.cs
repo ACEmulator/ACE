@@ -13,8 +13,17 @@ namespace ACE.Server.Physics.Common
     public enum DoorUpdate
     {
         None = 0,
+        Motion = (int)VisibilityUpdate.Motion,
+        Physics = (int)VisibilityUpdate.Physics
+    }
+
+    [Flags]
+    public enum VisibilityUpdate
+    {
+        None = 0,
         Motion = 1,
-        Physics = 2
+        Physics = 2,
+        Position = 4
     }
 
     public enum VisibilityTransition
@@ -84,8 +93,8 @@ namespace ACE.Server.Physics.Common
         private Dictionary<PhysicsObj, double> DestructionQueue => destructionQueue ?? EmptyQueue;
         private Dictionary<PhysicsObj, double> destructionQueue;
 
-        // Only allocated for observers who actually missed a door transition.
-        private Dictionary<PhysicsObj, DoorUpdate> pendingDoors;
+        // Only allocated for observers who actually missed an update.
+        private Dictionary<PhysicsObj, VisibilityUpdate> pendingUpdates;
 
         /// <summary>
         /// A list of players that currently know about this object
@@ -324,7 +333,7 @@ namespace ACE.Server.Physics.Common
             try
             {
                 var result = KnownObjects.Remove(obj.ID, out _);
-                pendingDoors?.Remove(obj);
+                pendingUpdates?.Remove(obj);
 
                 if (inversePlayer && PhysicsObj.IsPlayer)
                     obj.ObjMaint.RemoveKnownPlayer(PhysicsObj);
@@ -619,30 +628,40 @@ namespace ACE.Server.Physics.Common
         /// Returns the door channels to send now. Pass None on visibility resume.
         /// A hidden observer retains only the channels missed for this instance.
         /// </summary>
-        public DoorUpdate RouteDoorUpdate(PhysicsObj door, DoorUpdate update)
+        public DoorUpdate RouteDoorUpdate(PhysicsObj door, DoorUpdate update) =>
+            (DoorUpdate)RouteVisibilityUpdate(door, (VisibilityUpdate)update, out _, out _);
+
+        /// <summary>
+        /// Coalesce missed channels for this retained instance. A newer live update can
+        /// drain them before the resume callback. Never enqueue network data under this lock.
+        /// </summary>
+        public VisibilityUpdate RouteVisibilityUpdate(PhysicsObj subject, VisibilityUpdate update, out bool deferred, out VisibilityUpdate missed)
         {
+            deferred = false;
+            missed = VisibilityUpdate.None;
             rwLock.EnterWriteLock();
             try
             {
-                if (!KnownObjects.TryGetValue(door.ID, out var known) || !ReferenceEquals(known, door))
-                    return DoorUpdate.None;
+                if (!KnownObjects.TryGetValue(subject.ID, out var known) || !ReferenceEquals(known, subject))
+                    return VisibilityUpdate.None;
 
-                if (VisibleObjects.TryGetValue(door.ID, out var visible) && ReferenceEquals(visible, door))
+                if (VisibleObjects.TryGetValue(subject.ID, out var visible) && ReferenceEquals(visible, subject))
                 {
-                    if (pendingDoors != null && pendingDoors.Remove(door, out var missed))
+                    if (pendingUpdates != null && pendingUpdates.Remove(subject, out missed))
                         return missed | update;
 
                     return update;
                 }
 
-                if (update != DoorUpdate.None && DestructionQueue.TryGetValue(door, out var until)
+                if (update != VisibilityUpdate.None && DestructionQueue.TryGetValue(subject, out var until)
                     && until > PhysicsTimer.CurrentTime)
                 {
-                    pendingDoors ??= new Dictionary<PhysicsObj, DoorUpdate>();
-                    pendingDoors.TryGetValue(door, out var pending);
-                    pendingDoors[door] = pending | update;
+                    deferred = true;
+                    pendingUpdates ??= new Dictionary<PhysicsObj, VisibilityUpdate>();
+                    pendingUpdates.TryGetValue(subject, out var pending);
+                    pendingUpdates[subject] = pending | update;
                 }
-                return DoorUpdate.None;
+                return VisibilityUpdate.None;
             }
             finally
             {
@@ -1396,7 +1415,7 @@ namespace ACE.Server.Physics.Common
             KnownObjects.Clear();
             VisibleObjects.Clear();
             DestructionQueue.Clear();
-            pendingDoors?.Clear();
+            pendingUpdates?.Clear();
             KnownPlayers.Clear();
             VisibleTargets.Clear();
             RetaliateTargets.Clear();

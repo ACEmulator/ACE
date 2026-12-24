@@ -2463,10 +2463,16 @@ namespace ACE.Server.Physics
             }
         }
 
-        private void ResumeDoor(PhysicsObj obj)
+        private void ResumeVisibility(PhysicsObj obj, bool subjectMoved)
         {
-            if (obj.WeenieObj.WorldObject is Door door && WeenieObj.WorldObject is Player observer)
+            var subject = obj.WeenieObj.WorldObject;
+            if (subject == null || WeenieObj.WorldObject is not Player observer)
+                return;
+
+            if (subject is Door door)
                 door.ResumeVisibility(observer);
+            else if (subject is Creature monster && monster.SyncMonsterMovement)
+                monster.ResumeMovement(observer, subjectMoved);
         }
 
         public bool entering_world;
@@ -2803,7 +2809,7 @@ namespace ACE.Server.Physics
             ObjMaint.AddObjectsToBeDestroyed(newlyOccluded);
 
             foreach (var obj in resumed)
-                ResumeDoor(obj);
+                ResumeVisibility(obj, subjectMoved: false);
 
             return createObjs;
         }
@@ -2854,7 +2860,7 @@ namespace ACE.Server.Physics
             {
                 var transition = ObjMaint.TrackVisibleObject(obj);
                 if (transition == VisibilityTransition.Resumed)
-                    ResumeDoor(obj);
+                    ResumeVisibility(obj, subjectMoved: true);
                 return transition;
             }
 
