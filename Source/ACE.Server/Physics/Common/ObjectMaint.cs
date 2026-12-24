@@ -726,6 +726,11 @@ namespace ACE.Server.Physics.Common
                 {
                     switch (TrackVisibleObjectLocked(obj, now))
                     {
+                        case VisibilityTransition.None:
+                            // A bulk cell scan cancels pending removal for every
+                            // listed object, including one already present in view.
+                            RemoveObjectToBeDestroyed(obj);
+                            break;
                         case VisibilityTransition.NewlyKnown:
                             create.Add(obj);
                             break;
