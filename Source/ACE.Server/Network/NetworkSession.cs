@@ -145,53 +145,42 @@ namespace ACE.Server.Network
             }
         }
 
-        /// <summary>
-        /// Enequeues a GameMessage for sending to this client.
-        /// This may be called from many threads.
-        /// </summary>
-        /// <param name="messages">One or more GameMessages to send</param>
-        public void EnqueueSend(params GameMessage[] messages)
+        // Broadcasts often enqueue the same message for many sessions. Avoid
+        // allocating a params array for every recipient.
+        internal void EnqueueSend(GameMessage message)
         {
-            if (isReleased) // Session has been removed
-                return;
-
-            foreach (var message in messages)
-            {
-                var grp = message.Group;
-                var currentBundleLock = currentBundleLocks[(int) grp];
-                lock (currentBundleLock)
-                {
-                    var currentBundle = currentBundles[(int) grp];
-                    currentBundle.EncryptedChecksum = true;
-                    if (packetLog.IsEnabled(LogLevel.Debug))
-                        packetLog.LogDebug("[{LoggingIdentifier}] Enqueuing Message {Opcode}", session.LoggingIdentifier, message.Opcode);
-                    currentBundle.Enqueue(message);
-                }
-            }
+            if (!isReleased)
+                EnqueueMessage(message);
         }
 
-        /// <summary>
-        /// Enequeues a GameMessage for sending to this client.
-        /// This may be called from many threads.
-        /// </summary>
-        /// <param name="messages">One or more GameMessages to send</param>
-        public void EnqueueSend(IEnumerable<GameMessage> messages)
+        public void EnqueueSend(params GameMessage[] messages)
         {
-            if (isReleased) // Session has been removed
+            if (isReleased)
                 return;
 
             foreach (var message in messages)
+                EnqueueMessage(message);
+        }
+
+        public void EnqueueSend(IEnumerable<GameMessage> messages)
+        {
+            if (isReleased)
+                return;
+
+            foreach (var message in messages)
+                EnqueueMessage(message);
+        }
+
+        private void EnqueueMessage(GameMessage message)
+        {
+            var group = (int)message.Group;
+            lock (currentBundleLocks[group])
             {
-                var grp = message.Group;
-                var currentBundleLock = currentBundleLocks[(int)grp];
-                lock (currentBundleLock)
-                {
-                    var currentBundle = currentBundles[(int)grp];
-                    currentBundle.EncryptedChecksum = true;
-                    if (packetLog.IsEnabled(LogLevel.Debug))
-                        packetLog.LogDebug("[{LoggingIdentifier}] Enqueuing Message {Opcode}", session.LoggingIdentifier, message.Opcode);
-                    currentBundle.Enqueue(message);
-                }
+                var bundle = currentBundles[group];
+                bundle.EncryptedChecksum = true;
+                if (packetLog.IsEnabled(LogLevel.Debug))
+                    packetLog.LogDebug("[{LoggingIdentifier}] Enqueuing Message {Opcode}", session.LoggingIdentifier, message.Opcode);
+                bundle.Enqueue(message);
             }
         }
 
