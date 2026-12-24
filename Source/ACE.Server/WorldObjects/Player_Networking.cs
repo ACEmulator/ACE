@@ -363,8 +363,7 @@ namespace ACE.Server.WorldObjects
             CurrentMotionState.MotionState.SidestepCommand = movementData.Invalid.State.SidestepCommand;
             CurrentMotionState.MotionState.SidestepSpeed = movementData.Invalid.State.SidestepSpeed;
 
-            var movementEvent = new GameMessageUpdateMotion(this, movementData);
-            EnqueueBroadcast(true, movementEvent);    // shouldn't need to go to originating player?
+            PublishPlayerMotion(movementData);
 
             // TODO: use real motion / animation system from physics
             //CurrentMotionCommand = movementData.Invalid.State.ForwardCommand;

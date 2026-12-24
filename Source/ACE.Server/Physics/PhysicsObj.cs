@@ -2471,6 +2471,8 @@ namespace ACE.Server.Physics
 
             if (subject is Door door)
                 door.ResumeVisibility(observer);
+            else if (subject is Player player)
+                player.ResumePlayerMovement(observer, subjectMoved);
             else if (subject is Creature monster && monster.SyncMonsterMovement)
                 monster.ResumeMovement(observer, subjectMoved);
         }
