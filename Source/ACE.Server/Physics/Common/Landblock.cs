@@ -560,6 +560,17 @@ namespace ACE.Server.Physics.Common
                 cell.release_shadow_objs();
         }
 
+        /// <summary>
+        /// Takes this landblock's static objects out of the cells of the neighbouring landblocks.
+        /// A neighbour that stays loaded would otherwise keep them, and this landblock with them.<para />
+        /// Call release_shadow_objs first, so that only the shadows in the neighbours are left to remove.
+        /// </summary>
+        public void release_static_objs()
+        {
+            foreach (var obj in StaticObjects)
+                obj.remove_shadows_from_cells();
+        }
+
         public void release_visible_cells()
         {
             // legacy method

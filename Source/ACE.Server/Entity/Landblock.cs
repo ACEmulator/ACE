@@ -1259,6 +1259,17 @@ namespace ACE.Server.Entity
             LScape.unload_landblock(landblockID);
 
             PhysicsLandblock.release_shadow_objs();
+            PhysicsLandblock.release_static_objs();
+        }
+
+        /// <summary>
+        /// Drops the references to the neighbours, once this landblock is no longer in the LandblockManager.<para />
+        /// Otherwise, anything that still holds one unloaded landblock also holds its neighbours, and after they unload, their neighbours, and so on.
+        /// </summary>
+        public void ClearAdjacents()
+        {
+            Adjacents.Clear();
+            PhysicsLandblock.SetAdjacents(Adjacents);
         }
 
         public void DestroyAllNonPlayerObjects()
