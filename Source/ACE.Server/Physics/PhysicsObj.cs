@@ -2437,7 +2437,7 @@ namespace ACE.Server.Physics
             // handle self
             if (IsPlayer)
             {
-                var create = handle_visible_cells(out _);
+                var create = handle_visible_cells();
                 enqueue_objs(create);
             }
             else
@@ -2461,6 +2461,12 @@ namespace ACE.Server.Physics
                 if (transition == VisibilityTransition.NewlyKnown)
                     player.enqueue_obj(this);
             }
+        }
+
+        private void ResumeDoor(PhysicsObj obj)
+        {
+            if (obj.WeenieObj.WorldObject is Door door && WeenieObj.WorldObject is Player observer)
+                door.ResumeVisibility(observer);
         }
 
         public bool entering_world;
@@ -2796,6 +2802,9 @@ namespace ACE.Server.Physics
             // add newly occluded objects to the destruction queue
             ObjMaint.AddObjectsToBeDestroyed(newlyOccluded);
 
+            foreach (var obj in resumed)
+                ResumeDoor(obj);
+
             return createObjs;
         }
 
@@ -2842,7 +2851,12 @@ namespace ACE.Server.Physics
             }
 
             if (CurCell.IsVisible(obj.CurCell))
-                return ObjMaint.TrackVisibleObject(obj);
+            {
+                var transition = ObjMaint.TrackVisibleObject(obj);
+                if (transition == VisibilityTransition.Resumed)
+                    ResumeDoor(obj);
+                return transition;
+            }
 
             if (ObjMaint.VisibleObjectsContainsKey(obj.ID))
                 ObjMaint.AddObjectToBeDestroyed(obj);
