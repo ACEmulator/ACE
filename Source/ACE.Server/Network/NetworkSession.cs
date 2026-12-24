@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -927,14 +928,44 @@ namespace ACE.Server.Network
             SendPacketRaw(packet.Data);
         }
 
+        // Retransmits can overlap regular sends. Publish the address and its key together
+        // and never modify a serialized address once another sender can see it.
+        private sealed class Destination
+        {
+            private readonly IPAddress address;
+            private readonly int port;
+            public readonly SocketAddress Serialized;
+
+            public Destination(IPEndPoint endpoint)
+            {
+                address = endpoint.Address;
+                port = endpoint.Port;
+                Serialized = endpoint.Serialize();
+            }
+
+            public bool Matches(IPEndPoint endpoint) => port == endpoint.Port && address.Equals(endpoint.Address);
+        }
+
+        private volatile Destination destination;
+
+        private SocketAddress GetDestination(IPEndPoint endpoint)
+        {
+            var cached = destination;
+            if (cached == null || !cached.Matches(endpoint))
+                destination = cached = new Destination(endpoint);
+
+            return cached.Serialized;
+        }
+
         /// <summary>
         /// Sends the bytes of a finished packet: a first send, a retransmission, or the ConnectRequest again
         /// </summary>
         private void SendPacketRaw(ReadOnlySpan<byte> datagram)
         {
             // On connection to server, client expects response on the connection it initiated, once that occurs, the client connects to the +1 port and then the server transmits on that connection, while the client continues to transmit on the initial port.
-            var socket = (session.EndPointS2C is null) ? connectionC2S.Socket : connectionS2C.Socket;
-            var endPoint = (session.EndPointS2C is null) ? session.EndPointC2S : session.EndPointS2C;
+            var outbound = session.EndPointS2C;
+            var socket = (outbound is null) ? connectionC2S.Socket : connectionS2C.Socket;
+            var endPoint = outbound ?? session.EndPointC2S;
 
             if (packetLog.IsEnabled(LogLevel.Debug))
             {
@@ -947,7 +978,7 @@ namespace ACE.Server.Network
 
             try
             {
-                socket.SendTo(datagram, SocketFlags.None, endPoint);
+                socket.SendTo(datagram, SocketFlags.None, GetDestination(endPoint));
             }
             catch (SocketException ex)
             {
