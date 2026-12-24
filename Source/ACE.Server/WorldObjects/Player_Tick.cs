@@ -448,14 +448,6 @@ namespace ACE.Server.WorldObjects
                         {
                             var blockDist = LandDefs.GetBlockDist(Location.Cell, newPosition.Cell);
 
-                            // verify movement
-                            if (distSq > MaxSpeedSq && blockDist > 1)
-                            {
-                                //Session.Network.EnqueueSend(new GameMessageSystemChat("Movement error", ChatMessageType.Broadcast));
-                                log.LogWarning("MOVEMENT SPEED: {Name} trying to move from {Location} to {NewPosition}, speed: {Sqrt}", Name, Location, newPosition, Math.Sqrt(distSq));
-                                return false;
-                            }
-
                             // verify z-pos
                             if (blockDist == 0 && LastGroundPos != null && newPosition.PositionZ - LastGroundPos.PositionZ > 10 && DateTime.UtcNow - LastJumpTime > TimeSpan.FromSeconds(1) && GetCreatureSkill(Skill.Jump).Current < 1000)
                                 verifyContact = true;
@@ -548,6 +540,18 @@ namespace ACE.Server.WorldObjects
 
             if (!Teleporting && Location.Landblock != newPosition.Cell >> 16)
             {
+                // Before anything loads the landblock: no move from one update to the next crosses a whole landblock, whatever the distance comes to
+                if (LandDefs.GetBlockDist(Location.Cell, newPosition.Cell) > 1)
+                {
+                    //Session.Network.EnqueueSend(new GameMessageSystemChat("Movement error", ChatMessageType.Broadcast));
+                    var distSq = Location.SquaredDistanceTo(newPosition);
+
+                    if (distSq > MaxSpeedSq)
+                        log.LogWarning("MOVEMENT SPEED: {Name} trying to move from {Location} to {NewPosition}, speed: {Sqrt}", Name, Location, newPosition, Math.Sqrt(distSq));
+
+                    return false;
+                }
+
                 if ((Location.Cell & 0xFFFF) >= 0x100 && (newPosition.Cell & 0xFFFF) >= 0x100)
                 {
                     if (!buggedCells.Contains(Location.Cell) || !buggedCells.Contains(newPosition.Cell))

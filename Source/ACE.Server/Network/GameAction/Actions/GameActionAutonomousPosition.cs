@@ -18,6 +18,12 @@ namespace ACE.Server.Network.GameAction.Actions
         {
             //Console.WriteLine($"{session.Player.Name}.AutoPos");
 
+            if (!MovementValidation.IsValid(in message))
+            {
+                MovementValidation.LogInvalid(session, GameActionType.AutonomousPosition);
+                return;
+            }
+
             var position = message.Position.ReceivedPosition();
 
             session.Player.LastContact = message.Contact;   // TRUE if player is currently on ground

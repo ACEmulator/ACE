@@ -16,6 +16,12 @@ namespace ACE.Server.Network.GameAction.Actions
         {
             //Console.WriteLine($"{session.Player.Name}.MoveToState");
 
+            if (!MovementValidation.IsValid(in message))
+            {
+                MovementValidation.LogInvalid(session, GameActionType.MoveToState);
+                return;
+            }
+
             if (session.Player.PKLogout) return;
 
             var moveToState = new MoveToState(session.Player, in message);

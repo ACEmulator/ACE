@@ -9,6 +9,12 @@ namespace ACE.Server.Network.GameAction.Actions
         [GameAction(GameActionType.Jump)]
         public static void Handle(Session session, in JumpMessage message)
         {
+            if (!MovementValidation.IsValid(in message))
+            {
+                MovementValidation.LogInvalid(session, GameActionType.Jump);
+                return;
+            }
+
             var jumpPack = new JumpPack(in message);
 
             session.Player.HandleActionJump(jumpPack);

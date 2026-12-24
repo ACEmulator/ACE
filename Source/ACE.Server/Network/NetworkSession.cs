@@ -26,10 +26,20 @@ namespace ACE.Server.Network
         /// Queues messages for the client. They leave with the connection's next update, in this order.<para />
         /// This may be called from many threads.
         /// </summary>
-        public void EnqueueSend(params GameMessage[] messages)
+        public void EnqueueSend(params ReadOnlySpan<GameMessage> messages)
         {
             foreach (var message in messages)
                 Send(message);
+        }
+
+        /// <summary>
+        /// Queues messages for the client. They leave with the connection's next update, in this order.<para />
+        /// This may be called from many threads.
+        /// </summary>
+        public void EnqueueSend(GameMessage[] messages)
+        {
+            // mods that were built when the method above took an array call this one
+            EnqueueSend(messages.AsSpan());
         }
 
         /// <summary>
