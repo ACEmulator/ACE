@@ -67,6 +67,11 @@ namespace ACE.Server.Entity
             MovementType = type;
             Position = new Position(target.Location);
             TargetGuid = target.Guid;
+
+            // The outer TurnToObject heading is the bearing to the target.
+            if (type == MovementType.TurnToObject && wo is Creature monster &&
+                monster.SyncMonsterMovement && target.PhysicsObj != null)
+                DesiredHeading = wo.PhysicsObj.Position.heading(target.PhysicsObj.Position);
         }
 
         /// <summary>

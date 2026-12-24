@@ -86,6 +86,14 @@ namespace ACE.Server.Network.Structure
                 Flags == (MovementStateFlag.CurrentStyle | MovementStateFlag.ForwardCommand) &&
                 (Commands == null || Commands.Count == 0))
                 Flags &= ~MovementStateFlag.CurrentStyle;
+
+            // A neutral monster update carries NonCombat in the outer header alone.
+            // Preserve explicit Ready, actions, movement and stance changes.
+            if (data.WorldObject is Creature monster && monster.SyncMonsterMovement &&
+                CurrentStyle == MotionStance.NonCombat && Flags == MovementStateFlag.CurrentStyle &&
+                data.MovementType == MovementType.Invalid && data.MotionFlags == MotionFlags.None &&
+                (Commands == null || Commands.Count == 0))
+                Flags = MovementStateFlag.Invalid;
         }
 
         /// <summary>
