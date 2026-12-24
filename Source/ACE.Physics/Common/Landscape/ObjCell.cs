@@ -351,12 +351,25 @@ namespace ACE.Physics.Common
         public abstract bool PointInCell(Vector3 point);
 
         /// <summary>
-        /// Makes the objects that reach into this cell forget it. The cell keeps its list.
+        /// Empties the cell's list of the objects that reach into it, and makes them forget the cell (retail: CObjCell::release_objects).
         /// </summary>
         public void ReleaseShadowObjs()
         {
-            foreach (var shadowObj in ShadowObjectList)
-                shadowObj.PhysicsObj.ForgetShadow(Id);
+            cellLock.EnterWriteLock();
+            try
+            {
+                foreach (var shadowObj in ShadowObjectList)
+                {
+                    shadowObj.PhysicsObj.ForgetShadow(Id);
+                    shadowObj.Cell = null;
+                }
+
+                ShadowObjectList.Clear();
+            }
+            finally
+            {
+                cellLock.ExitWriteLock();
+            }
         }
 
         /// <summary>

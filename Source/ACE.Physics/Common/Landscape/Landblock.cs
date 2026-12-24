@@ -220,7 +220,7 @@ namespace ACE.Physics.Common
         }
 
         // retail: CPhysics::AddStaticAnimatingObject. Retail has one list for the world and takes an object off it when it is destroyed.
-        // Here a landblock keeps its own, which goes with the landblock: nothing destroys the objects of a landblock that is dropped.
+        // Here a landblock keeps its own, which goes with the landblock.
         internal void AddIfAnimated(PhysicsObj obj)
         {
             if (animatedObjects == null || (obj.State & (PhysicsState.HasDefaultAnim | PhysicsState.HasDefaultScript)) == 0)
@@ -905,9 +905,10 @@ namespace ACE.Physics.Common
         }
 
         /// <summary>
-        /// Makes the objects that reach into this landblock's cells forget those cells. Used when the landblock is unloaded.<para />
-        /// In a client's world the landblock's own static objects leave their cells too, those of the landblocks around included:
-        /// there they would stay behind, and the landblock that comes back would add them a second time (retail: CLandBlock::release_objs).
+        /// Takes the landblock out of the world, when it is unloaded. It is not used again after that.<para />
+        /// The objects that reach into its cells forget those cells (retail: CLandBlock::release_objs). Its own static objects and buildings
+        /// leave the world, and with it the cells of the landblocks around (CLandBlock::Destroy, CEnvCell::Destroy): there they would hold on
+        /// to this landblock, and the one that comes back would add them a second time. It also lets go of its neighbours, which retail does not keep.
         /// </summary>
         public void ReleaseShadowObjs()
         {
@@ -917,23 +918,30 @@ namespace ACE.Physics.Common
             foreach (var cell in envCells.Values)
                 cell.ReleaseShadowObjs();
 
-            if (World.IsServer)
-                return;
-
-            RemoveShadowsFromCells(StaticObjects);
-            RemoveShadowsFromCells(Scenery);
+            DestroyStaticObjects(StaticObjects);
+            DestroyStaticObjects(Scenery);
 
             foreach (var cell in envCells.Values)
-                RemoveShadowsFromCells(cell.StaticObjects);
+                DestroyStaticObjects(cell.StaticObjects);
+
+            foreach (var building in Buildings)
+                building.Remove();
+
+            Buildings.Clear();
+
+            adjacents?.Clear();
         }
 
-        private static void RemoveShadowsFromCells(List<PhysicsObj> objects)
+        // retail: CLandBlock::destroy_static_objects
+        private static void DestroyStaticObjects(List<PhysicsObj> objects)
         {
             if (objects == null)
                 return;
 
             foreach (var obj in objects)
-                obj.RemoveShadowsFromCells();
+                obj.LeaveWorld();
+
+            objects.Clear();
         }
 
         /// <summary>

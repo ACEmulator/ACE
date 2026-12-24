@@ -98,16 +98,16 @@ namespace ACE.Physics.Common
         /// <summary>
         /// Gives the landblock of an id that the world does not hold. Set by a host that keeps the landblocks itself:
         /// it makes them with <see cref="CreateLandblock"/> and answers from its own table.
-        /// Left unset, the world loads and keeps the landblocks that are asked for.
+        /// Left unset, the world loads and keeps the landblocks that are asked for.<para />
+        /// Such a host calls <see cref="Landblock.ReleaseShadowObjs"/> on a landblock that it drops, and names the neighbours of the ones around it
+        /// again (<see cref="Landblock.SetAdjacents"/>): otherwise the landblock stays in memory.
         /// </summary>
         public Func<uint, Landblock> LandblockSource { get; set; }
 
         /// <summary>
         /// Gives the landblock of an id when the host holds it, and null when it does not. It must not load one.
         /// Set by a client's host that keeps the landblocks itself (<see cref="LandblockSource"/>): the box of an object then enters
-        /// the cells of the landblocks around its own that are held. Left unset by such a host, it keeps to its own landblock.<para />
-        /// A host that sets it calls <see cref="Landblock.ReleaseShadowObjs"/> on a landblock before it drops it:
-        /// otherwise the objects of the two sides stay in each other's cells.
+        /// the cells of the landblocks around its own that are held. Left unset by such a host, it keeps to its own landblock.
         /// </summary>
         public Func<uint, Landblock> HeldLandblockSource { get; set; }
 
@@ -194,11 +194,20 @@ namespace ACE.Physics.Common
         }
 
         /// <summary>
-        /// Drops a landblock that the world loaded itself.
+        /// Drops a landblock that the world loaded itself. The host names the neighbours of the ones around it again.
         /// </summary>
         public bool UnloadLandblock(uint blockCellId)
         {
-            return landblocks.TryRemove(blockCellId | 0xFFFF, out _);
+            // the lock: not while the landblock is still being filled
+            lock (landblockLock)
+            {
+                if (!landblocks.TryRemove(blockCellId | 0xFFFF, out var landblock))
+                    return false;
+
+                landblock.ReleaseShadowObjs();
+
+                return true;
+            }
         }
 
         /// <summary>

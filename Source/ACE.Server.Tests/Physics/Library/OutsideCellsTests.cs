@@ -173,19 +173,131 @@ namespace ACE.Server.Tests.Physics.Library
 
             var neighbour = host.Get(overhang.Neighbour);
 
+            var alone = Entries(neighbour);
+
             host.Get(overhang.Landblock);
 
-            var before = EntriesFrom(overhang.Landblock, neighbour);
+            var before = Entries(neighbour);
 
-            Assert.IsGreaterThan(0, before);
+            Assert.IsGreaterThan(alone, before);
 
             host.Drop(overhang.Landblock);
 
-            Assert.AreEqual(0, EntriesFrom(overhang.Landblock, neighbour), "an object of the landblock that is gone is still in a cell");
+            Assert.AreEqual(alone, Entries(neighbour), "an object of the landblock that is gone is still in a cell");
 
             host.Get(overhang.Landblock);
 
-            Assert.AreEqual(before, EntriesFrom(overhang.Landblock, neighbour), "the landblock that came back entered its objects a second time");
+            Assert.AreEqual(before, Entries(neighbour), "the landblock that came back entered its objects a second time");
+        }
+
+        // a cylinder of a static object of the first crosses the border to the second: that enters the cells on the other side in both roles
+        private const uint Reaching = 0x8E51FFFF;
+        private const uint Reached = 0x8D51FFFF;
+
+        [TestMethod]
+        public void InAServersWorldTooALandblockThatIsDroppedTakesItsObjectsOutOfTheCellsAround()
+        {
+            var host = new Host(PhysicsRole.Server, false);
+            var neighbour = host.Get(Reached);
+
+            var alone = Entries(neighbour);
+
+            host.Get(Reaching);
+
+            var before = Entries(neighbour);
+
+            Assert.IsGreaterThan(alone, before);
+
+            host.Drop(Reaching);
+
+            Assert.AreEqual(alone, Entries(neighbour), "an object of the landblock that is gone is still in a cell");
+
+            host.Get(Reaching);
+
+            Assert.AreEqual(before, Entries(neighbour), "the landblock that came back entered its objects a second time");
+        }
+
+        [TestMethod]
+        [DataRow(PhysicsRole.Server)]
+        [DataRow(PhysicsRole.Client)]
+        public void AWorldThatDropsItsOwnLandblockTakesItsObjectsOutOfTheCellsAround(PhysicsRole role)
+        {
+            var world = new PhysicsWorld(DatFiles.Require(), role);
+            var neighbour = world.GetLandblock(Reached);
+
+            var alone = Entries(neighbour);
+
+            world.GetLandblock(Reaching);
+
+            Assert.IsGreaterThan(alone, Entries(neighbour));
+            Assert.IsTrue(world.UnloadLandblock(Reaching));
+            Assert.AreEqual(alone, Entries(neighbour));
+            Assert.IsNull(world.FindLandblock(Reaching));
+            Assert.IsFalse(world.UnloadLandblock(Reaching));
+        }
+
+        [TestMethod]
+        [DataRow(PhysicsRole.Server)]
+        [DataRow(PhysicsRole.Client)]
+        public void NothingOfALandblockThatIsDroppedIsInTheWorld(PhysicsRole role)
+        {
+            // a town: buildings, rooms with objects in them, objects outdoors
+            const uint town = 0xA9B4FFFF;
+
+            var host = new Host(role);
+            var landblock = host.Get(town);
+
+            for (var cell = 0x100u; cell < 0x100 + landblock.Info.NumCells; cell++)
+                host.World.GetLandCell((town & 0xFFFF0000) | cell);
+
+            var cells = landblock.LandCells.Concat<ObjCell>(landblock.GetEnvCells()).ToList();
+            var rooms = cells.OfType<EnvCell>().ToList();
+            var objects = Statics(landblock).Concat(rooms.SelectMany(cell => cell.StaticObjects)).Concat(landblock.Buildings).ToList();
+
+            Assert.IsNotEmpty(landblock.Buildings);
+            Assert.IsNotEmpty(landblock.StaticObjects);
+            Assert.IsTrue(rooms.Any(cell => cell.StaticObjects.Count > 0));
+
+            host.Drop(town);
+
+            Assert.IsTrue(objects.All(obj => obj.CurCell == null && obj.Position.Cell == 0 && obj.ShadowObjects.Count == 0), "an object did not leave the world");
+            Assert.IsTrue(cells.All(cell => cell.ObjectList.Count == 0 && cell.ShadowObjectList.Count == 0), "a cell still has an object");
+            Assert.IsTrue(landblock.LandCells.All(cell => cell.Building == null), "a cell still has its building");
+        }
+
+        [TestMethod]
+        public void ALandblockThatIsDroppedAndHeldDoesNotHoldItsNeighbours()
+        {
+            var host = new Host(PhysicsRole.Server, false);
+
+            var (held, neighbour) = LoadAndDropBoth(host);
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            Assert.IsFalse(neighbour.IsAlive);
+
+            GC.KeepAlive(held);
+            GC.KeepAlive(host);
+        }
+
+        // the first is dropped while the second is its neighbour and has an object in its cells, then the second
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static (Landblock Held, WeakReference Neighbour) LoadAndDropBoth(Host host)
+        {
+            var held = host.Get(Reached);
+            var neighbour = host.Get(Reaching);
+
+            held.SetAdjacents(new[] { neighbour });
+            neighbour.SetAdjacents(new[] { held });
+
+            host.Drop(Reached);
+            neighbour.SetAdjacents(Array.Empty<Landblock>());
+
+            host.Drop(Reaching);
+
+            return (held, new WeakReference(neighbour));
         }
 
         [TestMethod]
@@ -334,9 +446,9 @@ namespace ACE.Server.Tests.Physics.Library
         }
 
         // the entries in the cells of a landblock that belong to objects standing in another
-        private static int EntriesFrom(uint landblockId, Landblock inCellsOf)
+        private static int Entries(Landblock inCellsOf)
         {
-            return inCellsOf.LandCells.Sum(cell => cell.ShadowObjectList.Count(shadow => shadow.PhysicsObj.CurCell != null && shadow.PhysicsObj.CurCell.Id >> 16 == landblockId >> 16));
+            return inCellsOf.LandCells.Sum(cell => cell.ShadowObjectList.Count);
         }
 
         private static List<uint> CellsIn(PhysicsObj obj, uint landblockId)
