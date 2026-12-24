@@ -74,7 +74,7 @@ if (!obj.EnterWorld(new WorldPosition(cellId, new WorldFrame(point, Quaternion.I
   and cells. An object has none: the host keeps two threads from updating the same object, as
   ACE.Server's landblock groups do.
 - Tests: `ACE.Server.Tests/Physics/Library`. Most need the dat files, in the folder that the
-  environment variable `ACE_DAT_FILES` names: without it 147 of the project's 346 tests are
+  environment variable `ACE_DAT_FILES` names: without it 149 of the project's 356 tests are
   skipped. Those that compared a server's world with `ACE.Server/Physics` went with that code.
 
 ### Differences From Retail
@@ -151,7 +151,7 @@ none was fixed before ACE.Server moved onto the library. Retail's side is in the
     of the way there: 1,318 of the dat's 11,708 such ways differ.
   - "Same direction" of two speeds takes zero for a sign of its own (`same_sign`: positive).
   - `EnterDefaultState` starts a new list of pending motions; `MotionsPending` answers from "is
-    animating"; `GetCommand` picks run or walk by the distance, also with `CanCharge`.
+    animating".
 - The object ([CPhysicsObj.c]):
   - An update that ends within 0.0002 of its start keeps the new origin, and `SetVelocity` takes
     any change: retail asks for more than the tolerance in both.
@@ -208,6 +208,7 @@ landblock.SetAdjacents(new[] { world.GetLandblock(0xA8B4FFFF), world.GetLandbloc
 var moveTo = new MovementParameters();
 
 moveTo.DistanceToObject = 0.6f;
+moveTo.CanCharge = true;    // runs all the way, as a monster does. Without it the last 15 m are walked
 
 obj.MoveToObject(target, moveTo);
 
