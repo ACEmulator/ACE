@@ -134,8 +134,11 @@ namespace ACE.Server.WorldObjects
                 }
 
                 bool saved = false;
-                foreach (var observer in monster.PhysicsObj.ObjMaint.GetKnownPlayersValuesAsPlayer())
+                foreach (var obj in monster.PhysicsObj.ObjMaint.KnownPlayerSnapshot)
                 {
+                    if (obj.WeenieObj.WorldObject is not Player observer)
+                        continue;
+
                     if (observer.PhysicsObj == null || (monster.Visibility && !observer.Adminvision))
                         continue;
 

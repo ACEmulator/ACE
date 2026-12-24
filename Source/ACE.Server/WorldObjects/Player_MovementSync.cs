@@ -153,8 +153,11 @@ namespace ACE.Server.WorldObjects
                 Validate(player);
                 GameMessage outgoing = null;
                 var saved = false;
-                foreach (var observer in player.PhysicsObj.ObjMaint.GetKnownPlayersValuesAsPlayer())
+                foreach (var obj in player.PhysicsObj.ObjMaint.KnownPlayerSnapshot)
                 {
+                    if (obj.WeenieObj.WorldObject is not Player observer)
+                        continue;
+
                     if (observer == player || observer.PhysicsObj == null || !ReferenceEquals(observer.Session.Player, observer))
                         continue;
 

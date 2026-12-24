@@ -152,8 +152,11 @@ namespace ACE.Server.WorldObjects
                     lastPhysics = message.Data.ToArray();
                 latest = kind;
 
-                foreach (var player in PhysicsObj.ObjMaint.GetKnownPlayersValuesAsPlayer())
-                    SendDoorUpdate(player, kind, message);
+                foreach (var obj in PhysicsObj.ObjMaint.KnownPlayerSnapshot)
+                {
+                    if (obj.WeenieObj.WorldObject is Player player)
+                        SendDoorUpdate(player, kind, message);
+                }
             }
         }
 

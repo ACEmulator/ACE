@@ -22,6 +22,31 @@ namespace ACE.Server.Tests.Physics
         }
 
         [TestMethod]
+        public void WarmRouteInvalidatesOnHideAndDrainsBeforeResume()
+        {
+            var tracking = witness.ObjMaint;
+            Assert.AreEqual(DoorUpdate.Motion, tracking.RouteDoorUpdate(door, DoorUpdate.Motion));
+            Assert.AreEqual(DoorUpdate.Physics, tracking.RouteDoorUpdate(door, DoorUpdate.Physics));
+            tracking.AddObjectToBeDestroyed(door);
+            Assert.AreEqual(DoorUpdate.None, tracking.RouteDoorUpdate(door, DoorUpdate.Physics));
+            Assert.AreEqual(VisibilityTransition.Resumed, tracking.TrackVisibleObject(door));
+            Assert.AreEqual(DoorUpdate.Motion | DoorUpdate.Physics, tracking.RouteDoorUpdate(door, DoorUpdate.Motion));
+            Assert.AreEqual(DoorUpdate.None, tracking.RouteDoorUpdate(door, DoorUpdate.None));
+        }
+
+        [TestMethod]
+        public void WarmRouteRequiresKnownInstanceEvenOnSlotCollision()
+        {
+            var tracking = witness.ObjMaint;
+            var other = new PhysicsObj { ID = door.ID + 64 };
+            Assert.AreEqual(DoorUpdate.Motion, tracking.RouteDoorUpdate(door, DoorUpdate.Motion));
+            Assert.AreEqual(DoorUpdate.None, tracking.RouteDoorUpdate(other, DoorUpdate.Motion));
+            Assert.AreEqual(DoorUpdate.None, tracking.RouteDoorUpdate(new PhysicsObj { ID = door.ID }, DoorUpdate.Motion));
+            tracking.RemoveKnownObject(door);
+            Assert.AreEqual(DoorUpdate.None, tracking.RouteDoorUpdate(door, DoorUpdate.Motion));
+        }
+
+        [TestMethod]
         public void CoalesceOnlyForTheAbsentObserver()
         {
             foreach (var update in new[] { DoorUpdate.Motion, DoorUpdate.Physics, DoorUpdate.Motion, DoorUpdate.Physics })

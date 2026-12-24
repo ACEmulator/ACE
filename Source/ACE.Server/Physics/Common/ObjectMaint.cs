@@ -122,6 +122,8 @@ namespace ACE.Server.Physics.Common
         private volatile uint[] visibleTargetIdsSnapshot;
         private volatile PhysicsObj[] visibleTargetValuesSnapshot;
 
+        internal ReadOnlySpan<PhysicsObj> KnownPlayerSnapshot => GetKnownPlayersSnapshot();
+
         private PhysicsObj[] GetKnownPlayersSnapshot()
         {
             var snapshot = knownPlayersSnapshot;
@@ -332,6 +334,7 @@ namespace ACE.Server.Physics.Common
             rwLock.EnterWriteLock();
             try
             {
+                InvalidateVisibleRoute(obj.ID);
                 var result = KnownObjects.Remove(obj.ID, out _);
                 pendingUpdates?.Remove(obj);
 
@@ -631,11 +634,38 @@ namespace ACE.Server.Physics.Common
         public DoorUpdate RouteDoorUpdate(PhysicsObj door, DoorUpdate update) =>
             (DoorUpdate)RouteVisibilityUpdate(door, (VisibilityUpdate)update, out _, out _);
 
+        // Cache only confirmed live instances after draining pending channels.
+        // Writers invalidate before removing either membership. Slot collisions
+        // cause another locked lookup, never a hit for a replacement instance.
+        private const int VisibleRouteSlots = 64;
+        private volatile PhysicsObj[] visibleRoutes;
+
+        private void InvalidateVisibleRoute(uint id)
+        {
+            var routes = visibleRoutes;
+            if (routes != null)
+                Volatile.Write(ref routes[id % VisibleRouteSlots], null);
+        }
+
         /// <summary>
         /// Coalesce missed channels for this retained instance. A newer live update can
         /// drain them before the resume callback. Never enqueue network data under this lock.
         /// </summary>
         public VisibilityUpdate RouteVisibilityUpdate(PhysicsObj subject, VisibilityUpdate update, out bool deferred, out VisibilityUpdate missed)
+        {
+            var routes = visibleRoutes;
+            if (update != VisibilityUpdate.None && routes != null &&
+                ReferenceEquals(Volatile.Read(ref routes[subject.ID % VisibleRouteSlots]), subject))
+            {
+                deferred = false;
+                missed = VisibilityUpdate.None;
+                return update;
+            }
+
+            return RouteVisibilityUpdateLocked(subject, update, out deferred, out missed);
+        }
+
+        private VisibilityUpdate RouteVisibilityUpdateLocked(PhysicsObj subject, VisibilityUpdate update, out bool deferred, out VisibilityUpdate missed)
         {
             deferred = false;
             missed = VisibilityUpdate.None;
@@ -647,10 +677,10 @@ namespace ACE.Server.Physics.Common
 
                 if (VisibleObjects.TryGetValue(subject.ID, out var visible) && ReferenceEquals(visible, subject))
                 {
-                    if (pendingUpdates != null && pendingUpdates.Remove(subject, out missed))
-                        return missed | update;
-
-                    return update;
+                    pendingUpdates?.Remove(subject, out missed);
+                    var routes = visibleRoutes ??= new PhysicsObj[VisibleRouteSlots];
+                    Volatile.Write(ref routes[subject.ID % VisibleRouteSlots], subject);
+                    return missed | update;
                 }
 
                 if (update != VisibilityUpdate.None && DestructionQueue.TryGetValue(subject, out var until)
@@ -758,6 +788,7 @@ namespace ACE.Server.Physics.Common
             rwLock.EnterWriteLock();
             try
             {
+                InvalidateVisibleRoute(obj.ID);
                 var removed = VisibleObjects.Remove(obj.ID, out _);
 
                 if (inverseTarget)
@@ -1417,6 +1448,7 @@ namespace ACE.Server.Physics.Common
         /// </summary>
         private void RemoveAllObjects()
         {
+            visibleRoutes = null;
             KnownObjects.Clear();
             VisibleObjects.Clear();
             DestructionQueue.Clear();
