@@ -79,6 +79,13 @@ namespace ACE.Server.Network.Structure
             Commands = state.Commands;
 
             Flags = BuildMovementFlags();
+
+            // Retail door On/Off carries the stance in the outer movement header only.
+            if (data.WorldObject is Door && CurrentStyle == MotionStance.NonCombat &&
+                (ForwardCommand == MotionCommand.On || ForwardCommand == MotionCommand.Off) &&
+                Flags == (MovementStateFlag.CurrentStyle | MovementStateFlag.ForwardCommand) &&
+                (Commands == null || Commands.Count == 0))
+                Flags &= ~MovementStateFlag.CurrentStyle;
         }
 
         /// <summary>
