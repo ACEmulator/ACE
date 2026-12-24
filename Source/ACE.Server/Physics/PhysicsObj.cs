@@ -2437,8 +2437,8 @@ namespace ACE.Server.Physics
             // handle self
             if (IsPlayer)
             {
-                var newlyVisible = handle_visible_cells();
-                enqueue_objs(newlyVisible);
+                var create = handle_visible_cells(out _);
+                enqueue_objs(create);
             }
             else
             {
@@ -2456,9 +2456,9 @@ namespace ACE.Server.Physics
                     continue;
                 }
 
-                var added = player.handle_visible_obj(this);
+                var transition = player.UpdateObjectVisibility(this);
 
-                if (added)
+                if (transition == VisibilityTransition.NewlyKnown)
                     player.enqueue_obj(this);
             }
         }
@@ -2783,47 +2783,15 @@ namespace ACE.Server.Physics
         /// <summary>
         /// Maintains the list of visible objects for a player
         /// </summary>
-        /// <returns>The list of newly visible objects since last call</returns>
-        public List<PhysicsObj> handle_visible_cells()
+        /// <returns>Only objects requiring a create message.</returns>
+        public List<PhysicsObj> handle_visible_cells() => handle_visible_cells(out _);
+
+        public List<PhysicsObj> handle_visible_cells(out IReadOnlyList<PhysicsObj> resumed)
         {
-            //return new List<PhysicsObj>();
-
-            //Console.WriteLine($"handle_visible_cells({CurCell.ID:X8}) for {Name}");
-
-            // remove any objects that have been in the destruction queue > 25s
-            var expiredObjs = ObjMaint.DestroyObjects();
-            //Console.WriteLine("Destroyed objects: " + expiredObjs.Count);
-            //foreach (var expiredObj in expiredObjs)
-                //Console.WriteLine(expiredObj.Name);
-
-            // get the list of visible objects from this cell
+            ObjMaint.DestroyObjects();
             var visibleObjects = ObjMaint.GetVisibleObjects(CurCell);
-
-            //Console.WriteLine("Visible objects from this cell: " + visibleObjects.Count);
-            //foreach (var visibleObject in visibleObjects)
-                //Console.WriteLine(visibleObject.Name);
-
-            // get the difference between current and previous visible
-            //var newlyVisible = visibleObjects.Except(ObjMaint.VisibleObjects.Values).ToList();
             var newlyOccluded = ObjMaint.GetVisibleObjectsValuesExcept(visibleObjects);
-            //Console.WriteLine("Newly visible objects: " + newlyVisible.Count);
-            //Console.WriteLine("Newly occluded objects: " + newlyOccluded.Count);
-            //foreach (var obj in newlyOccluded)
-                //Console.WriteLine(obj.Name);
-
-            // add newly visible objects, and get the previously unknowns
-            var createObjs = ObjMaint.AddVisibleObjects(visibleObjects);
-            //Console.WriteLine("Create objects: " + createObjs.Count);
-            /*if (createObjs.Count != newlyVisible.Count)
-            {
-                Console.WriteLine($"Create objs differs from newly visible ({createObjs.Count} vs. {newlyVisible.Count})");
-                Console.WriteLine("CreateObjs:");
-                for (var i = 0; i < createObjs.Count; i++)
-                    Console.WriteLine($"{i} - {createObjs[i].Name}");
-                Console.WriteLine("Newly Visible:");
-                for (var i = 0; i < newlyVisible.Count; i++)
-                    Console.WriteLine($"{i} = {newlyVisible[i].Name}");
-            }*/
+            var createObjs = ObjMaint.AddVisibleObjects(visibleObjects, out resumed);
 
             // add newly occluded objects to the destruction queue
             ObjMaint.AddObjectsToBeDestroyed(newlyOccluded);
@@ -2858,7 +2826,10 @@ namespace ACE.Server.Physics
             }
         }
 
-        public bool handle_visible_obj(PhysicsObj obj)
+        public bool handle_visible_obj(PhysicsObj obj) =>
+            UpdateObjectVisibility(obj) == VisibilityTransition.NewlyKnown;
+
+        public VisibilityTransition UpdateObjectVisibility(PhysicsObj obj)
         {
             if (CurCell == null || obj.CurCell == null)
             {
@@ -2867,34 +2838,16 @@ namespace ACE.Server.Physics
                 else
                     log.LogWarning("{Name}.handle_visible_obj({ObjName}): obj.CurCell null", Name, obj.Name);
 
-                return false;
+                return VisibilityTransition.None;
             }
 
-            var isVisible = CurCell.IsVisible(obj.CurCell);
+            if (CurCell.IsVisible(obj.CurCell))
+                return ObjMaint.TrackVisibleObject(obj);
 
-            if (isVisible)
-            {
-                var prevKnown = ObjMaint.KnownObjectsContainsKey(obj.ID);
+            if (ObjMaint.VisibleObjectsContainsKey(obj.ID))
+                ObjMaint.AddObjectToBeDestroyed(obj);
 
-                var newlyVisible = ObjMaint.AddVisibleObject(obj);
-
-                if (newlyVisible)
-                {
-                    ObjMaint.AddKnownObject(obj);
-                    ObjMaint.RemoveObjectToBeDestroyed(obj);
-                }
-
-                return !prevKnown && newlyVisible;
-            }
-            else
-            {
-                var newlyOccluded = ObjMaint.VisibleObjectsContainsKey(obj.ID);
-
-                if (newlyOccluded)
-                    ObjMaint.AddObjectToBeDestroyed(obj);
-
-                return false;
-            }
+            return VisibilityTransition.None;
         }
 
         public bool is_completely_visible()

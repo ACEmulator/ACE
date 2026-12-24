@@ -9,6 +9,13 @@ using ACE.Server.WorldObjects;
 
 namespace ACE.Server.Physics.Common
 {
+    public enum VisibilityTransition
+    {
+        None,
+        NewlyKnown,
+        Resumed
+    }
+
     /// <summary>
     /// Player visibility tracking
     /// Keeps track of which objects are currently known / visible to a player
@@ -300,25 +307,6 @@ namespace ACE.Server.Physics.Common
             }
         }
 
-        /// <summary>
-        /// Adds a list of objects to the known objects list
-        /// only maintained for players
-        /// </summary>
-        /// <param name="objs">A list of currently visible objects</param>
-        /// <returns>The list of visible objects that were previously unknown</returns>
-        private List<PhysicsObj> AddKnownObjects(IEnumerable<PhysicsObj> objs)
-        {
-            var newObjs = new List<PhysicsObj>();
-
-            foreach (var obj in objs)
-            {
-                if (AddKnownObject(obj))
-                    newObjs.Add(obj);
-            }
-
-            return newObjs;
-        }
-
         public bool RemoveKnownObject(PhysicsObj obj, bool inversePlayer = true)
         {
             rwLock.EnterWriteLock();
@@ -582,6 +570,9 @@ namespace ACE.Server.Physics.Common
         public static float InitialClamp_Dist = 112.5f;
         public static float InitialClamp_DistSq = InitialClamp_Dist * InitialClamp_Dist;
 
+        private bool OutsideInitialClamp(PhysicsObj obj) =>
+            InitialClamp && PhysicsObj.Position.Distance2DSquared(obj.Position) > InitialClamp_DistSq;
+
         /// <summary>
         /// Adds an object to the list of visible objects
         /// only maintained for players
@@ -595,13 +586,8 @@ namespace ACE.Server.Physics.Common
                 if (VisibleObjects.ContainsKey(obj.ID))
                     return false;
 
-                if (InitialClamp && !KnownObjects.ContainsKey(obj.ID))
-                {
-                    var distSq = PhysicsObj.Position.Distance2DSquared(obj.Position);
-
-                    if (distSq > InitialClamp_DistSq)
-                        return false;
-                }
+                if (!KnownObjects.ContainsKey(obj.ID) && OutsideInitialClamp(obj))
+                    return false;
 
                 //Console.WriteLine($"{PhysicsObj.Name}.AddVisibleObject({obj.Name})");
                 (visibleObjects ??= new Dictionary<uint, PhysicsObj>()).TryAdd(obj.ID, obj);
@@ -617,26 +603,73 @@ namespace ACE.Server.Physics.Common
             }
         }
 
-        /// <summary>
-        /// Add a list of visible objects - maintains both known and visible objects
-        /// only maintained for players
-        /// </summary>
-        public List<PhysicsObj> AddVisibleObjects(ICollection<PhysicsObj> objs)
+        public VisibilityTransition TrackVisibleObject(PhysicsObj obj)
         {
             rwLock.EnterWriteLock();
             try
             {
-                var visibleAdded = new List<PhysicsObj>();
+                return TrackVisibleObjectLocked(obj, PhysicsTimer.CurrentTime);
+            }
+            finally
+            {
+                rwLock.ExitWriteLock();
+            }
+        }
 
+        // Called with the observer's write lock held for both directions of cell entry.
+        private VisibilityTransition TrackVisibleObjectLocked(PhysicsObj obj, double now)
+        {
+            if (VisibleObjects.TryGetValue(obj.ID, out var visible) && ReferenceEquals(visible, obj))
+                return VisibilityTransition.None;
+
+            if (KnownObjects.TryGetValue(obj.ID, out var known))
+            {
+                // PhysicsObj equality uses the GUID. A new instance cannot resume the old one.
+                if (!ReferenceEquals(known, obj))
+                    RemoveObject(known);
+                else if (DestructionQueue.TryGetValue(obj, out var deadline) && deadline <= now)
+                {
+                    // A moving subject can return before the observer's next expiration sweep.
+                    // Keep its reverse link if we are about to immediately readmit it.
+                    var outOfRange = OutsideInitialClamp(obj);
+                    RemoveObject(obj, inverse: outOfRange);
+                    if (outOfRange)
+                        return VisibilityTransition.None;
+                }
+            }
+
+            if (!AddVisibleObject(obj))
+                return VisibilityTransition.None;
+
+            DestructionQueue.Remove(obj);
+            return AddKnownObject(obj) ? VisibilityTransition.NewlyKnown : VisibilityTransition.Resumed;
+        }
+
+        public List<PhysicsObj> AddVisibleObjects(ICollection<PhysicsObj> objs) =>
+            AddVisibleObjects(objs, out _);
+
+        public List<PhysicsObj> AddVisibleObjects(ICollection<PhysicsObj> objs, out IReadOnlyList<PhysicsObj> resumed)
+        {
+            rwLock.EnterWriteLock();
+            try
+            {
+                var now = PhysicsTimer.CurrentTime;
+                var create = new List<PhysicsObj>();
+                List<PhysicsObj> returning = null;
                 foreach (var obj in objs)
                 {
-                    if (AddVisibleObject(obj))
-                        visibleAdded.Add(obj);
+                    switch (TrackVisibleObjectLocked(obj, now))
+                    {
+                        case VisibilityTransition.NewlyKnown:
+                            create.Add(obj);
+                            break;
+                        case VisibilityTransition.Resumed:
+                            (returning ??= new List<PhysicsObj>()).Add(obj);
+                            break;
+                    }
                 }
-
-                RemoveObjectsToBeDestroyed(objs);
-
-                return AddKnownObjects(visibleAdded);
+                resumed = returning == null ? Array.Empty<PhysicsObj>() : returning;
+                return create;
             }
             finally
             {
@@ -771,16 +804,6 @@ namespace ACE.Server.Physics.Common
             {
                 rwLock.ExitWriteLock();
             }
-        }
-
-        /// <summary>
-        /// Removes objects from the destruction queue when they re-enter visibility within 25s
-        /// this is only used for players
-        /// </summary>
-        private void RemoveObjectsToBeDestroyed(IEnumerable<PhysicsObj> objs)
-        {
-            foreach (var obj in objs)
-                RemoveObjectToBeDestroyed(obj);
         }
 
         /// <summary>
