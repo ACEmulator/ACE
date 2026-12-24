@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using ACE.Server.Network;
+using ACE.Server.Network.GameMessages;
 using ACE.Server.Network.Managers;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -30,13 +31,8 @@ namespace ACE.Server.Tests.Network
             return listener;
         }
 
-        [TestMethod]
-        public void RepeatedSendsFollowClientAndServerPortChanges()
+        private static Session CreateSession(Socket initial, Socket outbound, Socket first)
         {
-            using var initial = Bind();
-            using var outbound = Bind();
-            using var first = Bind();
-            using var second = Bind();
             var listeners = typeof(SocketManager).GetField("listeners", BindingFlags.NonPublic | BindingFlags.Static);
             var saved = listeners.GetValue(null);
             Session session;
@@ -49,7 +45,61 @@ namespace ACE.Server.Tests.Network
             {
                 listeners.SetValue(null, saved);
             }
+            return session;
+        }
 
+        private sealed class TestMessage : GameMessage
+        {
+            public TestMessage(GameMessageGroup group, int id) : base(GameMessageOpcode.Motion, group)
+            {
+                Writer.Write(id);
+            }
+        }
+
+        [TestMethod]
+        public void ThrottledGroupsStayPendingUntilTheirOwnSwap()
+        {
+            using var sender = Bind();
+            using var outbound = Bind();
+            using var receiver = Bind();
+            var network = CreateSession(sender, outbound, receiver).Network;
+            const BindingFlags fields = BindingFlags.NonPublic | BindingFlags.Instance;
+            typeof(NetworkSession).GetField("sendAck", fields).SetValue(network, false);
+            var nextSend = typeof(NetworkSession).GetField("nextSend", fields);
+            nextSend.SetValue(network, DateTime.MaxValue);
+            for (int i = 1; i < (int)GameMessageGroup.QueueMax; i++)
+                network.EnqueueSend(new TestMessage((GameMessageGroup)i, i));
+
+            network.Update();
+            Assert.AreEqual(0, receiver.Available);
+
+            var buffer = new byte[512];
+            for (int i = 1; i < (int)GameMessageGroup.QueueMax; i++)
+            {
+                nextSend.SetValue(network, DateTime.MinValue);
+                network.Update();
+                Assert.AreEqual(44, receiver.Receive(buffer));
+                Assert.AreEqual(i, (int)BitConverter.ToUInt16(buffer, 34));
+                Assert.AreEqual(i, BitConverter.ToInt32(buffer, 40));
+            }
+
+            // A group that has drained must wake again, including with a spare bundle.
+            nextSend.SetValue(network, DateTime.MinValue);
+            network.EnqueueSend(new TestMessage(GameMessageGroup.SmartboxQueue, 42));
+            network.Update();
+            Assert.AreEqual(44, receiver.Receive(buffer));
+            Assert.AreEqual(42, BitConverter.ToInt32(buffer, 40));
+            Assert.AreEqual(0, receiver.Available);
+        }
+
+        [TestMethod]
+        public void RepeatedSendsFollowClientAndServerPortChanges()
+        {
+            using var initial = Bind();
+            using var outbound = Bind();
+            using var first = Bind();
+            using var second = Bind();
+            var session = CreateSession(initial, outbound, first);
             var send = typeof(NetworkSession).GetMethod("SendPacketRaw", BindingFlags.NonPublic | BindingFlags.Instance)
                 .CreateDelegate<Action<ReadOnlySpan<byte>>>(session.Network);
             var packet = new ServerPacket();
