@@ -59,7 +59,10 @@ if (!obj.EnterWorld(new WorldPosition(cellId, new WorldFrame(point, Quaternion.I
 
 - `GetLandblock` loads a landblock with its buildings, the dat's objects and its scenery, and
   keeps it. A host that keeps the landblocks itself sets `LandblockSource`, makes them with
-  `CreateLandblock` and calls `PostInit` once the source can find them.
+  `CreateLandblock` and calls `PostInit` once the source can find them. When it drops one it calls
+  `Landblock.ReleaseShadowObjs` (`UnloadLandblock` does, for a landblock the world keeps) and
+  names the neighbours of the ones around it again. Otherwise the landblock stays in memory, and
+  the one that comes back adds its objects a second time.
 - The host's object behind a physics object is a subclass of `WeenieObject`. The library asks it
   what the object is and calls it when something happens. An object without one, such as scenery,
   has `WeenieObject.None`.
@@ -71,7 +74,7 @@ if (!obj.EnterWorld(new WorldPosition(cellId, new WorldFrame(point, Quaternion.I
   and cells. An object has none: the host keeps two threads from updating the same object, as
   ACE.Server's landblock groups do.
 - Tests: `ACE.Server.Tests/Physics/Library`. Most need the dat files, in the folder that the
-  environment variable `ACE_DAT_FILES` names: without it 142 of the project's 341 tests are
+  environment variable `ACE_DAT_FILES` names: without it 147 of the project's 346 tests are
   skipped. Those that compared a server's world with `ACE.Server/Physics` went with that code.
 
 ### Differences From Retail
@@ -225,8 +228,6 @@ obj.DestroyObject();
 
 - A world is a server's unless it is made with `PhysicsRole.Client`.
 - The host steps each object (`UpdateObject`): the library has no loop for a server.
-- When the host drops a landblock it calls `Landblock.ReleaseShadowObjs`, then `SetAdjacents` with
-  none. Otherwise the landblock stays in memory, and with it the neighbours dropped later.
 - Callbacks to override, by need:
   - what the object is: `IsCreature`, `IsMonster`, `IsCombatPet`, `IsStorage`, `IsCorpse`,
     `CreatureType`, `FoeType`, `Faction1Bits`, and `IsStale` for one that was freed;
@@ -455,9 +456,8 @@ if (other.AcceptMovement(movementTimestamp, serverControlTimestamp, autonomous))
   - calls `Landblock.AnimateStaticObjects()` once a frame, after `UpdateObjects`, for each
     landblock it draws.
 - A client that keeps the landblocks itself (`LandblockSource`) also sets `HeldLandblockSource`,
-  which answers from its table and never loads, and calls `Landblock.ReleaseShadowObjs` on a
-  landblock before it drops it. Without the first an object's box keeps to its own landblock;
-  without the second the objects of the two sides stay in each other's cells.
+  which answers from its table and never loads. Without it an object's box keeps to its own
+  landblock.
 
 ### Differences From Retail
 

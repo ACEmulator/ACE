@@ -1254,7 +1254,7 @@ namespace ACE.Server.Entity
 
             actionQueue.Clear();
 
-            // the physics landblock goes with this landblock: objects around it forget its cells, and its own leave the cells around it
+            // the physics landblock goes with this landblock: objects around it forget its cells, and its own leave the world
             PhysicsLandblock.ReleaseShadowObjs();
         }
 
