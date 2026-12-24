@@ -40,6 +40,9 @@ namespace ACE.Server.Network
         private readonly ConnectionListener connectionS2C; // This is the connection the server transmits on. In retail this would be port 9001 for GLS; For world servers, examples would be port 9003 / 9005 / 9007 / 9009.
 
         private readonly Object[] currentBundleLocks = new Object[(int)GameMessageGroup.QueueMax];
+        // Producers publish under the group lock. Only the consumer swapping
+        // out that bundle can clear the flag, under the same lock.
+        private readonly bool[] pendingMessages = new bool[(int)GameMessageGroup.QueueMax];
         private readonly NetworkBundle[] currentBundles = new NetworkBundle[(int)GameMessageGroup.QueueMax];
 
         /// <summary>
@@ -181,6 +184,7 @@ namespace ACE.Server.Network
                 if (packetLog.IsEnabled(LogLevel.Debug))
                     packetLog.LogDebug("[{LoggingIdentifier}] Enqueuing Message {Opcode}", session.LoggingIdentifier, message.Opcode);
                 bundle.Enqueue(message);
+                Volatile.Write(ref pendingMessages[group], true);
             }
         }
 
@@ -239,6 +243,10 @@ namespace ACE.Server.Network
 
                 var group = (GameMessageGroup)i;
 
+                // The header queue can have work without any game message.
+                if (group != GameMessageGroup.InvalidQueue && !Volatile.Read(ref pendingMessages[i]))
+                    continue;
+
                 var currentBundleLock = currentBundleLocks[i];
                 lock (currentBundleLock)
                 {
@@ -283,6 +291,7 @@ namespace ACE.Server.Network
                             bundleToSend = currentBundle;
                             currentBundles[i] = spareBundles[i] ?? new NetworkBundle();
                             spareBundles[i] = null;
+                            Volatile.Write(ref pendingMessages[i], false);
                         }
                     }
                 }
