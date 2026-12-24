@@ -1254,8 +1254,18 @@ namespace ACE.Server.Entity
 
             actionQueue.Clear();
 
-            // the physics landblock goes with this landblock: objects around it forget its cells
+            // the physics landblock goes with this landblock: objects around it forget its cells, and its own leave the cells around it
             PhysicsLandblock.ReleaseShadowObjs();
+        }
+
+        /// <summary>
+        /// Drops the references to the neighbours, once this landblock is no longer in the LandblockManager.<para />
+        /// Otherwise, anything that still holds one unloaded landblock also holds its neighbours, and after they unload, their neighbours, and so on.
+        /// </summary>
+        public void ClearAdjacents()
+        {
+            Adjacents.Clear();
+            PhysicsLandblock.SetAdjacents([]);
         }
 
         public void DestroyAllNonPlayerObjects()

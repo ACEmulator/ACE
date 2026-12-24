@@ -905,9 +905,10 @@ namespace ACE.Physics.Common
         }
 
         /// <summary>
-        /// Makes the objects that reach into this landblock's cells forget those cells. Used when the landblock is unloaded.<para />
-        /// In a client's world the landblock's own static objects leave their cells too, those of the landblocks around included:
-        /// there they would stay behind, and the landblock that comes back would add them a second time (retail: CLandBlock::release_objs).
+        /// Makes the objects that reach into this landblock's cells forget those cells, and takes the landblock's own static objects
+        /// out of theirs, those of the landblocks around included. Used when the landblock is unloaded.<para />
+        /// The static objects would stay behind there and hold this landblock, and the landblock that comes back would add them
+        /// a second time (retail: CLandBlock::release_objs).
         /// </summary>
         public void ReleaseShadowObjs()
         {
@@ -916,9 +917,6 @@ namespace ACE.Physics.Common
 
             foreach (var cell in envCells.Values)
                 cell.ReleaseShadowObjs();
-
-            if (World.IsServer)
-                return;
 
             RemoveShadowsFromCells(StaticObjects);
             RemoveShadowsFromCells(Scenery);

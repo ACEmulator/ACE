@@ -189,6 +189,31 @@ namespace ACE.Server.Tests.Physics.Library
         }
 
         [TestMethod]
+        public void InAServersWorldTooALandblockThatIsDroppedTakesItsObjectsOutOfTheCellsAround()
+        {
+            // a cylinder of a static object crosses this border: that enters the cells on the other side in both roles
+            const uint reaching = 0x8E51FFFF;
+            const uint reached = 0x8D51FFFF;
+
+            var host = new Host(PhysicsRole.Server, false);
+            var neighbour = host.Get(reached);
+
+            host.Get(reaching);
+
+            var before = EntriesFrom(reaching, neighbour);
+
+            Assert.IsGreaterThan(0, before);
+
+            host.Drop(reaching);
+
+            Assert.AreEqual(0, EntriesFrom(reaching, neighbour), "an object of the landblock that is gone is still in a cell");
+
+            host.Get(reaching);
+
+            Assert.AreEqual(before, EntriesFrom(reaching, neighbour), "the landblock that came back entered its objects a second time");
+        }
+
+        [TestMethod]
         public void ALandblockThatIsDroppedIsNotHeldOnTo()
         {
             var overhang = First();

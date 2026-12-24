@@ -98,7 +98,9 @@ namespace ACE.Physics.Common
         /// <summary>
         /// Gives the landblock of an id that the world does not hold. Set by a host that keeps the landblocks itself:
         /// it makes them with <see cref="CreateLandblock"/> and answers from its own table.
-        /// Left unset, the world loads and keeps the landblocks that are asked for.
+        /// Left unset, the world loads and keeps the landblocks that are asked for.<para />
+        /// When such a host drops a landblock, it calls <see cref="Landblock.ReleaseShadowObjs"/> and then <see cref="Landblock.SetAdjacents"/>
+        /// with none: otherwise the landblock stays in memory, and with it the neighbours that are dropped later.
         /// </summary>
         public Func<uint, Landblock> LandblockSource { get; set; }
 
