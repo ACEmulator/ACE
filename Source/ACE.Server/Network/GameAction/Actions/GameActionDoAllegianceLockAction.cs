@@ -1,13 +1,15 @@
 using ACE.Entity.Enum;
 
+using DoAllegianceLockActionMessage = ACE.Networking.Common.Messages.GameActions.GameActionDoAllegianceLockAction;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionDoAllegianceLockAction
     {
         [GameAction(GameActionType.DoAllegianceLockAction)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in DoAllegianceLockActionMessage message)
         {
-            var action = (AllegianceLockAction)message.Payload.ReadUInt32();
+            var action = message.Action;
 
             session.Player.HandleActionDoAllegianceLockAction(action);
         }

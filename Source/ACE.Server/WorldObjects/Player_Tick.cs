@@ -17,8 +17,7 @@ using ACE.Server.Network.Enum;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Sequence;
 using ACE.Server.Network.Structure;
-using ACE.Server.Physics;
-using ACE.Server.Physics.Common;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {
@@ -187,7 +186,7 @@ namespace ACE.Server.WorldObjects
                 RecordCast.OnMoveToState(moveToState);
 
             if (!PhysicsObj.IsMovingOrAnimating)
-                PhysicsObj.UpdateTime = PhysicsTimer.CurrentTime;
+                PhysicsObj.UpdateTime = PhysicsManager.CurrentTime;
 
             if (!PropertyManager.GetBool("client_movement_formula").Item || moveToState.StandingLongJump)
                 OnMoveToState_ServerMethod(moveToState);
@@ -201,13 +200,13 @@ namespace ACE.Server.WorldObjects
         public void OnMoveToState_ClientMethod(MoveToState moveToState)
         {
             var rawState = moveToState.RawMotionState;
-            var prevState = LastMoveToState?.RawMotionState ?? RawMotionState.None;
+            var prevState = LastMoveToState?.RawMotionState ?? Network.Structure.RawMotionState.None;
 
-            var mvp = new Physics.Animation.MovementParameters();
+            var mvp = new MovementParameters();
             mvp.HoldKeyToApply = rawState.CurrentHoldKey;
 
             if (!PhysicsObj.IsMovingOrAnimating)
-                PhysicsObj.UpdateTime = PhysicsTimer.CurrentTime;
+                PhysicsObj.UpdateTime = PhysicsManager.CurrentTime;
 
             // ForwardCommand
             if (rawState.ForwardCommand != MotionCommand.Invalid)
@@ -273,7 +272,7 @@ namespace ACE.Server.WorldObjects
 
         public void OnMoveToState_ServerMethod(MoveToState moveToState)
         {
-            var minterp = PhysicsObj.get_minterp();
+            var minterp = PhysicsObj.GetMotionInterp();
             minterp.RawState.SetState(moveToState.RawMotionState);
 
             if (moveToState.StandingLongJump)
@@ -282,11 +281,11 @@ namespace ACE.Server.WorldObjects
                 minterp.RawState.SideStepCommand = 0;
             }
 
-            var allowJump = minterp.motion_allows_jump(minterp.InterpretedState.ForwardCommand) == WeenieError.None;
+            var allowJump = minterp.MotionAllowsJump(minterp.InterpretedState.ForwardCommand) == WeenieError.None;
 
-            //PhysicsObj.cancel_moveto();
+            //PhysicsObj.CancelMoveTo();
 
-            minterp.apply_raw_movement(true, allowJump);
+            minterp.ApplyRawMovement(true, allowJump);
         }
 
         public bool InUpdate;
@@ -334,12 +333,12 @@ namespace ACE.Server.WorldObjects
         public void UpdatePlayerPhysics()
         {
             if (DebugPlayerMoveToStatePhysics)
-                Console.WriteLine($"{Name}.UpdatePlayerPhysics({PhysicsObj.PartArray.Sequence.CurrAnim.Value.Anim.ID:X8})");
+                Console.WriteLine($"{Name}.UpdatePlayerPhysics({PhysicsObj.PartArray.Sequence.CurrAnim.Value.Anim.Id:X8})");
 
             //Console.WriteLine($"{PhysicsObj.Position.Frame.Origin}");
-            //Console.WriteLine($"{PhysicsObj.Position.Frame.get_heading()}");
+            //Console.WriteLine($"{PhysicsObj.Position.Frame.GetHeading()}");
 
-            PhysicsObj.update_object();
+            PhysicsObj.UpdateObject();
 
             // sync ace position?
             Location.Rotation = PhysicsObj.Position.Frame.Orientation;
@@ -438,7 +437,7 @@ namespace ACE.Server.WorldObjects
 
                     if (distSq > PhysicsGlobals.EpsilonSq)
                     {
-                        /*var p = new Physics.Common.Position(newPosition);
+                        /*var p = newPosition.PhysPosition();
                         var dist = PhysicsObj.Position.Distance(p);
                         Console.WriteLine($"Dist: {dist}");*/
 
@@ -447,41 +446,33 @@ namespace ACE.Server.WorldObjects
 
                         if (!Teleporting)
                         {
-                            var blockDist = PhysicsObj.GetBlockDist(Location.Cell, newPosition.Cell);
-
-                            // verify movement
-                            if (distSq > MaxSpeedSq && blockDist > 1)
-                            {
-                                //Session.Network.EnqueueSend(new GameMessageSystemChat("Movement error", ChatMessageType.Broadcast));
-                                log.LogWarning("MOVEMENT SPEED: {Name} trying to move from {Location} to {NewPosition}, speed: {Sqrt}", Name, Location, newPosition, Math.Sqrt(distSq));
-                                return false;
-                            }
+                            var blockDist = LandDefs.GetBlockDist(Location.Cell, newPosition.Cell);
 
                             // verify z-pos
                             if (blockDist == 0 && LastGroundPos != null && newPosition.PositionZ - LastGroundPos.PositionZ > 10 && DateTime.UtcNow - LastJumpTime > TimeSpan.FromSeconds(1) && GetCreatureSkill(Skill.Jump).Current < 1000)
                                 verifyContact = true;
                         }
 
-                        var curCell = LScape.get_landcell(newPosition.Cell);
+                        var curCell = PhysicsManager.World.GetLandCell(newPosition.Cell);
                         if (curCell != null)
                         {
                             //if (PhysicsObj.CurCell == null || curCell.ID != PhysicsObj.CurCell.ID)
                                 //PhysicsObj.change_cell_server(curCell);
 
-                            PhysicsObj.set_request_pos(newPosition.Pos, newPosition.Rotation, curCell, Location.LandblockId.Raw);
+                            PhysicsObj.SetRequestPos(newPosition.Pos, newPosition.Rotation, curCell, Location.LandblockId.Raw);
                             if (FastTick)
-                                success = PhysicsObj.update_object_server_new();
+                                success = PhysicsObj.UpdateObjectServerNew();
                             else
-                                success = PhysicsObj.update_object_server();
+                                success = PhysicsObj.UpdateObjectServer();
 
-                            if (PhysicsObj.CurCell == null && curCell.ID >> 16 != 0x18A)
+                            if (PhysicsObj.CurCell == null && curCell.Id >> 16 != 0x18A)
                             {
                                 PhysicsObj.CurCell = curCell;
                             }
 
                             if (verifyContact && IsJumping)
                             {
-                                var blockDist = PhysicsObj.GetBlockDist(newPosition.Cell, LastGroundPos.Cell);
+                                var blockDist = LandDefs.GetBlockDist(newPosition.Cell, LastGroundPos.Cell);
 
                                 if (blockDist <= 1)
                                 {
@@ -549,6 +540,18 @@ namespace ACE.Server.WorldObjects
 
             if (!Teleporting && Location.Landblock != newPosition.Cell >> 16)
             {
+                // Before anything loads the landblock: no move from one update to the next crosses a whole landblock, whatever the distance comes to
+                if (LandDefs.GetBlockDist(Location.Cell, newPosition.Cell) > 1)
+                {
+                    //Session.Network.EnqueueSend(new GameMessageSystemChat("Movement error", ChatMessageType.Broadcast));
+                    var distSq = Location.SquaredDistanceTo(newPosition);
+
+                    if (distSq > MaxSpeedSq)
+                        log.LogWarning("MOVEMENT SPEED: {Name} trying to move from {Location} to {NewPosition}, speed: {Sqrt}", Name, Location, newPosition, Math.Sqrt(distSq));
+
+                    return false;
+                }
+
                 if ((Location.Cell & 0xFFFF) >= 0x100 && (newPosition.Cell & 0xFFFF) >= 0x100)
                 {
                     if (!buggedCells.Contains(Location.Cell) || !buggedCells.Contains(newPosition.Cell))
@@ -557,7 +560,7 @@ namespace ACE.Server.WorldObjects
 
                 if (CurrentLandblock.IsDungeon)
                 {
-                    var destBlock = LScape.get_landblock(newPosition.Cell);
+                    var destBlock = PhysicsManager.World.GetLandblock(newPosition.Cell);
                     if (destBlock != null && destBlock.IsDungeon)
                         return false;
                 }
@@ -574,7 +577,7 @@ namespace ACE.Server.WorldObjects
                 return false;
             }
 
-            var blockcell = PhysicsObj.Position.ObjCellID;
+            var blockcell = PhysicsObj.Position.Cell;
             var pos = PhysicsObj.Position.Frame.Origin;
             var rotate = PhysicsObj.Position.Frame.Orientation;
 

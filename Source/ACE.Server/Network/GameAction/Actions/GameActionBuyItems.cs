@@ -2,36 +2,28 @@ using System.Collections.Generic;
 
 using ACE.Server.Entity;
 
+using BuyMessage = ACE.Networking.Common.Messages.GameActions.GameActionBuy;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionBuyItems
     {
         [GameAction(GameActionType.Buy)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in BuyMessage message)
         {
-            var vendorGuid = message.Payload.ReadUInt32();
-            var numItems = message.Payload.ReadUInt32();
+            var items = new List<ItemProfile>(message.Items.Count);
 
-            var items = new List<ItemProfile>();
-
-            for (var i = 0; i < numItems; i++)
+            for (var i = 0; i < message.Items.Count; i++)
             {
                 // verify amount > 0 here?
-
-                var amount = message.Payload.ReadInt32();
-                //amount &= 0xFFFFFF;
-
-                var objectID = message.Payload.ReadUInt32();
-
-                items.Add(new ItemProfile(amount, objectID));
+                items.Add(new ItemProfile(message.Items[i].Amount, message.Items[i].ObjectId));
             }
 
             // currency id is set to 0 by default
             // if non-zero, use as alternate currency wcid
+            //var altCurrencyWcid = message.AlternateCurrencyId;
 
-            //var altCurrencyWcid = message.Payload.ReadUInt32();
-
-            session.Player.HandleActionBuyItem(vendorGuid, items);
+            session.Player.HandleActionBuyItem(message.VendorId, items);
         }
     }
 }

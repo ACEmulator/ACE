@@ -331,7 +331,7 @@ namespace ACE.Server.Command.Handlers
             // Boot the player
             var bootText = $"Booting {whatToBoot} {whomToBoot}.{(specifiedReason != null ? $" Reason: {specifiedReason}" : "")}";
             CommandHandlerHelper.WriteOutputInfo(session, bootText, ChatMessageType.Broadcast);
-            sessionToBoot.Terminate(SessionTerminationReason.AccountBooted, new GameMessageBootAccount($"{(specifiedReason != null ? $" - {specifiedReason}" : null)}"), null, specifiedReason);
+            sessionToBoot.Terminate(SessionTerminationReason.AccountBooted, new GameMessageBootAccount($"{(specifiedReason != null ? $" - {specifiedReason}" : null)}"), specifiedReason);
             //CommandHandlerHelper.WriteOutputInfo(session, $"...Result: Success!", ChatMessageType.Broadcast);
 
             PlayerManager.BroadcastToAuditChannel(session?.Player, bootText);

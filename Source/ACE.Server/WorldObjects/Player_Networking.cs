@@ -345,7 +345,7 @@ namespace ACE.Server.WorldObjects
                 }
                 else
                 {
-                    var animLength = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, soulEmote, state.Commands[0].Speed);
+                    var animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, soulEmote, state.Commands[0].Speed);
 
                     LastSoulEmote = soulEmote;
                     LastSoulEmoteEndTime = DateTime.UtcNow + TimeSpan.FromSeconds(animLength);

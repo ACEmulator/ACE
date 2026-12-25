@@ -1,14 +1,16 @@
 using ACE.Entity.Enum.Properties;
 
+using RaiseAttributeMessage = ACE.Networking.Common.Messages.GameActions.GameActionRaiseAttribute;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionRaiseAttribute
     {
         [GameAction(GameActionType.RaiseAttribute)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in RaiseAttributeMessage message)
         {
-            var attribute = (PropertyAttribute)message.Payload.ReadUInt32();
-            var xpSpent = message.Payload.ReadUInt32();
+            var attribute = message.Attribute;
+            var xpSpent = message.Experience;
 
             session.Player.HandleActionRaiseAttribute(attribute, xpSpent);
         }

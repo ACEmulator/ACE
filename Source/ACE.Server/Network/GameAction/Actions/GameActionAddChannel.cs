@@ -1,13 +1,15 @@
 using ACE.Entity.Enum;
 
+using AddChannelMessage = ACE.Networking.Common.Messages.GameActions.GameActionAddChannel;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionAddChannel
     {
         [GameAction(GameActionType.AddChannel)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in AddChannelMessage message)
         {
-            var chatChannelID = (Channel)message.Payload.ReadUInt32();
+            var chatChannelID = message.Channel;
 
             if (session.AccessLevel == AccessLevel.Player && !session.Player.IsAdvocate)
                 return;

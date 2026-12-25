@@ -12,7 +12,8 @@ using ACE.Server.Entity.Actions;
 using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Structure;
-using ACE.Server.Physics.Animation;
+using ACE.Physics.Common;
+using ACE.Server.Managers;
 
 namespace ACE.Server.WorldObjects
 {
@@ -110,7 +111,7 @@ namespace ACE.Server.WorldObjects
         /// </summary>
         public float HandleSwitchToPeaceMode()
         {
-            var animLength = MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.Ready, MotionCommand.NonCombat);
+            var animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.Ready, MotionCommand.NonCombat);
 
             var motion = new Motion(MotionStance.NonCombat);
             ExecuteMotionPersist(motion);
@@ -142,11 +143,11 @@ namespace ACE.Server.WorldObjects
             // this is now handled as a proper 2-step process in HandleActionChangeCombatMode / NextUseTime
 
             // FIXME: just call generic method to switch to HandCombat first
-            peace1 = MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.Ready, MotionCommand.NonCombat);
+            peace1 = PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.Ready, MotionCommand.NonCombat);
             /*if (CurrentMotionState.Stance != MotionStance.HandCombat && combatStance != MotionStance.HandCombat)
             {
-                unarmed = MotionTable.GetAnimationLength(MotionTableId, MotionStance.NonCombat, MotionCommand.Ready, MotionCommand.HandCombat);
-                peace2 = MotionTable.GetAnimationLength(MotionTableId, MotionStance.HandCombat, MotionCommand.Ready, MotionCommand.NonCombat);
+                unarmed = PhysicsManager.Data.GetAnimationLength(MotionTableId, MotionStance.NonCombat, MotionCommand.Ready, MotionCommand.HandCombat);
+                peace2 = PhysicsManager.Data.GetAnimationLength(MotionTableId, MotionStance.HandCombat, MotionCommand.Ready, MotionCommand.NonCombat);
             }*/
 
             SetStance(MotionStance.NonCombat, false);
@@ -166,7 +167,7 @@ namespace ACE.Server.WorldObjects
             var combatStance = forceHandCombat ? MotionStance.HandCombat : GetCombatStance();
 
             var animLength = SwitchCombatStyles();
-            animLength += MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.Ready, (MotionCommand)combatStance);
+            animLength += PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.Ready, (MotionCommand)combatStance);
 
             var motion = new Motion(combatStance);
             ExecuteMotionPersist(motion);
@@ -191,7 +192,7 @@ namespace ACE.Server.WorldObjects
             if (wand == null) return 0.0f;
 
             var animLength = SwitchCombatStyles();
-            animLength += MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.Ready, MotionCommand.Magic);
+            animLength += PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.Ready, MotionCommand.Magic);
 
             var motion = new Motion(MotionStance.Magic);
             ExecuteMotionPersist(motion);

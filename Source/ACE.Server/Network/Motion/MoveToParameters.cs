@@ -1,4 +1,3 @@
-using System.IO;
 using ACE.Entity.Enum;
 
 namespace ACE.Server.Network.Structure
@@ -51,20 +50,6 @@ namespace ACE.Server.Network.Structure
             WalkRunThreshold = 15.0f;
             DesiredHeading = 0.0f;
             DistanceToObject = 0.6f;
-        }
-    }
-
-    public static class MoveToParametersExtensions
-    {
-        public static void Write(this BinaryWriter writer, MoveToParameters mvp)
-        {
-            writer.Write((uint)mvp.MovementParameters);
-            writer.Write(mvp.DistanceToObject);
-            writer.Write(mvp.MinDistance);
-            writer.Write(mvp.FailDistance);
-            writer.Write(mvp.Speed);
-            writer.Write(mvp.WalkRunThreshold);
-            writer.Write(mvp.DesiredHeading);
         }
     }
 }

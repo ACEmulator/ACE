@@ -1,13 +1,15 @@
 using ACE.Common.Extensions;
 
+using SetAllegianceApprovedVassalMessage = ACE.Networking.Common.Messages.GameActions.GameActionSetAllegianceApprovedVassal;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionSetAllegianceApprovedVassal
     {
         [GameAction(GameActionType.SetAllegianceApprovedVassal)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in SetAllegianceApprovedVassalMessage message)
         {
-            var playerName = message.Payload.ReadString16L();       // the approved vassal
+            var playerName = message.PlayerName;       // the approved vassal
 
             session.Player.HandleActionSetAllegianceApprovedVassal(playerName);
         }

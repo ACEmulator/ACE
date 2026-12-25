@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
+
+using ACE.Networking.Common.Messages.Structures;
 
 namespace ACE.Server.Network.Structure
 {
@@ -10,6 +11,12 @@ namespace ACE.Server.Network.Structure
         public List<int> Ints = new();
 
         public CMostlyConsecutiveIntSet() { }
+
+        public CMostlyConsecutiveIntSet(in DatIterationList list)
+        {
+            Iterations = list.Count;
+            Ints.AddRange(list.Set);
+        }
 
         public override string ToString()
         {
@@ -22,32 +29,6 @@ namespace ACE.Server.Network.Structure
                 str += $"  |   {i}" + Environment.NewLine;
 
             return str;
-        }
-    }
-
-    public static class CMostlyConsecutiveIntSetExtensions
-    {
-        public static CMostlyConsecutiveIntSet ReadCMostlyConsecutiveIntSet(this BinaryReader reader)
-        {
-            var newObj = new CMostlyConsecutiveIntSet();
-            newObj.Iterations = reader.ReadInt32();
-            var iterations = 0;
-            while (iterations != newObj.Iterations)
-            {
-                var x = reader.ReadInt32();
-                if (x < 0)
-                {
-                    var xAbs = Math.Abs(x);
-                    iterations += xAbs - 1;
-                }
-                else
-                {
-                    iterations++;
-                }
-
-                newObj.Ints.Add(x);
-            }
-            return newObj;
         }
     }
 }

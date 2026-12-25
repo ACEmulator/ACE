@@ -1,3 +1,5 @@
+using ChessMovePassMessage = ACE.Networking.Common.Messages.GameActions.GameActionChessMovePass;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -6,7 +8,7 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionChessMovePass
     {
         [GameAction(GameActionType.ChessMovePass)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in ChessMovePassMessage message)
         {
             session.Player.HandleActionChessMovePass();
         }

@@ -459,7 +459,7 @@ namespace ACE.Server.WorldObjects
                 if (knownTradeObj.Value.Contains(itemGuid))
                 {
                     var playerGuid = knownTradeObj.Key;
-                    var player = ObjMaint.GetKnownObject(playerGuid.Full)?.WeenieObj?.WorldObject as Player;
+                    var player = ObjMaint.GetKnownObject(playerGuid.Full)?.GetWorldObject() as Player;
                     if (player != null && player.Location != null && Location.DistanceTo(player.Location) <= LocalBroadcastRange)
                         return player;
                     else

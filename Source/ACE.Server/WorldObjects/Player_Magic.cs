@@ -13,7 +13,7 @@ using ACE.Server.Entity.Actions;
 using ACE.Server.Managers;
 using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Physics;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {
@@ -145,7 +145,7 @@ namespace ACE.Server.WorldObjects
             MagicState.OnCastStart();
             MagicState.SetWindupParams(targetGuid, spellId, casterItem);
 
-            StartPos = new Physics.Common.Position(PhysicsObj.Position);
+            StartPos = PhysicsObj.Position;
 
             if (RecordCast.Enabled)
                 RecordCast.OnCastTargetedSpell(new Spell(spellId), target);
@@ -327,7 +327,7 @@ namespace ACE.Server.WorldObjects
 
             MagicState.OnCastStart();
 
-            StartPos = new Physics.Common.Position(PhysicsObj.Position);
+            StartPos = PhysicsObj.Position;
 
             if (!CreatePlayerSpell(spellId))
                 MagicState.OnCastDone();
@@ -628,7 +628,7 @@ namespace ACE.Server.WorldObjects
                 {
                     castChain.AddAction(this, () =>
                     {
-                        var animLength = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, windupGesture, CastSpeed);
+                        var animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, windupGesture, CastSpeed);
                         RecordCast.Log($"Windup Gesture: {windupGesture}, Windup Time: {animLength}");
                     });
                 }
@@ -662,7 +662,7 @@ namespace ACE.Server.WorldObjects
             {
                 castChain.AddAction(this, () =>
                 {
-                    var animLength = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MagicState.CastGesture, CastSpeed);
+                    var animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MagicState.CastGesture, CastSpeed);
                     RecordCast.Log($"Cast Gesture: {MagicState.CastGesture}, Cast Time: {animLength}");
                 });
             }
@@ -832,7 +832,7 @@ namespace ACE.Server.WorldObjects
             }
         }
 
-        public Physics.Common.Position StartPos { get; set; }
+        public WorldPosition StartPos { get; set; }
 
         public void DoCastSpell_Inner(Spell spell, WorldObject casterItem, uint manaUsed, WorldObject target, CastingPreCheckStatus castingPreCheckStatus, bool finishCast = true)
         {
@@ -841,7 +841,7 @@ namespace ACE.Server.WorldObjects
 
             if (MagicState.CastMeter)
             {
-                var gestureTime = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MagicState.CastGesture, CastSpeed);
+                var gestureTime = PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MagicState.CastGesture, CastSpeed);
                 var castTime = DateTime.UtcNow - MagicState.CastGestureStartTime;
                 var efficiency = 1.0f - (float)castTime.TotalSeconds / gestureTime;
                 var msg = $"Cast efficiency: {efficiency * 100}%";
@@ -1035,7 +1035,7 @@ namespace ACE.Server.WorldObjects
             DoSpellWords(spell, isWeaponSpell);
 
             var spellChain = new ActionChain();
-            //StartPos = new Physics.Common.Position(PhysicsObj.Position);
+            //StartPos = PhysicsObj.Position;
 
             // do wind-up gestures: fastcast has no windup (creature enchantments)
             DoWindupGestures(spell, isWeaponSpell, spellChain);
@@ -1161,7 +1161,7 @@ namespace ACE.Server.WorldObjects
 
             var spellChain = new ActionChain();
 
-            //StartPos = new Physics.Common.Position(PhysicsObj.Position);
+            //StartPos = PhysicsObj.Position;
 
             // do wind-up gestures: fastcast has no windup (creature enchantments)
             DoWindupGestures(spell, false, spellChain);

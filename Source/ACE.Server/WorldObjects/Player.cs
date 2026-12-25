@@ -23,9 +23,7 @@ using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Sequence;
 using ACE.Server.Network.Structure;
-using ACE.Server.Physics;
-using ACE.Server.Physics.Animation;
-using ACE.Server.Physics.Common;
+using ACE.Physics.Common;
 using ACE.Server.WorldObjects.Managers;
 
 using Character = ACE.Database.Models.Shard.Character;
@@ -596,7 +594,7 @@ namespace ACE.Server.WorldObjects
                     var motionCommand = MotionCommand.LogOut;
                     var motion = new Motion(this, motionCommand);
                     var stanceNonCombat = MotionStance.NonCombat;
-                    var animLength = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, stanceNonCombat, motionCommand);
+                    var animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, stanceNonCombat, motionCommand);
 
                     var logoutChain = new ActionChain();
 
@@ -689,15 +687,6 @@ namespace ACE.Server.WorldObjects
 
             Session.Network.EnqueueSend(new GameMessageSystemChat($"Bypass Housing Barriers now set to: {IgnoreHouseBarriers}", ChatMessageType.Broadcast));
         }
-
-        public void SendAutonomousPosition()
-        {
-            // Session.Network.EnqueueSend(new GameMessageAutonomousPosition(this));
-        }
-
-
-
-        
 
         /// <summary>
         ///  Sends object description if the client requests it
@@ -915,14 +904,14 @@ namespace ACE.Server.WorldObjects
             if (FastTick)
             {
                 if (!PhysicsObj.IsMovingOrAnimating)
-                    //PhysicsObj.UpdateTime = PhysicsTimer.CurrentTime - Physics.PhysicsGlobals.MinQuantum;
-                    PhysicsObj.UpdateTime = PhysicsTimer.CurrentTime;
+                    //PhysicsObj.UpdateTime = PhysicsManager.CurrentTime - PhysicsGlobals.MinQuantum;
+                    PhysicsObj.UpdateTime = PhysicsManager.CurrentTime;
 
                 // perform jump in physics engine
                 PhysicsObj.TransientState &= ~(TransientStateFlags.Contact | TransientStateFlags.WaterContact);
-                PhysicsObj.calc_acceleration();
-                PhysicsObj.set_on_walkable(false);
-                PhysicsObj.set_local_velocity(jump.Velocity, false);
+                PhysicsObj.CalcAcceleration();
+                PhysicsObj.SetOnWalkable(false);
+                PhysicsObj.SetLocalVelocity(jump.Velocity, false);
                 PhysicsObj.RemoveLinkAnimations();      // matches MotionInterp.LeaveGround more closely
                 PhysicsObj.MovementManager.MotionInterpreter.PendingMotions.Clear();        //hack
                 PhysicsObj.IsAnimating = false;
@@ -937,17 +926,17 @@ namespace ACE.Server.WorldObjects
             }
             else
             {
-                PhysicsObj.UpdateTime = PhysicsTimer.CurrentTime;
+                PhysicsObj.UpdateTime = PhysicsManager.CurrentTime;
 
                 // set jump velocity
                 //var glob_velocity = Vector3.Transform(jump.Velocity, Location.Rotation);
-                //PhysicsObj.set_velocity(glob_velocity, true);
+                //PhysicsObj.SetVelocity(glob_velocity, true);
 
                 // perform jump in physics engine
                 PhysicsObj.TransientState &= ~(TransientStateFlags.Contact | TransientStateFlags.WaterContact);
-                PhysicsObj.calc_acceleration();
-                PhysicsObj.set_on_walkable(false);
-                PhysicsObj.set_local_velocity(jump.Velocity, false);
+                PhysicsObj.CalcAcceleration();
+                PhysicsObj.SetOnWalkable(false);
+                PhysicsObj.SetLocalVelocity(jump.Velocity, false);
                 PhysicsObj.RemoveLinkAnimations();      // matches MotionInterp.LeaveGround more closely
                 PhysicsObj.MovementManager.MotionInterpreter.PendingMotions.Clear();        //hack
                 PhysicsObj.IsAnimating = false;
@@ -958,7 +947,6 @@ namespace ACE.Server.WorldObjects
             // this hack fixes that...
             var movementData = new MovementData(this);
             movementData.IsAutonomous = true;
-            movementData.MovementType = MovementType.Invalid;
             movementData.Invalid = new MovementInvalid(movementData);
             EnqueueBroadcast(new GameMessageUpdateMotion(this, movementData));
 
@@ -988,7 +976,7 @@ namespace ACE.Server.WorldObjects
         {
             //Console.WriteLine($"{Name}.HandleRunRateUpdates()");
 
-            if (CurrentMovementData.MovementType != MovementType.Invalid || CurrentMovementData.Invalid == null)
+            if (CurrentMovementData.Invalid == null)
                 return false;
 
             var prevState = CurrentMovementData.Invalid.State;
@@ -1068,13 +1056,13 @@ namespace ACE.Server.WorldObjects
             // send CO network messages for admin objects
             if (Adminvision && oldState != Adminvision)
             {
-                var adminObjs = PhysicsObj.ObjMaint.GetKnownObjectsValuesWhere(o => o.WeenieObj.WorldObject != null && o.WeenieObj.WorldObject.Visibility);
-                PhysicsObj.enqueue_objs(adminObjs);
+                var adminObjs = PhysicsObj.ObjMaint.GetKnownObjectsValuesWhere(o => o.GetWorldObject() != null && o.GetWorldObject().Visibility);
+                PhysicsObj.WeenieObj.OnObjectsVisible(adminObjs);
 
-                var nodrawObjs = PhysicsObj.ObjMaint.GetKnownObjectsValuesWhere(o => o.WeenieObj.WorldObject != null && ((o.WeenieObj.WorldObject.NoDraw ?? false) || o.WeenieObj.WorldObject.UiHidden));
+                var nodrawObjs = PhysicsObj.ObjMaint.GetKnownObjectsValuesWhere(o => o.GetWorldObject() != null && ((o.GetWorldObject().NoDraw ?? false) || o.GetWorldObject().UiHidden));
 
                 foreach (var wo in nodrawObjs)
-                    Session.Network.EnqueueSend(new GameMessageUpdateObject(wo.WeenieObj.WorldObject, Adminvision, Adminvision ? true : false));
+                    Session.Network.EnqueueSend(new GameMessageUpdateObject(wo.GetWorldObject(), Adminvision, Adminvision ? true : false));
 
                 // sending DO network messages for /adminvision off here doesn't work in client unfortunately?
             }
@@ -1144,7 +1132,7 @@ namespace ACE.Server.WorldObjects
                         // check for collisions
                         PlayerKillerStatus = PlayerKillerStatus.PKLite;
 
-                        var colliding = PhysicsObj.ethereal_check_for_collisions();
+                        var colliding = PhysicsObj.EtherealCheckForCollisions();
 
                         if (colliding)
                         {

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 
 using Microsoft.Extensions.Logging;
@@ -246,29 +245,6 @@ namespace ACE.Server.WorldObjects.Managers
 
             if (contract != null)
                 Player.Session.Network.EnqueueSend(new GameEventSendClientContractTracker(Player.Session, contract));
-        }
-    }
-
-    public static class ContractManagerExtensions
-    {
-        private static readonly HashComparer hashComparer = new HashComparer(32);   // static table size from retail pcaps
-
-        public static void Write(this BinaryWriter writer, ContractManager contractManager)
-        {
-            writer.Write(contractManager.ContractTrackerTable);
-        }
-
-        public static void Write(this BinaryWriter writer, Dictionary<uint, ContractTracker> contractTable)
-        {
-            PackableHashTable.WriteHeader(writer, contractTable.Count, hashComparer.NumBuckets);
-
-            var contractTrackers = new SortedDictionary<uint, ContractTracker>(contractTable, hashComparer);
-
-            foreach (var contractTracker in contractTrackers)
-            {
-                writer.Write(contractTracker.Key);
-                writer.Write(contractTracker.Value);
-            }
         }
     }
 }

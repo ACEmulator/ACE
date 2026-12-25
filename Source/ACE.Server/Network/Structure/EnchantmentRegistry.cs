@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 
 using ACE.Common.Extensions;
@@ -74,24 +73,6 @@ namespace ACE.Server.Network.Structure
             EnchantmentMask = 0;
             foreach (var kvp in Enchantments.Where(e => e.Value.Count > 0))
                 EnchantmentMask |= kvp.Key;
-        }
-    }
-
-    public static class EnchantmentRegistryExtensions
-    {
-        public static void Write(this BinaryWriter writer, EnchantmentRegistry registry)
-        {
-            var enchantmentMask = registry.EnchantmentMask;
-
-            writer.Write((uint)enchantmentMask);
-            if (enchantmentMask.HasFlag(EnchantmentMask.Multiplicative))
-                writer.Write(registry.Enchantments[EnchantmentMask.Multiplicative]);
-            if (enchantmentMask.HasFlag(EnchantmentMask.Additive))
-                writer.Write(registry.Enchantments[EnchantmentMask.Additive]);
-            if (enchantmentMask.HasFlag(EnchantmentMask.Cooldown))
-                writer.Write(registry.Enchantments[EnchantmentMask.Cooldown]);
-            if (enchantmentMask.HasFlag(EnchantmentMask.Vitae))
-                writer.Write(registry.Enchantments[EnchantmentMask.Vitae].FirstOrDefault());
         }
     }
 }

@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Text;
 
 using ACE.Entity.Enum;
-using ACE.Server.Network.Sequence;
 using ACE.Server.WorldObjects;
+
+using ReceivedMotionItem = ACE.Networking.Common.Messages.Structures.MotionItem;
 
 namespace ACE.Server.Network.Structure
 {
@@ -34,20 +34,21 @@ namespace ACE.Server.Network.Structure
             Speed = speed;
         }
 
-        public MotionItem(WorldObject wo, BinaryReader reader)
+        public MotionItem(WorldObject wo, in ReceivedMotionItem item)
         {
             WorldObject = wo;
 
-            var rawCommand = reader.ReadUInt16();
+            var rawCommand = (ushort)item.Command;
 
             if (!PackedCommandExtensions.RawToInterpreted.TryGetValue(rawCommand, out MotionCommand))
             {
                 Console.WriteLine($"MotionPack: couldn't find interpreted command for raw command {rawCommand}");
             }
-            PackedSequence = reader.ReadUInt16();
-            ServerActionSequence = (ushort)(PackedSequence & 0x7FFF);
-            IsAutonomous = (PackedSequence >> 15) == 1;
-            Speed = reader.ReadSingle();
+
+            PackedSequence = (ushort)(item.Sequence | (item.IsAutonomous ? 0x8000 : 0));
+            ServerActionSequence = item.Sequence;
+            IsAutonomous = item.IsAutonomous;
+            Speed = item.Speed;
         }
 
         public MotionItem(MotionItem motionItem)
@@ -86,23 +87,6 @@ namespace ACE.Server.Network.Structure
             {
                 RawToInterpreted.Add((ushort)(uint)interpretedCommand, (MotionCommand)interpretedCommand);
             }
-        }
-
-        public static void Write(this BinaryWriter writer, MotionItem mc)
-        {
-            var sequence = mc.WorldObject.Sequences;
-
-            writer.Write((ushort)mc.MotionCommand);      // verified
-
-            // should already be masked with 0x7FFF
-            var nextSequence = sequence.GetNextSequence(SequenceType.Motion);
-
-            if (mc.IsAutonomous)
-                nextSequence[1] |= 0x80;    // if client-initiated motion, set upper bit
-
-            writer.Write(nextSequence);
-
-            writer.Write(mc.Speed);
         }
     }
 }

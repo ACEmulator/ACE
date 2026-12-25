@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Text;
 
 using Microsoft.Extensions.Logging;
@@ -9,6 +8,8 @@ using ACE.Common.Logging;
 using ACE.Entity.Enum;
 using ACE.Server.Entity;
 using ACE.Server.Network.Enum;
+
+using ReceivedRawMotionState = ACE.Networking.Common.Messages.Structures.RawMotionState;
 
 namespace ACE.Server.Network.Structure
 {
@@ -48,47 +49,85 @@ namespace ACE.Server.Network.Structure
 
         public RawMotionState() { }
 
-        public RawMotionState(MoveToState moveToState, BinaryReader reader)
+        public RawMotionState(MoveToState moveToState, in ReceivedRawMotionState state)
         {
             MoveToState = moveToState;
 
-            PackedFlags = reader.ReadUInt32();
+            if (state.CurrentHoldKey != null)
+            {
+                Flags |= RawMotionFlags.CurrentHoldKey;
+                CurrentHoldKey = state.CurrentHoldKey.GetValueOrDefault();
+            }
 
-            // security vulnerability here:
-            // untrusted client input sending command list length
-            Flags = (RawMotionFlags)(PackedFlags & 0x7FF);
-            CommandListLength = (ushort)(PackedFlags >> 11);
+            if (state.CurrentStyle != null)
+            {
+                Flags |= RawMotionFlags.CurrentStyle;
+                CurrentStyle = state.CurrentStyle.GetValueOrDefault();
+            }
 
-            if ((Flags & RawMotionFlags.CurrentHoldKey) != 0)
-                CurrentHoldKey = (HoldKey)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.CurrentStyle) != 0)
-                CurrentStyle = (MotionStance)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.ForwardCommand) != 0)
-                ForwardCommand = (MotionCommand)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.ForwardHoldKey) != 0)
-                ForwardHoldKey = (HoldKey)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.ForwardSpeed) != 0)
-                ForwardSpeed = reader.ReadSingle();
-            if ((Flags & RawMotionFlags.SideStepCommand) != 0)
-                SidestepCommand = (MotionCommand)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.SideStepHoldKey) != 0)
-                SidestepHoldKey = (HoldKey)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.SideStepSpeed) != 0)
-                SidestepSpeed = reader.ReadSingle();
-            if ((Flags & RawMotionFlags.TurnCommand) != 0)
-                TurnCommand = (MotionCommand)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.TurnHoldKey) != 0)
-                TurnHoldKey = (HoldKey)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.TurnSpeed) != 0)
-                TurnSpeed = reader.ReadSingle();
+            if (state.ForwardCommand != null)
+            {
+                Flags |= RawMotionFlags.ForwardCommand;
+                ForwardCommand = state.ForwardCommand.GetValueOrDefault();
+            }
 
-            // cases where this is > 1?
+            if (state.ForwardHoldKey != null)
+            {
+                Flags |= RawMotionFlags.ForwardHoldKey;
+                ForwardHoldKey = state.ForwardHoldKey.GetValueOrDefault();
+            }
+
+            if (state.ForwardSpeed != null)
+            {
+                Flags |= RawMotionFlags.ForwardSpeed;
+                ForwardSpeed = state.ForwardSpeed.GetValueOrDefault();
+            }
+
+            if (state.SidestepCommand != null)
+            {
+                Flags |= RawMotionFlags.SideStepCommand;
+                SidestepCommand = state.SidestepCommand.GetValueOrDefault();
+            }
+
+            if (state.SidestepHoldKey != null)
+            {
+                Flags |= RawMotionFlags.SideStepHoldKey;
+                SidestepHoldKey = state.SidestepHoldKey.GetValueOrDefault();
+            }
+
+            if (state.SidestepSpeed != null)
+            {
+                Flags |= RawMotionFlags.SideStepSpeed;
+                SidestepSpeed = state.SidestepSpeed.GetValueOrDefault();
+            }
+
+            if (state.TurnCommand != null)
+            {
+                Flags |= RawMotionFlags.TurnCommand;
+                TurnCommand = state.TurnCommand.GetValueOrDefault();
+            }
+
+            if (state.TurnHoldKey != null)
+            {
+                Flags |= RawMotionFlags.TurnHoldKey;
+                TurnHoldKey = state.TurnHoldKey.GetValueOrDefault();
+            }
+
+            if (state.TurnSpeed != null)
+            {
+                Flags |= RawMotionFlags.TurnSpeed;
+                TurnSpeed = state.TurnSpeed.GetValueOrDefault();
+            }
+
+            CommandListLength = (ushort)state.Commands.Count;
+            PackedFlags = (uint)Flags | ((uint)CommandListLength << 11);
+
             if (CommandListLength > 0)
             {
                 Commands = new List<MotionItem>();
                 for (var i = 0; i < CommandListLength; i++)
                 {
-                    var motionItem = new MotionItem(moveToState.WorldObject, reader);
+                    var motionItem = new MotionItem(moveToState.WorldObject, state.Commands[i]);
                     if (SoulEmote.SoulEmotes.Contains(motionItem.MotionCommand) && motionItem.Speed == 1.0f)
                         Commands.Add(motionItem);
                     else

@@ -1,15 +1,17 @@
 using ACE.Entity.Enum;
 using ACE.Entity.Enum.Properties;
 
+using RaiseVitalMessage = ACE.Networking.Common.Messages.GameActions.GameActionRaiseVital;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionRaiseVital
     {
         [GameAction(GameActionType.RaiseVital)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in RaiseVitalMessage message)
         {
-            var vital = (PropertyAttribute2nd)message.Payload.ReadUInt32();
-            var xpSpent = message.Payload.ReadUInt32();
+            var vital = message.Vital;
+            var xpSpent = message.Experience;
 
             session.Player.HandleActionRaiseVital(vital, xpSpent);
         }

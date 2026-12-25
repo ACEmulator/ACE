@@ -1,12 +1,14 @@
 
+using BreakAllegianceMessage = ACE.Networking.Common.Messages.GameActions.GameActionBreakAllegiance;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionAllegianceBreakAllegiance
     {
         [GameAction(GameActionType.BreakAllegiance)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in BreakAllegianceMessage message)
         {
-            var targetGuid = message.Payload.ReadUInt32();
+            var targetGuid = message.TargetId;
 
             session.Player.HandleActionBreakAllegiance(targetGuid);
         }

@@ -1,3 +1,5 @@
+using ChessQuitMessage = ACE.Networking.Common.Messages.GameActions.GameActionChessQuit;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -6,7 +8,7 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionChessQuit
     {
         [GameAction(GameActionType.ChessQuit)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in ChessQuitMessage message)
         {
             session.Player.HandleActionChessQuit();
         }

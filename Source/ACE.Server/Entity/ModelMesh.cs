@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 using ACE.DatLoader.Entity;
-using ACE.Server.Physics;
+using ACE.Physics.Common;
 
 namespace ACE.Server.Entity
 {

@@ -1,12 +1,14 @@
 
+using IdentifyObjectMessage = ACE.Networking.Common.Messages.GameActions.GameActionIdentifyObject;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionIdentifyObject
     {
         [GameAction(GameActionType.IdentifyObject)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in IdentifyObjectMessage message)
         {
-            var objectGuid = message.Payload.ReadUInt32();
+            var objectGuid = message.ObjectId;
 
             session.Player.HandleActionIdentifyObject(objectGuid);
         }

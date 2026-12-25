@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using ACE.Entity.Models;
 using ACE.Server.Network.Structure;
 
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventMagicDispelMultipleEnchantments;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     /// <summary>
@@ -11,15 +13,13 @@ namespace ACE.Server.Network.GameEvent.Events
     public class GameEventMagicDispelMultipleEnchantments : GameEventMessage
     {
         public GameEventMagicDispelMultipleEnchantments(Session session, List<LayeredSpell> spells)
-            : base(GameEventType.MagicDispelMultipleEnchantments, GameMessageGroup.UIQueue, session, 204) // 204 is the max seen in retail pcaps
+            : base(GameEventType.MagicDispelMultipleEnchantments, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(spells.ConvertAll(s => s.ToDefinition()))))
         {
-            Writer.Write(spells);
         }
 
         public GameEventMagicDispelMultipleEnchantments(Session session, List<PropertiesEnchantmentRegistry> enchantments)
-            : base(GameEventType.MagicDispelMultipleEnchantments, GameMessageGroup.UIQueue, session, 204) // 204 is the max seen in retail pcaps
+            : base(GameEventType.MagicDispelMultipleEnchantments, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(enchantments.ConvertAll(e => e.ToLayeredSpell()))))
         {
-            Writer.Write(enchantments);
         }
     }
 }

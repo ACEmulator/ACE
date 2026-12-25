@@ -4,7 +4,7 @@ using System.Numerics;
 using ACE.DatLoader;
 using ACE.DatLoader.Entity;
 using ACE.DatLoader.FileTypes;
-using ACE.Server.Physics;
+using ACE.Physics.Common;
 
 namespace ACE.Server.Entity
 {

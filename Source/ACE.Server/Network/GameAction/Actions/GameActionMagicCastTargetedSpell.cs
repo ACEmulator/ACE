@@ -1,12 +1,14 @@
+using CastTargetedSpellMessage = ACE.Networking.Common.Messages.GameActions.GameActionCastTargetedSpell;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionMagicCastTargetedSpell
     {
         [GameAction(GameActionType.CastTargetedSpell)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in CastTargetedSpellMessage message)
         {
-            var targetGuid = message.Payload.ReadUInt32();
-            var spellId = message.Payload.ReadUInt32();
+            var targetGuid = message.TargetId;
+            var spellId = message.SpellId;
 
             session.Player.HandleActionCastTargetedSpell(targetGuid, spellId);
         }

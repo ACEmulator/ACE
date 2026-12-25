@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using ACE.Entity;
 using ACE.Entity.Enum;
@@ -86,20 +85,6 @@ namespace ACE.Server.Network.Structure
                 }
                 rentItem.Paid = Math.Min(rentItem.Num, rentItem.Paid + value);
             }
-        }
-    }
-
-    public static class HouseDataExtensions
-    {
-        public static void Write(this BinaryWriter writer, HouseData data)
-        {
-            writer.Write(data.BuyTime);
-            writer.Write(data.RentTime);
-            writer.Write((uint)data.Type);
-            writer.Write(Convert.ToUInt32(data.MaintenanceFree));
-            writer.Write(data.Buy);
-            writer.Write(data.Rent);
-            writer.Write(data.Position);
         }
     }
 }

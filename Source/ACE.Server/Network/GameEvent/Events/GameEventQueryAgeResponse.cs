@@ -1,12 +1,12 @@
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventQueryAgeResponse;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     public class GameEventQueryAgeResponse : GameEventMessage
     {
         public GameEventQueryAgeResponse(Session session, string targetName, string age)
-            : base(GameEventType.QueryAgeResponse, GameMessageGroup.UIQueue, session, 32) // 32 is the max seen in retail pcaps
+            : base(GameEventType.QueryAgeResponse, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(targetName, age)))
         {
-            Writer.WriteString16L(targetName);
-            Writer.WriteString16L(age);
         }
     }
 }

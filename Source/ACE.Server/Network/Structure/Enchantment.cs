@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
 
 using ACE.DatLoader.Entity;
 using ACE.Entity.Enum;
@@ -135,37 +133,6 @@ namespace ACE.Server.Network.Structure
             info += "---------";
 
             return info;
-        }
-    }
-
-    public static class EnchantmentExtensions
-    {
-        public static void Write(this BinaryWriter writer, List<Enchantment> enchantments)
-        {
-            writer.Write(enchantments.Count);
-            foreach (var enchantment in enchantments)
-                writer.Write(enchantment);
-        }
-
-        public static void Write(this BinaryWriter writer, Enchantment enchantment)
-        {
-            writer.Write(enchantment.SpellID);
-            var layer = enchantment.SpellID == (ushort)SpellId.Vitae ? (ushort)0 : enchantment.Layer; // this line is to force vitae to be layer 0 to match retail pcaps. We save it as layer 1 to make EF Core happy.
-            writer.Write(layer);
-            writer.Write(enchantment.SpellCategory);
-            writer.Write(enchantment.HasSpellSetID);
-            writer.Write(enchantment.PowerLevel);
-            writer.Write(enchantment.StartTime);
-            writer.Write(enchantment.Duration);
-            writer.Write(enchantment.CasterGuid);
-            writer.Write(enchantment.DegradeModifier);
-            writer.Write(enchantment.DegradeLimit);
-            writer.Write(enchantment.LastTimeDegraded);     // always 0 / spell economy?
-            writer.Write((uint)enchantment.StatModType);
-            writer.Write(enchantment.StatModKey);
-            writer.Write(enchantment.StatModValue);
-            if (enchantment.HasSpellSetID != 0)
-                writer.Write(enchantment.SpellSetID);
         }
     }
 }

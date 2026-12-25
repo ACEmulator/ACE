@@ -5,15 +5,17 @@ using ACE.Entity.Enum;
 using ACE.Server.Managers;
 using ACE.Server.Network.GameEvent.Events;
 
+using ChatChannelMessage = ACE.Networking.Common.Messages.GameActions.GameActionChatChannel;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionChatChannel
     {
         [GameAction(GameActionType.ChatChannel)]
-        public static void Handle(ClientMessage clientMessage, Session session)
+        public static void Handle(Session session, in ChatChannelMessage clientMessage)
         {
-            var groupChatType = (Channel)clientMessage.Payload.ReadUInt32();
-            var message = clientMessage.Payload.ReadString16L();
+            var groupChatType = clientMessage.Channel;
+            var message = clientMessage.Text;
 
             switch (groupChatType)
             {

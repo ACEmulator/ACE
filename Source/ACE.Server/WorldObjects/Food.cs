@@ -9,7 +9,7 @@ using ACE.Entity.Enum.Properties;
 using ACE.Entity.Models;
 using ACE.Server.Entity;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Physics;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {

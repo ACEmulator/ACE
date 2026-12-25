@@ -1,3 +1,5 @@
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventMagicUpdateSpell;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     /// <summary>
@@ -6,10 +8,9 @@ namespace ACE.Server.Network.GameEvent.Events
     public class GameEventMagicUpdateSpell : GameEventMessage
     {
         public GameEventMagicUpdateSpell(Session session, ushort spellId, ushort layer = 0)
-            : base(GameEventType.MagicUpdateSpell, GameMessageGroup.UIQueue, session, 8)
+            : base(GameEventType.MagicUpdateSpell, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(spellId, layer)))
         {
-            Writer.Write(spellId);
-            Writer.Write(layer);    // unused?
+            // layer: unused?
         }
     }
 }

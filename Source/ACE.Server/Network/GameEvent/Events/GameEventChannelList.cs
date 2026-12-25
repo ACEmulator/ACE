@@ -1,25 +1,17 @@
-using System.Collections.Generic;
 using System.Linq;
+
 using ACE.Entity.Enum;
 using ACE.Server.Managers;
+
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventChannelList;
 
 namespace ACE.Server.Network.GameEvent.Events
 {
     public class GameEventChannelList : GameEventMessage
     {
-        public GameEventChannelList(Session session, Channel chatChannel) : base(GameEventType.ChannelList, GameMessageGroup.UIQueue, session)
+        public GameEventChannelList(Session session, Channel chatChannel)
+            : base(GameEventType.ChannelList, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(PlayerManager.GetAllOnline().Where(p => (p.ChannelsActive ?? 0).HasFlag(chatChannel)).Select(p => p.Name).ToList())))
         {
-            uint numClientsConnected = 0;
-            List<string> playerNames = new List<string>();
-            foreach (var client in PlayerManager.GetAllOnline().Where(p => (p.ChannelsActive ?? 0).HasFlag(chatChannel)))
-            {
-                numClientsConnected++;
-                playerNames.Add(client.Name);
-            }
-
-            Writer.Write(numClientsConnected);
-            foreach (var name in playerNames)
-                Writer.WriteString16L(name);
         }
     }
 }

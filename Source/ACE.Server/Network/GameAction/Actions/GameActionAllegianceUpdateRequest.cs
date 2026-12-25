@@ -2,14 +2,16 @@ using System;
 
 using ACE.Server.Network.GameEvent.Events;
 
+using AllegianceUpdateRequestMessage = ACE.Networking.Common.Messages.GameActions.GameActionAllegianceUpdateRequest;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionAllegianceUpdateRequest
     {
         [GameAction(GameActionType.AllegianceUpdateRequest)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in AllegianceUpdateRequestMessage message)
         {
-            var uiPanel = Convert.ToBoolean(message.Payload.ReadUInt32());
+            var uiPanel = message.PanelOpen;
 
             var player = session.Player;
 

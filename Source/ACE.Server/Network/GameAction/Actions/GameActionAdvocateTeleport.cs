@@ -3,8 +3,10 @@ using System;
 using ACE.Common.Extensions;
 using ACE.Entity.Enum;
 using ACE.Server.Entity;
-using ACE.Server.Physics.Common;
+using ACE.Physics.Common;
+using ACE.Server.Managers;
 
+using AdvocateTeleportMessage = ACE.Networking.Common.Messages.GameActions.GameActionAdvocateTeleport;
 using Position = ACE.Entity.Position;
 
 namespace ACE.Server.Network.GameAction.Actions
@@ -12,10 +14,10 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionAdvocateTeleport
     {
         [GameAction(GameActionType.AdvocateTeleport)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in AdvocateTeleportMessage message)
         {
-            var target = message.Payload.ReadString16L();
-            var position = new Position(message.Payload);
+            var target = message.Target;
+            var position = message.Destination.ReceivedPosition();
             // this check is also done clientside, see: PlayerDesc::PlayerIsPSR
             if (!session.Player.IsAdmin && !session.Player.IsArch && !session.Player.IsPsr)
                 return;
@@ -24,8 +26,8 @@ namespace ACE.Server.Network.GameAction.Actions
             //Console.WriteLine($"Client sent position: {position}");
 
             // Check if water block
-            var landblock = LScape.get_landblock(position.LandblockId.Raw);
-            if (landblock.WaterType == LandDefs.WaterType.EntirelyWater)
+            var landblock = PhysicsManager.World.GetLandblock(position.LandblockId.Raw);
+            if (landblock.WaterType == WaterType.EntirelyWater)
             {
                 ChatPacket.SendServerMessage(session, $"Landblock 0x{position.LandblockId.Landblock:X4} is entirely filled with water, and is impassable", ChatMessageType.Broadcast);
                 return;

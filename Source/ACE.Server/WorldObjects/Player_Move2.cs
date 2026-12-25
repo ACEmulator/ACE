@@ -4,9 +4,8 @@ using Microsoft.Extensions.Logging;
 
 using ACE.Entity.Enum;
 using ACE.Server.Entity;
-using ACE.Server.Physics;
-using ACE.Server.Physics.Animation;
-using ACE.Server.Physics.Common;
+using ACE.Physics.Common;
+using ACE.Server.Managers;
 
 namespace ACE.Server.WorldObjects
 {
@@ -54,8 +53,8 @@ namespace ACE.Server.WorldObjects
             var mvp = GetMoveToParams(target, useRadius);
 
             if (!PhysicsObj.IsMovingOrAnimating)
-                //PhysicsObj.UpdateTime = PhysicsTimer.CurrentTime - PhysicsGlobals.MinQuantum;
-                PhysicsObj.UpdateTime = PhysicsTimer.CurrentTime;
+                //PhysicsObj.UpdateTime = PhysicsManager.CurrentTime - PhysicsGlobals.MinQuantum;
+                PhysicsObj.UpdateTime = PhysicsManager.CurrentTime;
 
             IsPlayerMovingTo2 = true;
 
@@ -64,7 +63,7 @@ namespace ACE.Server.WorldObjects
             PhysicsObj.MoveToObject(target.PhysicsObj, mvp);
             //PhysicsObj.LastMoveWasAutonomous = false;
 
-            PhysicsObj.update_object();
+            PhysicsObj.UpdateObject();
         }
 
         public void CreateTurnToChain2(WorldObject target, Action<bool> callback, float? useRadius = null, bool stopCompletely = false, bool alwaysTurn = false)
@@ -95,8 +94,8 @@ namespace ACE.Server.WorldObjects
             var mvp = GetTurnToParams(stopCompletely);
 
             if (!PhysicsObj.IsMovingOrAnimating)
-                //PhysicsObj.UpdateTime = PhysicsTimer.CurrentTime - PhysicsGlobals.MinQuantum;
-                PhysicsObj.UpdateTime = PhysicsTimer.CurrentTime;
+                //PhysicsObj.UpdateTime = PhysicsManager.CurrentTime - PhysicsGlobals.MinQuantum;
+                PhysicsObj.UpdateTime = PhysicsManager.CurrentTime;
 
             IsPlayerMovingTo2 = true;
 
@@ -107,7 +106,7 @@ namespace ACE.Server.WorldObjects
             PhysicsObj.TurnToObject(rotateTarget.PhysicsObj, mvp);
             //PhysicsObj.LastMoveWasAutonomous = false;
 
-            PhysicsObj.update_object();
+            PhysicsObj.UpdateObject();
 
             PhysicsObj.MovementManager.MoveToManager.AlwaysTurn = false;
         }
@@ -115,7 +114,7 @@ namespace ACE.Server.WorldObjects
         public void StopExistingMoveToChains2()
         {
             //Console.WriteLine($"CancelMoveTo");
-            PhysicsObj.cancel_moveto();
+            PhysicsObj.CancelMoveTo();
         }
 
         public MovementParameters GetMoveToParams(WorldObject target, float? useRadius = null)

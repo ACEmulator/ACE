@@ -1,6 +1,8 @@
 using ACE.Entity;
 using ACE.Entity.Enum;
 
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventStartGame;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     /// <summary>
@@ -9,10 +11,9 @@ namespace ACE.Server.Network.GameEvent.Events
     public class GameEventStartGame: GameEventMessage
     {
         public GameEventStartGame(Session session, ObjectGuid boardGuid, ChessColor color)
-            : base(GameEventType.StartGame, GameMessageGroup.UIQueue, session, 12)
+            : base(GameEventType.StartGame, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(boardGuid.Full, color)))
         {
-            Writer.Write(boardGuid.Full);
-            Writer.Write((int)color);     // which team that should go first
+            // (int)color: which team that should go first
         }
     }
 }

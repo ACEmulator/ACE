@@ -7,6 +7,8 @@ using ACE.Server.Managers;
 using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
 
+using TellMessage = ACE.Networking.Common.Messages.GameActions.GameActionTell;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionTell
@@ -14,10 +16,10 @@ namespace ACE.Server.Network.GameAction.Actions
         private static readonly ILogger log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
         [GameAction(GameActionType.Tell)]
-        public static void Handle(ClientMessage clientMessage, Session session)
+        public static void Handle(Session session, in TellMessage clientMessage)
         {
-            var message = clientMessage.Payload.ReadString16L(); // The client seems to do the trimming for us
-            var target = clientMessage.Payload.ReadString16L(); // Needs to be trimmed because it may contain white spaces after the name and before the ,
+            var message = clientMessage.Text; // The client seems to do the trimming for us
+            var target = clientMessage.TargetName; // Needs to be trimmed because it may contain white spaces after the name and before the ,
 
             if (session.Player.IsGagged)
             {

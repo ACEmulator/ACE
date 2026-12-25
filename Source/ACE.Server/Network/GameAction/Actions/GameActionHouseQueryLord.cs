@@ -1,5 +1,7 @@
 using System;
 
+using QueryLordMessage = ACE.Networking.Common.Messages.GameActions.GameActionQueryLord;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,11 +10,11 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionHouseQueryLord
     {
         [GameAction(GameActionType.QueryLord)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in QueryLordMessage message)
         {
             //Console.WriteLine("Received 0x258 - House - QueryLord");
 
-            var lord = message.Payload.ReadUInt32();    // slumlord ID to request info for
+            var lord = message.LordId;    // slumlord ID to request info for
         }
     }
 }

@@ -13,18 +13,15 @@ namespace ACE.Physics.Common
         public const float DefaultMinDistance = 0.0f;
         public const float DefaultSpeed = 1.0f;
 
-        /// <summary>
-        /// The server's value. The retail client has 15.
-        /// </summary>
-        public const float DefaultWalkRunThreshold = 1.0f;
+        public const float DefaultWalkRunThreshold = 15.0f;
 
         public const MovementParams DefaultFlags =
-            MovementParams.CanWalk | MovementParams.CanRun | MovementParams.CanSideStep | MovementParams.CanWalkBackwards | MovementParams.CanCharge |
+            MovementParams.CanWalk | MovementParams.CanRun | MovementParams.CanSideStep | MovementParams.CanWalkBackwards |
             MovementParams.MoveTowards | MovementParams.UseSpheres | MovementParams.SetHoldKey |
             MovementParams.ModifyRawState | MovementParams.ModifyInterpretedState | MovementParams.CancelMoveTo | MovementParams.StopCompletely;
 
         // what CopySome takes over
-        private const MovementParams SomeFlags = DefaultFlags;
+        private const MovementParams SomeFlags = DefaultFlags | MovementParams.CanCharge;
 
         public MovementParams Flags;
 
@@ -99,7 +96,9 @@ namespace ACE.Physics.Common
         }
 
         /// <summary>
-        /// The motion that brings an object at this distance where it is wanted: a walk forwards or backwards, or 0 when it is there.
+        /// The motion that brings an object at this distance where it is wanted: a walk forwards or backwards, or 0 when it is there.<para />
+        /// The hold key makes it a run: always with <see cref="CanCharge"/>, or else while the object is further away than <see cref="WalkRunThreshold"/>.<para />
+        /// retail: MovementParameters::get_command
         /// </summary>
         /// <param name="movingAway">Left as it is when no motion is needed.</param>
         public readonly void GetCommand(float dist, float heading, ref uint motion, ref HoldKey holdKey, ref bool movingAway)
@@ -130,7 +129,7 @@ namespace ACE.Physics.Common
                     motion = 0;
             }
 
-            if (CanRun && (!CanWalk || dist - DistanceToObject > WalkRunThreshold))
+            if (CanCharge || CanRun && (!CanWalk || dist - DistanceToObject > WalkRunThreshold))
                 holdKey = HoldKey.Run;
             else
                 holdKey = HoldKey.None;

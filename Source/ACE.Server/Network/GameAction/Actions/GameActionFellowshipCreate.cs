@@ -1,15 +1,17 @@
 using ACE.Common.Extensions;
 using ACE.Server.Network.GameEvent.Events;
 
+using FellowshipCreateMessage = ACE.Networking.Common.Messages.GameActions.GameActionFellowshipCreate;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionFellowshipCreate
     {
         [GameAction(GameActionType.FellowshipCreate)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in FellowshipCreateMessage message)
         {
-            var fellowshipName = message.Payload.ReadString16L();
-            bool shareXp = message.Payload.ReadUInt32() > 0;
+            var fellowshipName = message.Name;
+            bool shareXp = message.ShareXp;
 
             session.Player.FellowshipCreate(fellowshipName, shareXp);
         }

@@ -1,6 +1,7 @@
-using System;
 using ACE.Entity;
 using ACE.Server.Network.Structure;
+
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventHouseProfile;
 
 namespace ACE.Server.Network.GameEvent.Events
 {
@@ -10,12 +11,8 @@ namespace ACE.Server.Network.GameEvent.Events
     public class GameEventHouseProfile : GameEventMessage
     {
         public GameEventHouseProfile(Session session, ObjectGuid crystal, HouseProfile profile)
-            : base(GameEventType.HouseProfile, GameMessageGroup.UIQueue, session)
+            : base(GameEventType.HouseProfile, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(crystal.Full, profile.ToDefinition())))
         {
-            //Console.WriteLine("Sending 0x21D - GameEventHouseProfile");
-
-            Writer.Write(crystal.Full);
-            Writer.Write(profile);
         }
     }
 }

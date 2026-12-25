@@ -151,7 +151,7 @@ namespace ACE.Server.WorldObjects
                 var creature = CurrentLandblock.GetObject(creatureGuid) as Creature;
 
                 // verify current state of collision here
-                if (creature == null || !creature.PhysicsObj.is_touching(PhysicsObj))
+                if (creature == null || !creature.PhysicsObj.IsTouching(PhysicsObj))
                 {
                     //Console.WriteLine($"{Name} ({Guid}).OnCollideObjectEnd({creature?.Name})");
                     Creatures.Remove(creatureGuid);

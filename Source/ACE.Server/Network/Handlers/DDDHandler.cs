@@ -14,6 +14,10 @@ using ACE.Server.Network.GameMessages;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Structure;
 
+using EndDDDMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageDDDEndDDD;
+using InterrogationResponseMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageDDDInterrogationResponse;
+using RequestDataMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageDDDRequestDataMessage;
+
 namespace ACE.Server.Network.Handlers
 {
     public static class DDDHandler
@@ -23,7 +27,7 @@ namespace ACE.Server.Network.Handlers
         public static bool Debug = false;
 
         [GameMessage(GameMessageOpcode.DDD_InterrogationResponse, SessionState.AuthConnected)]
-        public static void DDD_InterrogationResponse(ClientMessage message, Session session)
+        public static void DDD_InterrogationResponse(Session session, in InterrogationResponseMessage message)
         {
             var clientIsMissingIterations = false;
 
@@ -36,28 +40,25 @@ namespace ACE.Server.Network.Handlers
 
             var showDatWarning = PropertyManager.GetBool("show_dat_warning").Item;
 
-            message.Payload.ReadUInt32(); // m_ClientLanguage
-
-            var ItersWithKeys = message.Payload.ReadCAllIterationList();
-            //var ItersWithoutKeys = message.Payload.ReadCAllIterationList(); // Not seen this populated in any pcap.
-            // message.Payload.ReadUInt32(); // m_dwFlags - We don't need this
-
-            foreach (var entry in ItersWithKeys.Lists)
+            // No capture has iterations without keys
+            foreach (var entry in message.IterationsWithKeys)
             {
-                switch (entry.DatFileId)
+                var clientIterations = new CMostlyConsecutiveIntSet(in entry);
+
+                switch (entry.FileId)
                 {
                     case 1: // PORTAL or HIGHRES
-                        if (entry.DatFileType == 0) // PORTAL
+                        if (entry.FileType == 0) // PORTAL
                         {
-                            clientPortalDatIntSet = entry.List;
-                            if (entry.List.Iterations < DatManager.PortalDat.Iteration)
+                            clientPortalDatIntSet = clientIterations;
+                            if (clientIterations.Iterations < DatManager.PortalDat.Iteration)
                             {
                                 if (showDatWarning)
                                     session.DatWarnPortal = true;
 
                                 clientIsMissingIterations = true;
                             }
-                            else if (entry.List.Iterations > DatManager.PortalDat.Iteration)
+                            else if (clientIterations.Iterations > DatManager.PortalDat.Iteration)
                             {
                                 if (showDatWarning)
                                     session.DatWarnPortal = true;
@@ -65,16 +66,16 @@ namespace ACE.Server.Network.Handlers
                                 clientHasExtraIterations = true;
                             }
                         }
-                        else if (entry.DatFileType == DDDManager.HiFi_String_As_Int) // HIGHRES
+                        else if (entry.FileType == DDDManager.HiFi_String_As_Int) // HIGHRES
                         {
-                            clientHighResDatIntSet = entry.List;
+                            clientHighResDatIntSet = clientIterations;
 
                             if (DatManager.HighResDat == null)
                             {
                                 continue;
                             }
 
-                            if (entry.List.Iterations < DatManager.HighResDat.Iteration)
+                            if (clientIterations.Iterations < DatManager.HighResDat.Iteration)
                             {
                                 if (clientHighResDatIntSet.Iterations == 0)
                                     continue;
@@ -84,7 +85,7 @@ namespace ACE.Server.Network.Handlers
 
                                 clientIsMissingIterations = true;
                             }
-                            else if (entry.List.Iterations > DatManager.HighResDat.Iteration)
+                            else if (clientIterations.Iterations > DatManager.HighResDat.Iteration)
                             {
                                 if (showDatWarning)
                                     session.DatWarnHighRes = true;
@@ -94,8 +95,8 @@ namespace ACE.Server.Network.Handlers
                         }
                         break;
                     case 2: // CELL
-                        clientCellDatIntSet = entry.List;
-                        if (entry.List.Iterations < DatManager.CellDat.Iteration)
+                        clientCellDatIntSet = clientIterations;
+                        if (clientIterations.Iterations < DatManager.CellDat.Iteration)
                         {
                             if (clientCellDatIntSet.Iterations == 0)
                                 continue;
@@ -105,7 +106,7 @@ namespace ACE.Server.Network.Handlers
 
                             clientIsMissingIterations = true;
                         }
-                        else if (entry.List.Iterations > DatManager.CellDat.Iteration)
+                        else if (clientIterations.Iterations > DatManager.CellDat.Iteration)
                         {
                             if (showDatWarning)
                                 session.DatWarnCell = true;
@@ -114,15 +115,15 @@ namespace ACE.Server.Network.Handlers
                         }
                         break;
                     case 3: // LANGUAGE
-                        clientLanguageDatIntSet = entry.List;
-                        if (entry.List.Iterations < DatManager.LanguageDat.Iteration)
+                        clientLanguageDatIntSet = clientIterations;
+                        if (clientIterations.Iterations < DatManager.LanguageDat.Iteration)
                         {
                             if (showDatWarning)
                                 session.DatWarnLanguage = true;
 
                             clientIsMissingIterations = true;
                         }
-                        else if (entry.List.Iterations > DatManager.LanguageDat.Iteration)
+                        else if (clientIterations.Iterations > DatManager.LanguageDat.Iteration)
                         {
                             if (showDatWarning)
                                 session.DatWarnLanguage = true;
@@ -228,7 +229,7 @@ namespace ACE.Server.Network.Handlers
         }
 
         [GameMessage(GameMessageOpcode.DDD_EndDDD, SessionState.AuthConnected)]
-        public static void DDD_EndDDD(ClientMessage message, Session session)
+        public static void DDD_EndDDD(Session session, in EndDDDMessage message)
         {
             // We don't need to reply to this message unless GameMessageDDDBeginDDD was sent.
 
@@ -248,13 +249,13 @@ namespace ACE.Server.Network.Handlers
         }
 
         [GameMessage(GameMessageOpcode.DDD_RequestDataMessage, SessionState.WorldConnected)]
-        public static void DDD_RequestDataMessage(ClientMessage message, Session session)
+        public static void DDD_RequestDataMessage(Session session, in RequestDataMessage message)
         {
             var enableDATpatching = ConfigManager.Config.DDD.EnableDATPatching;
             var showDatWarning = PropertyManager.GetBool("show_dat_warning").Item;
 
-            var qdid_type = (DatFileType)message.Payload.ReadUInt32();
-            var qdid_ID = message.Payload.ReadUInt32();
+            var qdid_type = (DatFileType)message.ResourceType;
+            var qdid_ID = message.DataId;
 
             log.LogInformation("[DDD] client {Account} requested data on 0x{Qdid_ID:X8} | {Qdid_type}{DatPatchingNote}", session.Account, qdid_ID, qdid_type, (!enableDATpatching ? $"; DAT patching is disabled{(showDatWarning ? " and client will be booted" : "")}" : ""));
 

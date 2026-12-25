@@ -7,7 +7,8 @@ using ACE.Entity.Enum;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Physics.Animation;
+using ACE.Physics.Common;
+using ACE.Server.Managers;
 
 namespace ACE.Server.WorldObjects
 {
@@ -268,7 +269,7 @@ namespace ACE.Server.WorldObjects
 
             // reset for next projectile
             EnqueueMotionPersist(actionChain, stance, MotionCommand.Ready);
-            var linkTime = MotionTable.GetAnimationLength(MotionTableId, stance, MotionCommand.Reload, MotionCommand.Ready);
+            var linkTime = PhysicsManager.Data.GetAnimationLength(MotionTableId, stance, MotionCommand.Reload, MotionCommand.Ready);
             //var cycleTime = MotionTable.GetCycleLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.Ready);
 
             actionChain.AddAction(this, () =>

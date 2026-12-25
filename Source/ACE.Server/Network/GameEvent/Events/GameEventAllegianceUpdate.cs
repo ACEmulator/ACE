@@ -1,7 +1,8 @@
-using System;
-using ACE.Server.Network.Structure;
 using ACE.Server.Entity;
+using ACE.Server.Network.Structure;
 using ACE.Server.WorldObjects;
+
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventAllegianceUpdate;
 
 namespace ACE.Server.Network.GameEvent.Events
 {
@@ -11,23 +12,8 @@ namespace ACE.Server.Network.GameEvent.Events
         /// Returns info related to a player's monarch, patron, and vassals.
         /// </summary>
         public GameEventAllegianceUpdate(Session session, Allegiance allegiance, AllegianceNode node)
-            : base(GameEventType.AllegianceUpdate, GameMessageGroup.UIQueue, session, 512) // 398 is the average seen in retail pcaps, 1,040 is the max seen in retail pcaps
+            : base(GameEventType.AllegianceUpdate, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(node?.Rank ?? 0, new AllegianceProfile(allegiance, node).ToDefinition())))
         {
-            var startPos = Writer.BaseStream.Position;
-
-            // uint - rank - this player's rank within their allegiance
-            // AllegianceProfile - prof
-            uint rank = (node == null) ? 0 : node.Rank;
-            //Console.WriteLine("Rank: " + rank);
-            Writer.Write(rank);
-
-            var prof = new AllegianceProfile(allegiance, node);
-            Writer.Write(prof);
-
-            var endPos = Writer.BaseStream.Position;
-
-            var totalBytes = endPos - startPos;
-            //Console.WriteLine("Allegiance bytes written: " + totalBytes);
         }
     }
 }

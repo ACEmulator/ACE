@@ -1,5 +1,7 @@
 using System;
 
+using TeleToHouseMessage = ACE.Networking.Common.Messages.GameActions.GameActionTeleToHouse;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,7 +10,7 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionTeleToHouse
     {
         [GameAction(GameActionType.TeleToHouse)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in TeleToHouseMessage message)
         {
             //Console.WriteLine("Received 0x262 - TeleToHouse");
 

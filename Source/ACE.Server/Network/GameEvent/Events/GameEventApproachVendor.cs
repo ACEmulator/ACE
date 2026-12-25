@@ -1,66 +1,87 @@
-using System;
+using System.Collections;
+using System.Collections.Generic;
 
 using ACE.Database;
+using ACE.Entity.Enum;
 using ACE.Entity.Models;
+using ACE.Networking.Common.Messages.Structures;
 using ACE.Server.WorldObjects;
+
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventApproachVendor;
 
 namespace ACE.Server.Network.GameEvent.Events
 {
     public class GameEventApproachVendor : GameEventMessage
     {
         public GameEventApproachVendor(Session session, Vendor vendor, uint altCurrencySpent)
-            : base(GameEventType.ApproachVendor, GameMessageGroup.UIQueue, session, 8192) // 5,376 is the average seen in retail pcaps, 15,272 is the max seen in retail pcaps
-        {        
-            Writer.Write(vendor.Guid.Full);
+            : base(GameEventType.ApproachVendor, GameMessageGroup.UIQueue, session, Build(session, vendor, altCurrencySpent))
+        {
+        }
 
-            // the types of items vendor will purchase
-            Writer.Write((uint)vendor.MerchandiseItemTypes);
-            Writer.Write((uint)vendor.MerchandiseMinValue);
-            Writer.Write((uint)vendor.MerchandiseMaxValue);
-
-            Writer.Write(Convert.ToUInt32(vendor.DealMagicalItems ?? false));
-
-            Writer.Write((float)vendor.BuyPrice);
-            Writer.Write((float)vendor.SellPrice);
-
-            // the wcid of the alternate currency
-            Writer.Write(vendor.AlternateCurrency ?? 0);
+        private static byte[] Build(Session session, Vendor vendor, uint altCurrencySpent)
+        {
+            uint altCurrencyAmount = 0;
+            var altCurrencyName = "";
 
             // if this vendor accepts items as alternate currency, instead of pyreals
             if (vendor.AlternateCurrency != null)
             {
                 var altCurrency = DatabaseManager.World.GetCachedWeenie(vendor.AlternateCurrency.Value);
-                var pluralName = altCurrency.GetPluralName();
 
                 // the total amount of alternate currency the player currently has
-                var altCurrencyInInventory = (uint)session.Player.GetNumInventoryItemsOfWCID(vendor.AlternateCurrency.Value);
-                Writer.Write(altCurrencyInInventory + altCurrencySpent);
+                altCurrencyAmount = (uint)session.Player.GetNumInventoryItemsOfWCID(vendor.AlternateCurrency.Value) + altCurrencySpent;
 
-                // the plural name of alt currency
-                Writer.WriteString16L(pluralName);
-            }
-            else
-            {
-                Writer.Write(0);
-                Writer.WriteString16L(string.Empty);
+                altCurrencyName = altCurrency.GetPluralName();
             }
 
-            var numItems = vendor.DefaultItemsForSale.Count + vendor.UniqueItemsForSale.Count;
+            var profile = new VendorProfile(
+                (ItemType)vendor.MerchandiseItemTypes,      // the types of items vendor will purchase
+                (uint)vendor.MerchandiseMinValue,
+                (uint)vendor.MerchandiseMaxValue,
+                vendor.DealMagicalItems ?? false,
+                (float)vendor.BuyPrice,
+                (float)vendor.SellPrice,
+                vendor.AlternateCurrency ?? 0,
+                altCurrencyAmount,
+                altCurrencyName);
 
-            Writer.Write(numItems);
+            return BuildEvent(session, new Definition(vendor.Guid.Full, profile, new ItemList(vendor)));
+        }
 
-            vendor.forEachItem((obj) =>
+        /// <summary>
+        /// Describes each item when it is written. A description is a large structure, and a vendor can have hundreds of items.
+        /// </summary>
+        private sealed class ItemList : IReadOnlyList<ItemProfile>
+        {
+            private readonly List<WorldObject> items = new List<WorldObject>();
+
+            public ItemList(Vendor vendor)
             {
-                int stackSize = obj.VendorShopCreateListStackSize ?? obj.StackSize ?? 1; // -1 = unlimited supply
+                vendor.forEachItem(items.Add);
+            }
 
-                // packed value: (stackSize & 0xFFFFFF) | (pwdType << 24)
-                // pwdType: flag indicating whether the new or old PublicWeenieDesc is used; -1 = PublicWeenieDesc, 1 = OldPublicWeenieDesc; -1 always used.
-                Writer.Write(stackSize & 0xFFFFFF | -1 << 24);
+            public int Count => items.Count;
 
-                obj.SerializeGameDataOnly(Writer);
-            });
+            public ItemProfile this[int index]
+            {
+                get
+                {
+                    var item = items[index];
 
-            Writer.Align();
+                    var stackSize = item.VendorShopCreateListStackSize ?? item.StackSize ?? 1; // -1 = unlimited supply
+
+                    // the message has the low 24 bits
+                    return new ItemProfile(stackSize << 8 >> 8, item.Guid.Full, item.DescribeWeenie(false));
+                }
+            }
+
+            public IEnumerator<ItemProfile> GetEnumerator()
+            {
+                for (var i = 0; i < items.Count; i++)
+                    yield return this[i];
+            }
+
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }
     }
 }
