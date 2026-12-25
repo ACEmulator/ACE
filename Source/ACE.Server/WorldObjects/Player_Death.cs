@@ -35,6 +35,7 @@ namespace ACE.Server.WorldObjects
         /// <param name="damageType">The damage type for the death message</param>
         public override DeathMessage OnDeath(DamageHistoryInfo lastDamager, DamageType damageType, bool criticalHit = false)
         {
+            ForgetPlayerMovement();
             var topDamager = DamageHistory.GetTopDamager(false);
 
             HandlePKDeathBroadcast(lastDamager, topDamager);

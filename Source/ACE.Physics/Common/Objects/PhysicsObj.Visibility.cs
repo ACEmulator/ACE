@@ -259,24 +259,7 @@ namespace ACE.Physics.Common
                 return false;
 
             if (CurCell.IsVisible(obj.CurCell))
-            {
-                var maint = ObjMaint;
-
-                // Nothing changes for an object that is visible already, which is the usual case and takes no write lock this way.
-                if (maint.VisibleObjectsContainsKey(obj.Id))
-                    return false;
-
-                var prevKnown = maint.KnownObjectsContainsKey(obj.Id);
-                var newlyVisible = maint.AddVisibleObject(obj);
-
-                if (newlyVisible)
-                {
-                    maint.AddKnownObject(obj);
-                    maint.RemoveObjectToBeDestroyed(obj);
-                }
-
-                return !prevKnown && newlyVisible;
-            }
+                return ObjMaint.TrackVisibleObject(obj);
 
             if (objMaint != null && objMaint.VisibleObjectsContainsKey(obj.Id))
                 objMaint.AddObjectToBeDestroyed(obj);

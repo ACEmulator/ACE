@@ -956,6 +956,7 @@ namespace ACE.Server.WorldObjects
             // this shouldn't be needed, but without sending this update motion / simulated movement event beforehand,
             // running forward and then performing a charged jump does an uncharged shallow arc jump instead
             // this hack fixes that...
+            ForgetPlayerMovement();
             var movementData = new MovementData(this);
             movementData.IsAutonomous = true;
             movementData.MovementType = MovementType.Invalid;
