@@ -13,6 +13,7 @@ using ACE.Entity;
 using ACE.Entity.Enum;
 using ACE.Entity.Enum.Properties;
 using ACE.Entity.Models;
+using ACE.Networking.Common.Messages.Structures;
 using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Managers;
@@ -27,45 +28,41 @@ namespace ACE.Server.WorldObjects
 {
     partial class WorldObject 
     {
+        // The server's messages use the Describe methods below. These four write the same to a stream, for mods.
+
         public virtual void SerializeUpdateObject(BinaryWriter writer, bool adminvision = false, bool changenodraw = false)
         {
-            // content of these 2 is the same? TODO: Validate that?
-            SerializeCreateObject(writer, false, adminvision, changenodraw);
+            SerializeCreateObject(writer, adminvision, changenodraw);
         }
 
         public virtual void SerializeCreateObject(BinaryWriter writer, bool adminvision = false, bool changenodraw = false)
         {
-            SerializeCreateObject(writer, false, adminvision, changenodraw);
+            writer.WriteGuid(Guid);
+            writer.WriteDefinition(DescribeAppearance());
+            writer.WriteDefinition(DescribePhysics(adminvision, changenodraw));
+            writer.WriteDefinition(DescribeWeenie(adminvision));
         }
 
         public virtual void SerializeGameDataOnly(BinaryWriter writer, bool adminvision = false)
         {
-            SerializeCreateObject(writer, true, adminvision, false);
+            writer.WriteGuid(Guid);
+            writer.WriteDefinition(DescribeWeenie(adminvision));
         }
 
-        /// <summary>
-        /// This is the function used for the GameMessage.ObjDescEvent
-        /// </summary>
-        /// <param name="writer">Passed from the GameMessageEvent</param>
         public virtual void SerializeUpdateModelData(BinaryWriter writer)
         {
             writer.WriteGuid(Guid);
-            SerializeModelData(writer);
+            writer.WriteDefinition(DescribeAppearance());
             writer.Write(Sequences.GetCurrentSequence(SequenceType.ObjectInstance));
             writer.Write(Sequences.GetNextSequence(SequenceType.ObjectVisualDesc));
         }
 
-        private void SerializeCreateObject(BinaryWriter writer, bool gamedataonly, bool adminvision = false, bool changenodraw = false)
+        /// <summary>
+        /// What the messages that create and update an object, and a vendor's list of items, say of it besides its looks and its physics
+        /// </summary>
+        public WeenieDescription DescribeWeenie(bool adminvision)
         {
-            writer.WriteGuid(Guid);
-
-            if (!gamedataonly)
-            {
-                SerializeModelData(writer);
-                SerializePhysicsData(writer, adminvision, changenodraw);
-            }
-
-            var weenieFlags =  CalculateWeenieHeaderFlag();
+            var weenieFlags = CalculateWeenieHeaderFlag();
             var weenieFlags2 = CalculateWeenieHeaderFlag2();
 
             UpdateObjectDescriptionFlags();
@@ -75,186 +72,98 @@ namespace ACE.Server.WorldObjects
             if (adminvision)
                 objDescriptionFlags &= ~ObjectDescriptionFlag.UiHidden;
 
-            writer.Write((uint)weenieFlags);
-            writer.WriteString16L(Name ?? string.Empty);
-            writer.WritePackedDword(WeenieClassId);
-            writer.WritePackedDwordOfKnownType(IconId, 0x6000000);
-            writer.Write((uint)ItemType);
-            writer.Write((uint)objDescriptionFlags);
-            writer.Align();
+            bool Has(WeenieHeaderFlag flag) => (weenieFlags & flag) != 0;
+            bool Has2(WeenieHeaderFlag2 flag) => (weenieFlags2 & flag) != 0;
 
-            if ((objDescriptionFlags & ObjectDescriptionFlag.IncludesSecondHeader) != 0)
-                writer.Write((uint)weenieFlags2);
-
-            if ((weenieFlags & WeenieHeaderFlag.PluralName) != 0)
-                writer.WriteString16L(PluralName);
-
-            if ((weenieFlags & WeenieHeaderFlag.ItemsCapacity) != 0)
-                writer.Write(ItemCapacity ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.ContainersCapacity) != 0)
-                writer.Write(ContainerCapacity ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.AmmoType) != 0)
-                writer.Write((ushort?)AmmoType ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.Value) != 0)
-                writer.Write(Value ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.Usable) != 0)
-                writer.Write((uint?)ItemUseable ?? 0u);
-
-            if ((weenieFlags & WeenieHeaderFlag.UseRadius) != 0)
-                writer.Write(UseRadius ?? 0u);
-
-            if ((weenieFlags & WeenieHeaderFlag.TargetType) != 0)
-                writer.Write((uint?)TargetType ?? 0u);
-
-            if ((weenieFlags & WeenieHeaderFlag.UiEffects) != 0)
-                writer.Write((uint?)UiEffects ?? 0u);
-
-            if ((weenieFlags & WeenieHeaderFlag.CombatUse) != 0)
-                writer.Write((sbyte?)CombatUse ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.Structure) != 0)
-                writer.Write(Structure ?? (ushort)0);
-
-            if ((weenieFlags & WeenieHeaderFlag.MaxStructure) != 0)
-                writer.Write(MaxStructure ?? (ushort)0);
-
-            if ((weenieFlags & WeenieHeaderFlag.StackSize) != 0)
-                writer.Write((ushort?)StackSize ?? (ushort)0);
-
-            if ((weenieFlags & WeenieHeaderFlag.MaxStackSize) != 0)
-                writer.Write(MaxStackSize ?? (ushort)0);
-
-            if ((weenieFlags & WeenieHeaderFlag.Container) != 0)
-                writer.Write(ContainerId ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.Wielder) != 0)
-                writer.Write(WielderId ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.ValidLocations) != 0)
-                writer.Write((uint?)ValidLocations ?? 0u);
-
-            if ((weenieFlags & WeenieHeaderFlag.CurrentlyWieldedLocation) != 0)
-                writer.Write((uint?)CurrentWieldedLocation ?? 0u);
-
-            if ((weenieFlags & WeenieHeaderFlag.Priority) != 0)
-                writer.Write((uint?)ClothingPriority ?? 0u);
-
-            if ((weenieFlags & WeenieHeaderFlag.RadarBlipColor) != 0)
-                writer.Write((byte?)RadarColor ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.RadarBehavior) != 0)
-                writer.Write((byte?)RadarBehavior ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.PScript) != 0)
-                writer.Write(Script ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.Workmanship) != 0)
-                writer.Write(Workmanship ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.Burden) != 0)
-                writer.Write((ushort)(EncumbranceVal ?? 0));
-
-            if ((weenieFlags & WeenieHeaderFlag.Spell) != 0)
-                writer.Write((ushort?)SpellDID ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.HouseOwner) != 0)
+            // The definition makes the two sets of flags again, from the values that are not null
+            return new WeenieDescription
             {
-                // if mansion, send house owner from master copy
-                var houseOwner = HouseOwner;
-                var house = this as House;
-                if (house != null && house.HouseType == HouseType.Mansion)
-                    houseOwner = house.LinkedHouses[0].HouseOwner;
+                Name = Name,
+                ClassId = WeenieClassId,
+                IconId = IconId,
+                Type = ItemType,
+                ObjectFlags = objDescriptionFlags,
 
-                writer.Write(houseOwner ?? 0);
-            }
-
-            if ((weenieFlags & WeenieHeaderFlag.HouseRestrictions) != 0)
-            {
-                var house = this as House;
-
-                // if house object is in dungeon,
-                // send the permissions from the outdoor house
-                if (house.HouseType != HouseType.Apartment && house.CurrentLandblock.IsDungeon)
-                {
-                    house = house.RootHouse;
-                }
-                else
-                {
-                    // if mansion or villa, send permissions from master copy
-                    if (house.HouseType == HouseType.Villa || house.HouseType == HouseType.Mansion)
-                        house = house.RootHouse;
-                }
-
-                writer.Write(new RestrictionDB(house));
-            }
-
-            if ((weenieFlags & WeenieHeaderFlag.HookItemTypes) != 0)
-                writer.Write((uint?)HookItemType ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.Monarch) != 0)
-                writer.Write(MonarchId ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.HookType) != 0)
-                writer.Write(HookType ?? 0);
-
-            if ((weenieFlags & WeenieHeaderFlag.IconOverlay) != 0)
-                writer.WritePackedDwordOfKnownType((IconOverlayId ?? 0), 0x6000000);
-
-            if ((weenieFlags2 & WeenieHeaderFlag2.IconUnderlay) != 0)
-                writer.WritePackedDwordOfKnownType((IconUnderlayId ?? 0), 0x6000000);
-
-            if ((weenieFlags & WeenieHeaderFlag.MaterialType) != 0)
-                writer.Write((uint)(MaterialType ?? 0u));
-
-            if ((weenieFlags2 & WeenieHeaderFlag2.Cooldown) != 0)
-                writer.Write(CooldownId ?? 0);
-
-            if ((weenieFlags2 & WeenieHeaderFlag2.CooldownDuration) != 0)
-                writer.Write((double?)CooldownDuration ?? 0u);
-
-            if ((weenieFlags2 & WeenieHeaderFlag2.PetOwner) != 0)
-                writer.Write(PetOwner ?? 0);
-
-            writer.Align();
+                PluralName = Has(WeenieHeaderFlag.PluralName) ? PluralName : null,
+                ItemsCapacity = Has(WeenieHeaderFlag.ItemsCapacity) ? ItemCapacity : null,
+                ContainersCapacity = Has(WeenieHeaderFlag.ContainersCapacity) ? ContainerCapacity : null,
+                AmmoType = Has(WeenieHeaderFlag.AmmoType) ? AmmoType : null,
+                Value = Has(WeenieHeaderFlag.Value) ? (uint?)Value : null,
+                Usable = Has(WeenieHeaderFlag.Usable) ? ItemUseable : null,
+                UseRadius = Has(WeenieHeaderFlag.UseRadius) ? UseRadius : null,
+                TargetType = Has(WeenieHeaderFlag.TargetType) ? TargetType : null,
+                UiEffects = Has(WeenieHeaderFlag.UiEffects) ? UiEffects : null,
+                CombatUse = Has(WeenieHeaderFlag.CombatUse) ? CombatUse : null,
+                Structure = Has(WeenieHeaderFlag.Structure) ? Structure : null,
+                MaxStructure = Has(WeenieHeaderFlag.MaxStructure) ? MaxStructure : null,
+                StackSize = Has(WeenieHeaderFlag.StackSize) ? (ushort?)StackSize : null,
+                MaxStackSize = Has(WeenieHeaderFlag.MaxStackSize) ? MaxStackSize : null,
+                ContainerId = Has(WeenieHeaderFlag.Container) ? ContainerId : null,
+                WielderId = Has(WeenieHeaderFlag.Wielder) ? WielderId : null,
+                ValidLocations = Has(WeenieHeaderFlag.ValidLocations) ? ValidLocations : null,
+                CurrentLocation = Has(WeenieHeaderFlag.CurrentlyWieldedLocation) ? CurrentWieldedLocation : null,
+                Priority = Has(WeenieHeaderFlag.Priority) ? ClothingPriority : null,
+                RadarColor = Has(WeenieHeaderFlag.RadarBlipColor) ? RadarColor : null,
+                RadarBehavior = Has(WeenieHeaderFlag.RadarBehavior) ? RadarBehavior : null,
+                Script = Has(WeenieHeaderFlag.PScript) ? Script : null,
+                Workmanship = Has(WeenieHeaderFlag.Workmanship) ? Workmanship : null,
+                Burden = Has(WeenieHeaderFlag.Burden) ? (ushort?)EncumbranceVal : null,
+                SpellId = Has(WeenieHeaderFlag.Spell) ? (ushort?)SpellDID : null,
+                HouseOwnerId = Has(WeenieHeaderFlag.HouseOwner) ? GetHouseOwnerToSend() : null,
+                HouseRestrictions = Has(WeenieHeaderFlag.HouseRestrictions) ? GetHouseRestrictionsToSend().ToDefinition() : null,
+                HookItemTypes = Has(WeenieHeaderFlag.HookItemTypes) ? (ItemType?)HookItemType : null,
+                MonarchId = Has(WeenieHeaderFlag.Monarch) ? MonarchId : null,
+                HookType = Has(WeenieHeaderFlag.HookType) ? (HookType?)HookType : null,
+                IconOverlayId = Has(WeenieHeaderFlag.IconOverlay) ? IconOverlayId : null,
+                IconUnderlayId = Has2(WeenieHeaderFlag2.IconUnderlay) ? IconUnderlayId : null,
+                Material = Has(WeenieHeaderFlag.MaterialType) ? MaterialType : null,
+                CooldownId = Has2(WeenieHeaderFlag2.Cooldown) ? (uint?)CooldownId : null,
+                CooldownDuration = Has2(WeenieHeaderFlag2.CooldownDuration) ? CooldownDuration : null,
+                PetOwnerId = Has2(WeenieHeaderFlag2.PetOwner) ? PetOwner : null,
+            };
         }
 
-        private void SerializeModelData(BinaryWriter writer)
+        private uint? GetHouseOwnerToSend()
+        {
+            // if mansion, send house owner from master copy
+            if (this is House house && house.HouseType == HouseType.Mansion)
+                return house.LinkedHouses[0].HouseOwner;
+
+            return HouseOwner;
+        }
+
+        private RestrictionDB GetHouseRestrictionsToSend()
+        {
+            var house = this as House;
+
+            // if house object is in dungeon,
+            // send the permissions from the outdoor house
+            if (house.HouseType != HouseType.Apartment && house.CurrentLandblock.IsDungeon)
+            {
+                house = house.RootHouse;
+            }
+            else
+            {
+                // if mansion or villa, send permissions from master copy
+                if (house.HouseType == HouseType.Villa || house.HouseType == HouseType.Mansion)
+                    house = house.RootHouse;
+            }
+
+            return new RestrictionDB(house);
+        }
+
+        /// <summary>
+        /// What the messages that create and update an object, and GameMessageObjDescEvent, say of its looks
+        /// </summary>
+        public ObjectAppearance DescribeAppearance()
         {
             var objDesc = CalculateObjDesc();
 
-            writer.Write((byte)0x11);
-            writer.Write((byte)objDesc.SubPalettes.Count);
-            writer.Write((byte)objDesc.TextureChanges.Count);
-            writer.Write((byte)objDesc.AnimPartChanges.Count);
-
-            if (objDesc.SubPalettes.Count > 0)
-                writer.WritePackedDwordOfKnownType(objDesc.PaletteID, 0x4000000);
-
-            foreach (var palette in objDesc.SubPalettes)
-            {
-                writer.WritePackedDwordOfKnownType(palette.SubPaletteId, 0x4000000);
-                writer.Write((byte)palette.Offset);
-                writer.Write((byte)palette.Length);
-            }
-
-            foreach (var texture in objDesc.TextureChanges)
-            {
-                writer.Write(texture.PartIndex);
-                writer.WritePackedDwordOfKnownType(texture.OldTexture, 0x5000000);
-                writer.WritePackedDwordOfKnownType(texture.NewTexture, 0x5000000);
-            }
-
-            foreach (var model in objDesc.AnimPartChanges)
-            {
-                writer.Write(model.Index);
-                writer.WritePackedDwordOfKnownType(model.AnimationId, 0x1000000);
-            }
-
-            writer.Align();
+            return new ObjectAppearance(
+                objDesc.PaletteID,
+                objDesc.SubPalettes.ConvertAll(p => new SubPaletteChange(p.SubPaletteId, (byte)p.Offset, (byte)p.Length)),
+                objDesc.TextureChanges.ConvertAll(t => new TextureChange(t.PartIndex, t.OldTexture, t.NewTexture)),
+                objDesc.AnimPartChanges.ConvertAll(a => new AnimPartChange(a.Index, a.AnimationId)));
         }
 
         /// <summary>
@@ -279,18 +188,11 @@ namespace ACE.Server.WorldObjects
         }
 
         /// <summary>
-        /// Sent as part of the CreateObject message, PhysicsDesc in protocol docs
+        /// What the messages that create and update an object say of its physics, PhysicsDesc in protocol docs
         /// </summary>
-        private void SerializePhysicsData(BinaryWriter writer, bool adminvision = false, bool changenodraw = false)
+        public PhysicsDescription DescribePhysics(bool adminvision, bool changenodraw)
         {
             var physicsDescriptionFlag = CalculatedPhysicsDescriptionFlag();
-
-            if (adminvision && this is Player && CloakStatus == CloakStatus.On)
-            {
-                physicsDescriptionFlag |= PhysicsDescriptionFlag.Translucency;
-            }
-
-            writer.Write((uint)physicsDescriptionFlag);
 
             var physicsState = GetPhysicsStateOrDefault();
 
@@ -303,124 +205,48 @@ namespace ACE.Server.WorldObjects
             if (this is SpellProjectile && PropertyManager.GetBool("spell_projectile_ethereal").Item)
                 physicsState |= PhysicsState.Ethereal;
 
-            writer.Write((uint)physicsState);
+            var translucency = (physicsDescriptionFlag & PhysicsDescriptionFlag.Translucency) != 0 ? Translucency : null;
 
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.Movement) != 0)
+            if (adminvision && this is Player && CloakStatus == CloakStatus.On)
+                translucency = 0.5f;
+
+            bool Has(PhysicsDescriptionFlag flag) => (physicsDescriptionFlag & flag) != 0;
+
+            // The definition makes the flags again, from the values that are not null
+            return new PhysicsDescription
             {
-                /* OLD METHOD
-                var movementData = new MovementData(this, CurrentMotionState).Serialize();
-
-                writer.Write((uint)movementData.Length);
-
-                if (movementData.Length > 0)
-                {
-                    writer.Write(movementData);
-                    writer.Write(Convert.ToUInt32(CurrentMotionState.IsAutonomous));
-                }
-                */
-
-                var movementData = new MovementData(this, CurrentMotionState);
-
-                // We'll come back to here to write the length
-                var preWritePosition = writer.BaseStream.Position;
-                writer.Write((uint)0);
-
-                writer.Write(movementData, false);
-
-                var postWritePosition = writer.BaseStream.Position;
-
-                if (preWritePosition + 4 != postWritePosition)
-                {
-                    // Go back and write the length
-                    writer.BaseStream.Position = preWritePosition;
-                    writer.Write((uint)(postWritePosition - preWritePosition - 4));
-
-                    writer.BaseStream.Position = postWritePosition;
-                    writer.Write(Convert.ToUInt32(CurrentMotionState.IsAutonomous));
-                }
-            }
-            else if ((physicsDescriptionFlag & PhysicsDescriptionFlag.AnimationFrame) != 0)
-                writer.Write(((uint)(Placement ?? ACE.Entity.Enum.Placement.Default)));
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.Position) != 0)
-                Location.Serialize(writer);
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.MTable) != 0)
-                writer.Write(MotionTableId);
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.STable) != 0)
-                writer.Write(SoundTableId);
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.PeTable) != 0)
-                writer.Write(PhysicsTableId);
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.CSetup) != 0)
-                writer.Write(SetupTableId);
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.Parent) != 0)
-            {
-                writer.Write(WielderId ?? 0);
-                writer.Write((uint)(ParentLocation ?? 0));
-            }
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.Children) != 0)
-            {
-                writer.Write(Children.Count);
-                foreach (var child in Children)
-                {
-                    writer.Write(child.Guid);
-                    writer.Write(child.LocationId);
-                }
-            }
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.ObjScale) != 0)
-                writer.Write(ObjScale ?? 0f);
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.Friction) != 0)
-                writer.Write(Friction ?? 0f);
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.Elasticity) != 0)
-                writer.Write(Elasticity ?? 0f);
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.Translucency) != 0)
-                if (adminvision && this is Player && CloakStatus == CloakStatus.On)
-                    writer.Write(0.5f);
-                else
-                    writer.Write(Translucency ?? 0f);
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.Velocity) != 0)
-            {
-                writer.Write(Velocity);
-            }
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.Acceleration) != 0)
-            {
-                writer.Write(Acceleration);
-            }
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.Omega) != 0)
-            {
-                writer.Write(Omega);
-            }
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.DefaultScript) != 0)
-                writer.Write(DefaultScriptId ?? 0);
-
-            if ((physicsDescriptionFlag & PhysicsDescriptionFlag.DefaultScriptIntensity) != 0)
-                writer.Write(DefaultScriptIntensity ?? 0f);
-
-            // timestamps
-            writer.Write(Sequences.GetCurrentSequence(SequenceType.ObjectPosition));        // 0
-            writer.Write(Sequences.GetCurrentSequence(SequenceType.ObjectMovement));        // 1
-            writer.Write(Sequences.GetCurrentSequence(SequenceType.ObjectState));           // 2
-            writer.Write(Sequences.GetCurrentSequence(SequenceType.ObjectVector));          // 3
-            writer.Write(Sequences.GetCurrentSequence(SequenceType.ObjectTeleport));        // 4
-            writer.Write(Sequences.GetCurrentSequence(SequenceType.ObjectServerControl));   // 5
-            writer.Write(Sequences.GetCurrentSequence(SequenceType.ObjectForcePosition));   // 6
-            writer.Write(Sequences.GetCurrentSequence(SequenceType.ObjectVisualDesc));      // 7
-            writer.Write(Sequences.GetCurrentSequence(SequenceType.ObjectInstance));        // 8
-
-            writer.Align();
+                State = physicsState,
+                Movement = Has(PhysicsDescriptionFlag.Movement) ? CurrentMotionState.ToDefinition() : null,
+                IsMovementAutonomous = Has(PhysicsDescriptionFlag.Movement) && CurrentMotionState.IsAutonomous,
+                Placement = Has(PhysicsDescriptionFlag.AnimationFrame) ? Placement : null,
+                Position = Has(PhysicsDescriptionFlag.Position) ? Location.ToDefinition() : null,
+                MotionTableId = Has(PhysicsDescriptionFlag.MTable) ? MotionTableId : null,
+                SoundTableId = Has(PhysicsDescriptionFlag.STable) ? SoundTableId : null,
+                PhysicsScriptTableId = Has(PhysicsDescriptionFlag.PeTable) ? PhysicsTableId : null,
+                SetupId = Has(PhysicsDescriptionFlag.CSetup) ? SetupTableId : null,
+                ParentId = Has(PhysicsDescriptionFlag.Parent) ? WielderId : null,
+                ParentLocation = ParentLocation ?? 0,
+                Children = Has(PhysicsDescriptionFlag.Children) ? Children.ConvertAll(c => new ChildObject(c.Guid, (ParentLocation)c.LocationId)) : null,
+                Scale = Has(PhysicsDescriptionFlag.ObjScale) ? ObjScale : null,
+                Friction = Has(PhysicsDescriptionFlag.Friction) ? Friction : null,
+                Elasticity = Has(PhysicsDescriptionFlag.Elasticity) ? Elasticity : null,
+                Translucency = translucency,
+                Velocity = Has(PhysicsDescriptionFlag.Velocity) ? Velocity : null,
+                Acceleration = Has(PhysicsDescriptionFlag.Acceleration) ? Acceleration : null,
+                AngularVelocity = Has(PhysicsDescriptionFlag.Omega) ? Omega : null,
+                DefaultScript = Has(PhysicsDescriptionFlag.DefaultScript) ? (PlayScript?)DefaultScriptId : null,
+                DefaultScriptIntensity = Has(PhysicsDescriptionFlag.DefaultScriptIntensity) ? DefaultScriptIntensity : null,
+                Sequences = new ObjectSequences(
+                    Sequences.GetCurrentSequenceValue(SequenceType.ObjectPosition),
+                    Sequences.GetCurrentSequenceValue(SequenceType.ObjectMovement),
+                    Sequences.GetCurrentSequenceValue(SequenceType.ObjectState),
+                    Sequences.GetCurrentSequenceValue(SequenceType.ObjectVector),
+                    Sequences.GetCurrentSequenceValue(SequenceType.ObjectTeleport),
+                    Sequences.GetCurrentSequenceValue(SequenceType.ObjectServerControl),
+                    Sequences.GetCurrentSequenceValue(SequenceType.ObjectForcePosition),
+                    Sequences.GetCurrentSequenceValue(SequenceType.ObjectVisualDesc),
+                    Sequences.GetCurrentSequenceValue(SequenceType.ObjectInstance)),
+            };
         }
 
         public DateTime LastUpdatePosition;

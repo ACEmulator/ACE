@@ -5,7 +5,6 @@ using System.Threading;
 using Microsoft.Extensions.Logging;
 
 using ACE.Common;
-using ACE.Common.Extensions;
 using ACE.Common.Logging;
 using ACE.Database;
 using ACE.DatLoader;
@@ -17,7 +16,9 @@ using ACE.Server.Managers;
 using ACE.Server.Network.Enum;
 using ACE.Server.Network.GameMessages;
 using ACE.Server.Network.GameMessages.Messages;
+using ACE.Server.Network.Structure;
 
+using CharacterCreateMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageCharacterCreate;
 using CharacterDeleteMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageCharacterDeleteRequest;
 using CharacterEnterWorldMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageCharacterEnterWorld;
 using CharacterEnterWorldRequestMessage = ACE.Networking.Common.Messages.GameMessages.GameMessageCharacterEnterWorldRequest;
@@ -31,11 +32,9 @@ namespace ACE.Server.Network.Handlers
         private static readonly ILogger log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
         [GameMessage(GameMessageOpcode.CharacterCreate, SessionState.AuthConnected)]
-        public static void CharacterCreate(ClientMessage message, Session session)
+        public static void CharacterCreate(Session session, in CharacterCreateMessage message)
         {
-            string clientString = message.Payload.ReadString16L();
-
-            if (clientString != session.Account)
+            if (message.Account != session.Account)
                 return;
 
             if (ServerManager.ShutdownInProgress)
@@ -45,16 +44,13 @@ namespace ACE.Server.Network.Handlers
             }
 
             if (WorldManager.WorldStatus == WorldManager.WorldStatusState.Open || session.AccessLevel > AccessLevel.Player)
-                CharacterCreateEx(message, session);
+                CharacterCreateEx(session, message.Character.ToCharacterCreateInfo());
             else
                 session.SendCharacterError(CharacterError.LogonServerFull);
         }
 
-        private static void CharacterCreateEx(ClientMessage message, Session session)
+        private static void CharacterCreateEx(Session session, CharacterCreateInfo characterCreateInfo)
         {
-            var characterCreateInfo = new CharacterCreateInfo();
-            characterCreateInfo.Unpack(message.Payload);
-            
             if (PropertyManager.GetBool("taboo_table").Item && DatManager.PortalDat.TabooTable.ContainsBadWord(characterCreateInfo.Name.ToLowerInvariant()))
             {
                 SendCharacterCreateResponse(session, CharacterGenerationVerificationResponse.NameBanned);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Numerics;
 using System.Reflection;
@@ -11,17 +12,21 @@ using System.Threading;
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
+using ACE.Common;
 using ACE.Database;
 using ACE.Entity;
 using ACE.Entity.Enum.Properties;
 using ACE.Entity.Models;
 using ACE.Physics.Common;
+using ACE.Server.Entity;
+using ACE.Server.Managers;
 using ACE.Server.Network;
 using ACE.Server.Network.GameEvent;
 using ACE.Server.Network.GameMessages;
 using ACE.Server.Network.Sequence;
 using ACE.Server.WorldObjects;
 using ACE.Server.WorldObjects.Entity;
+using ACE.Server.WorldObjects.Managers;
 
 namespace ACE.Server.Tests.Network.Outbound
 {
@@ -35,6 +40,15 @@ namespace ACE.Server.Tests.Network.Outbound
         {
             // The old statements ask for code page 1252 by its number, which works once this is done: the server does it when it starts
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+            // Some messages look at the server's settings
+            if (ConfigManager.Config == null)
+                ConfigManager.Initialize(new MasterConfiguration());
+
+            SetSetting("max_chars_per_account", 11);
+            SetSetting("use_turbine_chat", true);
+            SetSetting("allow_highres_dat", true);
+            SetSetting("house_rent_enabled", true);
 
             // The first use of Player asks the world database for the weenies of eleven portals. With "there is none" in the cache,
             // a test can make a player without a database.
@@ -156,6 +170,103 @@ namespace ACE.Server.Tests.Network.Outbound
             typeof(WorldObject).GetField("BiotaDatabaseLock", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).SetValue(worldObject, new ReaderWriterLockSlim());
 
             return worldObject;
+        }
+
+        /// <summary>
+        /// A player as NewPlayer makes one, with a character, attributes, vitals and skills too, and room for what a player has.
+        /// </summary>
+        public static Player NewFullPlayer(uint guid)
+        {
+            var player = NewPlayer(guid);
+
+            var character = new ACE.Database.Models.Shard.Character
+            {
+                Id = guid,
+                Name = "Zo\u00EB",
+                CharacterOptions1 = 0x50C4A54A,
+                CharacterOptions2 = 0x00948700,
+                SpellbookFilters = 0x3FFF,
+                HairTexture = 0x05001234,
+                DefaultHairTexture = 0x05004321,
+            };
+
+            SetMember(player, "Character", character);
+            SetMember(player, "CharacterDatabaseLock", new ReaderWriterLockSlim());
+            SetMember(player, "Inventory", new Dictionary<ObjectGuid, WorldObject>());
+            SetMember(player, "EquippedObjects", new Dictionary<ObjectGuid, WorldObject>());
+            SetMember(player, "Children", new List<HeldItem>());
+            SetMember(player, "ephemeralPositions", new Dictionary<PositionType, Position>());
+            SetMember(player, "positionCache", new Dictionary<PositionType, Position>());
+            SetMember(player, "EnchantmentManager", new EnchantmentManagerWithCaching(player));
+
+            player.Biota.WeenieClassId = 1;
+            player.Biota.WeenieType = ACE.Entity.Enum.WeenieType.Creature;
+            player.Biota.PropertiesEnchantmentRegistry = new List<PropertiesEnchantmentRegistry>();
+
+            var attributes = new Dictionary<PropertyAttribute, CreatureAttribute>();
+            var vitals = new Dictionary<PropertyAttribute2nd, CreatureVital>();
+            var skills = new Dictionary<ACE.Entity.Enum.Skill, CreatureSkill>();
+
+            for (var i = 1u; i <= 6; i++)
+                attributes[(PropertyAttribute)i] = NewAttribute(i * 10);
+
+            for (var i = 1u; i <= 5; i += 2)
+                vitals[(PropertyAttribute2nd)i] = NewVital(i * 100);
+
+            foreach (var skill in new[] { 6u, 38u, 7u, 21u, 54u, 1u })
+                skills[(ACE.Entity.Enum.Skill)skill] = NewSkill(skill);
+
+            SetMember(player, "Attributes", attributes);
+            SetMember(player, "Vitals", vitals);
+            SetMember(player, "Skills", skills);
+
+            foreach (var part in attributes.Values.Concat<object>(vitals.Values).Concat(skills.Values))
+                SetMember(part, "creature", player);
+
+            return player;
+        }
+
+        /// <summary>
+        /// Sets a field, or the field behind a property, of the object's class or one that it comes from.
+        /// </summary>
+        public static void SetMember(object target, string name, object value)
+        {
+            var flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+
+            for (var type = target.GetType(); type != null; type = type.BaseType)
+            {
+                var field = type.GetField(name, flags) ?? type.GetField($"<{name}>k__BackingField", flags);
+
+                if (field == null)
+                    continue;
+
+                field.SetValue(target, value);
+                return;
+            }
+
+            Assert.Fail($"{target.GetType().Name} has no {name}.");
+        }
+
+        public static void SetPosition(WorldObject worldObject, PositionType type, Position position)
+        {
+            var field = typeof(WorldObject).GetField("positionCache", BindingFlags.Instance | BindingFlags.NonPublic);
+
+            ((Dictionary<PositionType, Position>)field.GetValue(worldObject))[type] = position;
+        }
+
+        /// <summary>
+        /// Gives a setting of the server a value, so that no database is asked for it.
+        /// </summary>
+        public static void SetSetting(string key, bool value) => SetSetting("CachedBooleanSettings", key, value);
+
+        public static void SetSetting(string key, long value) => SetSetting("CachedLongSettings", key, value);
+
+        private static void SetSetting<T>(string cache, string key, T value)
+        {
+            var settings = (System.Collections.IDictionary)typeof(PropertyManager).GetField(cache, BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            var entryType = settings.GetType().GetGenericArguments()[1];
+
+            settings[key] = Activator.CreateInstance(entryType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new object[] { false, value, "" }, null);
         }
 
         /// <summary>

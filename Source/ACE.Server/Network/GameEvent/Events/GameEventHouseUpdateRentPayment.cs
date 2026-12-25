@@ -1,19 +1,12 @@
-using System;
-using System.Collections.Generic;
-using ACE.Server.Network.Structure;
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventUpdateRentPayment;
 
 namespace ACE.Server.Network.GameEvent.Events
 {
     public class GameEventHouseUpdateRentPayment : GameEventMessage
     {
         public GameEventHouseUpdateRentPayment(Session session)
-            : base(GameEventType.UpdateRentPayment, GameMessageGroup.UIQueue, session, 80) // Only 32 and 80 seen in retail pcaps
+            : base(GameEventType.UpdateRentPayment, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(null)))
         {
-            //Console.WriteLine("Sending 0x228 - House - UpdateRentPayment");
-
-            var payments = new List<HousePayment>();
-
-            Writer.Write(payments);
         }
     }
 }

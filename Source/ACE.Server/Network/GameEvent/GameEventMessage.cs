@@ -78,5 +78,17 @@ namespace ACE.Server.Network.GameEvent
                 writer.Dispose();
             }
         }
+
+        /// <summary>
+        /// Returns an event that is its header and nothing else. It takes the session's next event number.
+        /// </summary>
+        protected static byte[] BuildEmptyEvent(Session session, GameEventType eventType)
+        {
+            var writer = new Library.MessageWriter(stackalloc byte[16]);
+
+            Library.MessageHeader.WriteGameEvent(ref writer, session.Player != null ? session.Player.Guid.Full : 0, session.GameEventSequence++, (Library.GameEventType)eventType);
+
+            return writer.WrittenSpan.ToArray();
+        }
     }
 }

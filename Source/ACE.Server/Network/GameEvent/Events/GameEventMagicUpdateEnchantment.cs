@@ -1,5 +1,7 @@
 using ACE.Server.Network.Structure;
 
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventMagicUpdateEnchantment;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     /// <summary>
@@ -8,9 +10,8 @@ namespace ACE.Server.Network.GameEvent.Events
     public class GameEventMagicUpdateEnchantment : GameEventMessage
     {
         public GameEventMagicUpdateEnchantment(Session session, Enchantment enchantment)
-            : base(GameEventType.MagicUpdateEnchantment, GameMessageGroup.UIQueue, session, 68)
+            : base(GameEventType.MagicUpdateEnchantment, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(enchantment.ToDefinition())))
         {
-            Writer.Write(enchantment);
         }
     }
 }

@@ -1,6 +1,7 @@
-using System;
 using ACE.Server.Network.Structure;
 using ACE.Server.WorldObjects;
+
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventUpdateHAR;
 
 namespace ACE.Server.Network.GameEvent.Events
 {
@@ -10,13 +11,8 @@ namespace ACE.Server.Network.GameEvent.Events
     public class GameEventUpdateHAR : GameEventMessage
     {
         public GameEventUpdateHAR(Session session, House house)
-            : base(GameEventType.UpdateHAR, GameMessageGroup.UIQueue, session, 56) // Only 40 and 56 seen in retail pcaps
+            : base(GameEventType.UpdateHAR, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(new HouseAccess(house).ToDefinition())))
         {
-            //Console.WriteLine("Sending 0x257 - Update House Access Records (HAR)");
-
-            var har = new HouseAccess(house);
-
-            Writer.Write(har);
         }
     }
 }

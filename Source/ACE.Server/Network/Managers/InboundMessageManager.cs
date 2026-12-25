@@ -20,15 +20,11 @@ namespace ACE.Server.Network.Managers
     /// Hands each message from a client to its handler: a public static method with a GameMessage or a GameAction attribute.<para />
     /// A handler takes the library's definition of its message, (Session session, in TMessage message), and the message is read by that
     /// definition where it arrives, on the network's thread: a message that its definition refuses reaches no handler.
-    /// A handler can also take the fields as they came, (ClientMessage message, Session session), and read them itself.<para />
     /// Every handler runs later, on the world's thread, from NetworkManager.InboundMessageQueue.
     /// </summary>
     public static class InboundMessageManager
     {
         private static readonly ILogger log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
-
-        public delegate void MessageHandler(ClientMessage message, Session session);
-        public delegate void ActionHandler(ClientMessage message, Session session);
 
         private static MessageDispatcher<Session> dispatcher;
 
@@ -53,34 +49,8 @@ namespace ACE.Server.Network.Managers
         {
             var parameters = methodInfo.GetParameters();
 
-            var needsPlayer = state == SessionState.WorldConnected;
-
-            if (parameters.Length == 2 && parameters[0].ParameterType == typeof(ClientMessage))
-            {
-                var handler = methodInfo.CreateDelegate<MessageHandler>();
-
-                if (isAction)
-                {
-                    dispatcher.RegisterAction((ACE.Networking.Common.Messages.GameActionType)kind, (session, fields) =>
-                    {
-                        if (session.State == state)
-                            NetworkManager.InboundMessageQueue.EnqueueAction(new QueuedFields(session, kind, true, needsPlayer, new ClientMessage((uint)GameMessageOpcode.GameAction, fields.ToArray()), handler));
-                    });
-                }
-                else
-                {
-                    dispatcher.Register((ACE.Networking.Common.Messages.GameMessageOpcode)kind, (session, fields) =>
-                    {
-                        if (session.State == state)
-                            NetworkManager.InboundMessageQueue.EnqueueAction(new QueuedFields(session, kind, false, needsPlayer, new ClientMessage(kind, fields.ToArray()), handler));
-                    });
-                }
-
-                return;
-            }
-
             if (parameters.Length != 2 || parameters[0].ParameterType != typeof(Session) || !parameters[1].ParameterType.IsByRef)
-                throw new InvalidOperationException($"{methodInfo.DeclaringType.Name}.{methodInfo.Name} is no message handler: it takes neither (ClientMessage, Session) nor (Session, in TMessage).");
+                throw new InvalidOperationException($"{methodInfo.DeclaringType.Name}.{methodInfo.Name} is no message handler: it does not take (Session, in TMessage).");
 
             var add = typeof(InboundMessageManager).GetMethod(isAction ? nameof(AddAction) : nameof(AddMessage), BindingFlags.NonPublic | BindingFlags.Static);
 
@@ -212,23 +182,6 @@ namespace ACE.Server.Network.Managers
             protected override void Handle()
             {
                 handler(Session, in message);
-            }
-        }
-
-        private sealed class QueuedFields : Queued
-        {
-            private readonly ClientMessage message;
-            private readonly MessageHandler handler;
-
-            public QueuedFields(Session session, uint kind, bool isAction, bool needsPlayer, ClientMessage message, MessageHandler handler) : base(session, kind, isAction, needsPlayer)
-            {
-                this.message = message;
-                this.handler = handler;
-            }
-
-            protected override void Handle()
-            {
-                handler(message, Session);
             }
         }
     }
