@@ -14,7 +14,7 @@ namespace ACE.Server.Network.Structure
     public static class MotionDefinitionExtensions
     {
         /// <summary>
-        /// What a MovementData made from the motion sends, without making one.
+        /// What a motion that the server gives an object sends.
         /// </summary>
         public static Library.MovementData ToDefinition(this Motion motion)
         {
@@ -52,40 +52,18 @@ namespace ACE.Server.Network.Structure
             return data;
         }
 
+        /// <summary>
+        /// What a player's own movement sends, which is always a state.
+        /// </summary>
         public static Library.MovementData ToDefinition(this MovementData movement)
         {
-            var data = NewMovementData(movement.MovementType, movement.MotionFlags, movement.CurrentStyle);
+            var state = movement.Invalid.State;
 
-            switch (movement.MovementType)
+            return NewMovementData(MovementType.Invalid, movement.MotionFlags, movement.CurrentStyle) with
             {
-                case MovementType.Invalid:
-
-                    var state = movement.Invalid.State;
-
-                    return data with
-                    {
-                        State = state.ToDefinition(state.CurrentStyle, state.Flags),
-                        StickyObjectId = (movement.MotionFlags & MotionFlags.StickToObject) != 0 ? movement.Invalid.StickyObject.Full : null,
-                    };
-
-                case MovementType.MoveToObject:
-                    var toObject = movement.MoveToObject;
-                    return data.WithMove(toObject.Target.Full, toObject.Origin.CellID, toObject.Origin.Position, toObject.MoveToParams, toObject.RunRate);
-
-                case MovementType.MoveToPosition:
-                    var toPosition = movement.MoveToPosition;
-                    return data.WithMove(0, toPosition.Origin.CellID, toPosition.Origin.Position, toPosition.MoveToParams, toPosition.RunRate);
-
-                case MovementType.TurnToObject:
-                    var turnTo = movement.TurnToObject;
-                    return data.WithTurn(turnTo.Target.Full, turnTo.DesiredHeading, turnTo.TurnToParameters.MovementParams, turnTo.TurnToParameters.Speed, turnTo.TurnToParameters.DesiredHeading);
-
-                case MovementType.TurnToHeading:
-                    var turn = movement.TurnToHeading.TurnToParameters;
-                    return data.WithTurn(0, 0, turn.MovementParams, turn.Speed, turn.DesiredHeading);
-            }
-
-            return data;
+                State = state.ToDefinition(state.CurrentStyle, state.Flags),
+                StickyObjectId = (movement.MotionFlags & MotionFlags.StickToObject) != 0 ? movement.Invalid.StickyObject.Full : null,
+            };
         }
 
         private static Library.MovementData NewMovementData(MovementType type, MotionFlags flags, MotionStance stance)

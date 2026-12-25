@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 
 using ACE.Entity;
 using ACE.Entity.Enum;
@@ -81,44 +80,6 @@ namespace ACE.Server.Network.Structure
                 if (owner.Guid.Full != accountPlayer.Key)
                     Roommates.Add(accountPlayer.Value.Guid);
             }
-        }
-    }
-
-    public static class HouseAccessExtensions
-    {
-        public static void Write(this BinaryWriter writer, HouseAccess har)
-        {
-            writer.Write(har.Version);
-            writer.Write((uint)har.Bitmask);
-            writer.Write(har.MonarchID.Full);
-            writer.Write(har.GuestList);
-            writer.Write(har.Roommates);
-        }
-
-        // not found in retail pcaps, using client HAR constructor default
-        private static readonly GuidComparer guestComparer = new GuidComparer(64);
-
-        public static void Write(this BinaryWriter writer, Dictionary<ObjectGuid, GuestInfo> guestList)
-        {
-            PackableHashTable.WriteHeader(writer, guestList.Count, guestComparer.NumBuckets);
-
-            var sorted = new SortedDictionary<ObjectGuid, GuestInfo>(guestList, guestComparer);
-
-            foreach (var kvp in sorted)
-            {
-                writer.Write(kvp.Key.Full);
-                writer.Write(kvp.Value);
-            }
-        }
-
-        public static void Write(this BinaryWriter writer, List<ObjectGuid> roommates)
-        {
-            // unused in client ui
-
-            writer.Write(roommates.Count);
-
-            foreach (var roommate in roommates)
-                writer.Write(roommate.Full);
         }
     }
 }

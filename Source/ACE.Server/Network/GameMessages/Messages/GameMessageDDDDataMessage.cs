@@ -1,4 +1,6 @@
 
+using System;
+
 using ACE.DatLoader;
 using ACE.Server.Managers;
 
@@ -54,7 +56,7 @@ namespace ACE.Server.Network.GameMessages.Messages
             if (datFileContents == null)
             {
                 // do something here?
-                return FinishBuild(StartBuild(GameMessageOpcode.DDD_DataMessage));
+                return BitConverter.GetBytes((uint)GameMessageOpcode.DDD_DataMessage);
             }
 
             return BuildMessage(new Definition(

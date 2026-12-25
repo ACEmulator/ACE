@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Numerics;
 
@@ -28,35 +27,6 @@ namespace ACE.Server.WorldObjects
 {
     partial class WorldObject 
     {
-        // The server's messages use the Describe methods below. These four write the same to a stream, for mods.
-
-        public virtual void SerializeUpdateObject(BinaryWriter writer, bool adminvision = false, bool changenodraw = false)
-        {
-            SerializeCreateObject(writer, adminvision, changenodraw);
-        }
-
-        public virtual void SerializeCreateObject(BinaryWriter writer, bool adminvision = false, bool changenodraw = false)
-        {
-            writer.WriteGuid(Guid);
-            writer.WriteDefinition(DescribeAppearance());
-            writer.WriteDefinition(DescribePhysics(adminvision, changenodraw));
-            writer.WriteDefinition(DescribeWeenie(adminvision));
-        }
-
-        public virtual void SerializeGameDataOnly(BinaryWriter writer, bool adminvision = false)
-        {
-            writer.WriteGuid(Guid);
-            writer.WriteDefinition(DescribeWeenie(adminvision));
-        }
-
-        public virtual void SerializeUpdateModelData(BinaryWriter writer)
-        {
-            writer.WriteGuid(Guid);
-            writer.WriteDefinition(DescribeAppearance());
-            writer.Write(Sequences.GetCurrentSequence(SequenceType.ObjectInstance));
-            writer.Write(Sequences.GetNextSequence(SequenceType.ObjectVisualDesc));
-        }
-
         /// <summary>
         /// What the messages that create and update an object, and a vendor's list of items, say of it besides its looks and its physics
         /// </summary>
@@ -1270,46 +1240,6 @@ namespace ACE.Server.WorldObjects
 
                 player.Session.Network.EnqueueSend(msgs);
             }
-        }
-
-        /// <summary>
-        /// Sends network messages to all Players who currently know about this object, and returns those players.<para />
-        /// Mods that were built when the methods above took an array call this one.
-        /// </summary>
-        public List<Player> EnqueueBroadcast(GameMessage[] msgs)
-        {
-            return EnqueueBroadcast(true, msgs);
-        }
-
-        /// <summary>
-        /// Sends network messages to all Players who currently know about this object, and returns those players.<para />
-        /// Mods that were built when the methods above took an array call this one.
-        /// </summary>
-        public List<Player> EnqueueBroadcast(bool sendSelf, GameMessage[] msgs)
-        {
-            if (PhysicsObj == null)
-            {
-                if (Container != null)
-                    return Container.EnqueueBroadcast(sendSelf, msgs);
-
-                return null;
-            }
-
-            if (sendSelf)
-            {
-                if (this is Player self)
-                    self.Session.Network.EnqueueSend(msgs);
-            }
-
-            var nearbyPlayers = PhysicsObj.ObjMaint.GetKnownPlayersValuesAsPlayer();
-            foreach (var player in nearbyPlayers)
-            {
-                if (Visibility && !player.Adminvision)
-                    continue;
-
-                player.Session.Network.EnqueueSend(msgs);
-            }
-            return nearbyPlayers;
         }
 
         public List<Player> EnqueueBroadcast(List<Player> excludePlayers, bool sendSelf = true, params GameMessage[] msgs)

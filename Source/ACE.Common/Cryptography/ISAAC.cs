@@ -19,22 +19,8 @@ namespace ACE.Common.Cryptography
             Initialize(seed);
         }
 
-        private bool isReleased;
-
-        public void ReleaseResources()
-        {
-            isReleased = true;
-            mm = null;
-            randRsl = null;
-        }
-
         public uint Next()
         {
-            if (isReleased)
-            {
-                return 0;
-            }
-
             var issacValue = randRsl[offset];
             if (offset > 0)
                 offset--;

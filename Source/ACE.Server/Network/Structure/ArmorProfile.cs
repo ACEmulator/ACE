@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using ACE.Entity.Enum;
 using ACE.Server.WorldObjects;
 
@@ -56,24 +55,6 @@ namespace ACE.Server.Network.Structure
             effectiveRL = Math.Clamp(effectiveRL, -2.0f, 2.0f);
 
             return effectiveRL;
-        }
-    }
-
-    public static class ArmorProfileExtensions
-    {
-        /// <summary>
-        /// Writes the ArmorProfile to the network stream
-        /// </summary>
-        public static void Write(this BinaryWriter writer, ArmorProfile profile)
-        {
-            writer.Write(profile.SlashingProtection);
-            writer.Write(profile.PiercingProtection);
-            writer.Write(profile.BludgeoningProtection);
-            writer.Write(profile.ColdProtection);
-            writer.Write(profile.FireProtection);
-            writer.Write(profile.AcidProtection);
-            writer.Write(profile.NetherProtection);
-            writer.Write(profile.LightningProtection);
         }
     }
 }

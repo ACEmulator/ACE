@@ -39,7 +39,6 @@ namespace ACE.Common
                 var threadCount = (int)Math.Max(Environment.ProcessorCount * value, 1);
 
                 LandblockManagerParallelOptions.MaxDegreeOfParallelism = threadCount;
-                NetworkManagerParallelOptions.MaxDegreeOfParallelism = threadCount;
             }
         }
 
@@ -73,8 +72,6 @@ namespace ACE.Common
         // World Thread Management
         [JsonIgnore]
         public readonly ParallelOptions LandblockManagerParallelOptions = new ParallelOptions();
-        [JsonIgnore]
-        public readonly ParallelOptions NetworkManagerParallelOptions = new ParallelOptions();
 
         // Database Thread Management
         [JsonIgnore]

@@ -36,16 +36,6 @@ namespace ACE.Server.Network
         /// Queues messages for the client. They leave with the connection's next update, in this order.<para />
         /// This may be called from many threads.
         /// </summary>
-        public void EnqueueSend(GameMessage[] messages)
-        {
-            // mods that were built when the method above took an array call this one
-            EnqueueSend(messages.AsSpan());
-        }
-
-        /// <summary>
-        /// Queues messages for the client. They leave with the connection's next update, in this order.<para />
-        /// This may be called from many threads.
-        /// </summary>
         public void EnqueueSend(IEnumerable<GameMessage> messages)
         {
             foreach (var message in messages)
@@ -55,7 +45,7 @@ namespace ACE.Server.Network
         private void Send(GameMessage message)
         {
             // the connection copies the bytes
-            connection.Send((ACE.Networking.Common.GameMessageGroup)message.Group, new ReadOnlySpan<byte>(message.DataBuffer, 0, message.DataLength));
+            connection.Send((ACE.Networking.Common.GameMessageGroup)message.Group, message.Data);
         }
 
         /// <summary>

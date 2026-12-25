@@ -49,8 +49,6 @@ namespace ACE.Server.Network
 
         public string Account { get; private set; }
 
-        public string LoggingIdentifier { get; private set; } = "Unverified";
-
         public AccessLevel AccessLevel { get; private set; }
 
         public List<Character> Characters { get; } = new List<Character>();

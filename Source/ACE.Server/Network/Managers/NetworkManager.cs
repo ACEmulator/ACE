@@ -181,7 +181,7 @@ namespace ACE.Server.Network.Managers
             var message = new GameMessageCharacterError(error);
 
             connection.AcceptLogin();
-            connection.Send((ACE.Networking.Common.GameMessageGroup)message.Group, new ReadOnlySpan<byte>(message.DataBuffer, 0, message.DataLength));
+            connection.Send((ACE.Networking.Common.GameMessageGroup)message.Group, message.Data);
             connection.Close();
         }
 

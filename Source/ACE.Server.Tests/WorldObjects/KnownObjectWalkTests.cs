@@ -12,11 +12,9 @@ using ACE.Entity.Enum.Properties;
 using ACE.Networking.Common.Connection;
 using ACE.Networking.Server;
 using ACE.Physics.Common;
-using ACE.Server.Entity;
 using ACE.Server.Network;
 using ACE.Server.Network.GameMessages;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Tests.Network.Outbound;
 using ACE.Server.Tests.Physics.Library;
 using ACE.Server.WorldObjects;
 using ACE.Server.WorldObjects.Managers;
@@ -44,7 +42,7 @@ namespace ACE.Server.Tests.WorldObjects
         {
             world = new PhysicsWorld(DatFiles.Require());
 
-            OutboundBytes.SetSetting("mob_awareness_range", 1.0);
+            TestObjects.SetSetting("mob_awareness_range", 1.0);
         }
 
         [TestMethod]
@@ -78,32 +76,12 @@ namespace ACE.Server.Tests.WorldObjects
             Received(stranger);
         }
 
-        /// <summary>
-        /// The form that a mod calls that was built when the server had no other.
-        /// </summary>
-        [TestMethod]
-        public void ABroadcastOfAnArray_ReturnsThePlayers()
-        {
-            var player = NewPlayer(1);
-            var near = NewPlayer(2);
-
-            Knows(player, near);
-
-            CollectionAssert.AreEqual(new[] { near }, player.EnqueueBroadcast(new[] { one, two }));
-            Received(player, one, two);
-            Received(near, one, two);
-
-            CollectionAssert.AreEqual(new[] { near }, player.EnqueueBroadcast(false, new[] { two }));
-            Received(player);
-            Received(near, two);
-        }
-
         [TestMethod]
         public void ABroadcastOfAThingInAPack_ComesFromThePack()
         {
-            var pack = Put(OutboundBytes.NewObject<Container>(0x80000001), 0);
+            var pack = Put(TestObjects.NewObject<Container>(0x80000001), 0);
             var near = NewPlayer(2);
-            var thing = OutboundBytes.NewObject<GenericObject>(0x80000002);
+            var thing = TestObjects.NewObject<GenericObject>(0x80000002);
 
             Knows(pack, near);
 
@@ -182,10 +160,10 @@ namespace ACE.Server.Tests.WorldObjects
 
         private Player NewPlayer(uint number, float distance = 5)
         {
-            var player = OutboundBytes.NewFullPlayer(0x50001000 + number);
+            var player = TestObjects.NewFullPlayer(0x50001000 + number);
             var connection = new ServerConnection(new NoTransport(), player.Session, new ServerConnectionOptions(), 1, 1, 1, 1, 1);
 
-            OutboundBytes.SetMember(player.Session, "Network", new NetworkSession(connection));
+            TestObjects.SetMember(player.Session, "Network", new NetworkSession(connection));
 
             player.Attackable = true;
 
@@ -194,14 +172,14 @@ namespace ACE.Server.Tests.WorldObjects
 
         private Creature NewMonster(uint number, float distance)
         {
-            var monster = OutboundBytes.NewObject<Creature>(0x80001000 + number);
+            var monster = TestObjects.NewObject<Creature>(0x80001000 + number);
 
             monster.Biota.WeenieType = WeenieType.Creature;
             monster.Attackable = true;
             monster.SetProperty(PropertyFloat.VisualAwarenessRange, 30);
 
-            OutboundBytes.SetMember(monster, "IsMonster", true);
-            OutboundBytes.SetMember(monster, "EmoteManager", new EmoteManager(monster));
+            TestObjects.SetMember(monster, "IsMonster", true);
+            TestObjects.SetMember(monster, "EmoteManager", new EmoteManager(monster));
 
             return Put(monster, distance);
         }
@@ -210,14 +188,14 @@ namespace ACE.Server.Tests.WorldObjects
         {
             var place = new Vector3(20 + distance, 20, 94);
 
-            OutboundBytes.Place(worldObject, new Position(0xA9B40001, place, Quaternion.Identity));
+            TestObjects.Place(worldObject, new Position(0xA9B40001, place, Quaternion.Identity));
 
             var physicsObj = new PhysicsObj(world) { Position = new WorldPosition(0xA9B40001, place, Quaternion.Identity) };
 
             physicsObj.SetObjectId(worldObject.Guid.Full);
             physicsObj.SetWeenieObj(new WorldObjectWeenie(worldObject));
 
-            OutboundBytes.SetMember(worldObject, "PhysicsObj", physicsObj);
+            TestObjects.SetMember(worldObject, "PhysicsObj", physicsObj);
 
             alive.Add(worldObject);
 

@@ -1,13 +1,10 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Net;
-using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Threading;
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -17,30 +14,23 @@ using ACE.Database;
 using ACE.Entity;
 using ACE.Entity.Enum.Properties;
 using ACE.Entity.Models;
-using ACE.Physics.Common;
 using ACE.Server.Entity;
 using ACE.Server.Managers;
 using ACE.Server.Network;
-using ACE.Server.Network.GameEvent;
-using ACE.Server.Network.GameMessages;
 using ACE.Server.Network.Sequence;
 using ACE.Server.WorldObjects;
 using ACE.Server.WorldObjects.Entity;
 using ACE.Server.WorldObjects.Managers;
 
-namespace ACE.Server.Tests.Network.Outbound
+namespace ACE.Server.Tests.WorldObjects
 {
     /// <summary>
-    /// For the tests beside this file. Each has the statements that a message class wrote its bytes with before it moved to
-    /// its definition in ACE.Networking, and compares what they write with what the class makes now.
+    /// World objects and players for tests, made without a database.
     /// </summary>
-    public static class OutboundBytes
+    public static class TestObjects
     {
-        static OutboundBytes()
+        static TestObjects()
         {
-            // The old statements ask for code page 1252 by its number, which works once this is done: the server does it when it starts
-            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-
             // Some messages look at the server's settings
             if (ConfigManager.Config == null)
                 ConfigManager.Initialize(new MasterConfiguration());
@@ -70,56 +60,6 @@ namespace ACE.Server.Tests.Network.Outbound
         }
 
         private const uint NoWeenie = 0xFFFFFFF0;
-
-        /// <summary>
-        /// A message as GameMessage's constructor and then the class's own statements wrote it.
-        /// </summary>
-        public static byte[] Message(GameMessageOpcode opcode, Action<BinaryWriter> statements)
-        {
-            var stream = new MemoryStream();
-            var writer = new BinaryWriter(stream);
-
-            if (opcode != GameMessageOpcode.None)
-                writer.Write((uint)opcode);
-
-            statements(writer);
-
-            return stream.ToArray();
-        }
-
-        /// <summary>
-        /// An event as GameEventMessage's constructor and then the class's own statements wrote it.
-        /// </summary>
-        public static byte[] Event(Session session, GameEventType eventType, Action<BinaryWriter> statements)
-        {
-            var stream = new MemoryStream();
-            var writer = new BinaryWriter(stream);
-
-            writer.Write((uint)GameMessageOpcode.GameEvent);
-
-            var guid = session.Player != null ? session.Player.Guid : new ObjectGuid(0);
-
-            writer.WriteGuid(guid);
-            writer.Write(session.GameEventSequence++);
-            writer.Write((uint)eventType);
-
-            statements(writer);
-
-            return stream.ToArray();
-        }
-
-        public static void Same(byte[] expected, GameMessage actual)
-        {
-            Assert.AreEqual(Convert.ToHexString(expected), Convert.ToHexString(actual.Data.ToArray()));
-        }
-
-        /// <summary>
-        /// A session with events sent before, whose player has an id, its sequences and a few properties.
-        /// </summary>
-        public static Session NewSession()
-        {
-            return NewPlayer(0x50000ABC).Session;
-        }
 
         /// <summary>
         /// A player as NewObject makes a world object, with a session of its own.
@@ -247,13 +187,6 @@ namespace ACE.Server.Tests.Network.Outbound
             Assert.Fail($"{target.GetType().Name} has no {name}.");
         }
 
-        public static void SetPosition(WorldObject worldObject, PositionType type, Position position)
-        {
-            var field = typeof(WorldObject).GetField("positionCache", BindingFlags.Instance | BindingFlags.NonPublic);
-
-            ((Dictionary<PositionType, Position>)field.GetValue(worldObject))[type] = position;
-        }
-
         /// <summary>
         /// Gives a setting of the server a value, so that no database is asked for it.
         /// </summary>
@@ -280,20 +213,6 @@ namespace ACE.Server.Tests.Network.Outbound
 
             typeof(WorldObject).GetField("ephemeralPositions", flags).SetValue(worldObject, new Dictionary<PositionType, Position>());
             typeof(WorldObject).GetField("positionCache", flags).SetValue(worldObject, new Dictionary<PositionType, Position> { [PositionType.Location] = location });
-        }
-
-        /// <summary>
-        /// Gives a world object of NewObject a physics object with a velocity and a state, and nothing else.
-        /// </summary>
-        public static void GivePhysics(WorldObject worldObject, Vector3 velocity, TransientStateFlags state)
-        {
-            var physicsObj = (PhysicsObj)RuntimeHelpers.GetUninitializedObject(typeof(PhysicsObj));
-
-            physicsObj.Velocity = velocity;
-
-            typeof(PhysicsObj).GetField("transientState", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(physicsObj, state);
-
-            Set(worldObject, "PhysicsObj", physicsObj);
         }
 
         /// <summary>

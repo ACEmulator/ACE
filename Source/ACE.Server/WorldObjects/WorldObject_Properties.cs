@@ -1125,7 +1125,7 @@ namespace ACE.Server.WorldObjects
         // ========================================
         // ========== Generic Properties ==========
         // ========================================
-        // used in SerializeCreateObject()
+        // used in DescribeWeenie()
         public virtual string Name
         {
             get => GetProperty(PropertyString.Name);

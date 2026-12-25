@@ -7,7 +7,7 @@ through it since branch `server-migration`: `NetworkManager` owns a `NetworkServ
 is its connection's host, and `InboundMessageManager` hands what arrives to the server's handlers
 through a `MessageDispatcher<Session>`. The classes in `ACE.Server/Network` for the messages that
 the server sends build their bytes from a definition (`GameMessage.BuildMessage`,
-`GameEventMessage.BuildEvent`). `GameMessageAutonomousPosition` has none, and is never sent.
+`GameEventMessage.BuildEvent`).
 "Today's ACE.Server" below is the server's own packet code before that.
 
 Keep this file current: a change to what it describes changes it in the same commit.

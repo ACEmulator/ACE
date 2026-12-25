@@ -1,10 +1,8 @@
-using System;
 using System.Numerics;
 
 using ACE.Entity;
 using ACE.Entity.Enum;
 using ACE.Server.Network.Sequence;
-using ACE.Server.Network.Structure;
 using ACE.Physics.Common;
 using ACE.Server.WorldObjects;
 
@@ -14,9 +12,6 @@ namespace ACE.Server.Network.GameMessages.Messages
 {
     public class GameMessageUpdatePosition : GameMessage
     {
-        [Obsolete("No longer set: the message writes the position without building a PositionPack.")]
-        public PositionPack PositionPack;
-
         public GameMessageUpdatePosition(WorldObject worldObject, bool adminMove = false)
             : base(GameMessageOpcode.UpdatePosition, GameMessageGroup.SmartboxQueue, Build(worldObject, adminMove))
         {

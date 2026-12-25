@@ -1,4 +1,3 @@
-using System.IO;
 using System.Numerics;
 using System.Text;
 
@@ -16,16 +15,6 @@ namespace ACE.Server.Network.Structure
         public ushort ForcePositionSequence;
 
         public JumpPack() { }
-
-        public JumpPack(BinaryReader reader)
-        {
-            Extent = reader.ReadSingle();
-            Velocity = reader.ReadVector3();
-            InstanceSequence = reader.ReadUInt16();
-            ServerControlSequence = reader.ReadUInt16();
-            TeleportSequence = reader.ReadUInt16();
-            ForcePositionSequence = reader.ReadUInt16();
-        }
 
         public JumpPack(in JumpMessage message)
         {

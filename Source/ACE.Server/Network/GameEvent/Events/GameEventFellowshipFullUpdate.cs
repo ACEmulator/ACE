@@ -2,7 +2,6 @@ using System.Linq;
 
 using ACE.Networking.Common.Messages.Structures;
 using ACE.Server.Network.Structure;
-using ACE.Server.WorldObjects;
 
 using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventFellowshipFullUpdate;
 
@@ -16,11 +15,6 @@ namespace ACE.Server.Network.GameEvent.Events
         public GameEventFellowshipFullUpdate(Session session)
             : base(GameEventType.FellowshipFullUpdate, GameMessageGroup.UIQueue, session, Build(session))
         {
-        }
-
-        public void WriteFellow(Player fellow)
-        {
-            Writer.WriteDefinition(fellow.ToFellow(ShareLoot));
         }
 
         private static byte[] Build(Session session)

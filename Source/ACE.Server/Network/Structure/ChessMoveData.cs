@@ -1,4 +1,3 @@
-using System.IO;
 using ACE.Entity;
 using ACE.Entity.Enum;
 using ACE.Server.Entity.Chess;
@@ -37,35 +36,6 @@ namespace ACE.Server.Network.Structure
             PieceGuid = pieceGuid;
             From = data.From;
             To = data.To;
-        }
-    }
-
-    public static class ChestMoveDataExtensions
-    {
-        public static void Write(this BinaryWriter writer, ChessMoveData data)
-        {
-            writer.Write((int)data.Type);
-            writer.Write(data.PlayerGuid.Full);
-            //writer.Write((int)data.Color);
-
-            // only ChessMoveType.FromTo used?
-            switch (data.Type)
-            {
-                case ChessMoveType.Grid:
-                    // xgrid / ygrid?
-                    writer.Write(data.To);
-                    break;
-
-                case ChessMoveType.FromTo:
-                    //writer.Write(data.PieceGuid.Full);
-                    writer.Write(data.From);
-                    writer.Write(data.To);
-                    break;
-
-                case ChessMoveType.SelectedPiece:
-                    writer.Write(data.PieceGuid.Full);
-                    break;
-            }
         }
     }
 }

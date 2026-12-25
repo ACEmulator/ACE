@@ -688,15 +688,6 @@ namespace ACE.Server.WorldObjects
             Session.Network.EnqueueSend(new GameMessageSystemChat($"Bypass Housing Barriers now set to: {IgnoreHouseBarriers}", ChatMessageType.Broadcast));
         }
 
-        public void SendAutonomousPosition()
-        {
-            // Session.Network.EnqueueSend(new GameMessageAutonomousPosition(this));
-        }
-
-
-
-        
-
         /// <summary>
         ///  Sends object description if the client requests it
         /// </summary>
@@ -956,7 +947,6 @@ namespace ACE.Server.WorldObjects
             // this hack fixes that...
             var movementData = new MovementData(this);
             movementData.IsAutonomous = true;
-            movementData.MovementType = MovementType.Invalid;
             movementData.Invalid = new MovementInvalid(movementData);
             EnqueueBroadcast(new GameMessageUpdateMotion(this, movementData));
 
@@ -986,7 +976,7 @@ namespace ACE.Server.WorldObjects
         {
             //Console.WriteLine($"{Name}.HandleRunRateUpdates()");
 
-            if (CurrentMovementData.MovementType != MovementType.Invalid || CurrentMovementData.Invalid == null)
+            if (CurrentMovementData.Invalid == null)
                 return false;
 
             var prevState = CurrentMovementData.Invalid.State;

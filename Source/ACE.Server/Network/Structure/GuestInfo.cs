@@ -1,6 +1,3 @@
-using System;
-using System.IO;
-
 namespace ACE.Server.Network.Structure
 {
     /// <summary>
@@ -19,15 +16,6 @@ namespace ACE.Server.Network.Structure
         {
             ItemStoragePermission = itemStoragePermission;
             GuestName = name;
-        }
-    }
-
-    public static class GuestInfoExtensions
-    {
-        public static void Write(this BinaryWriter writer, GuestInfo info)
-        {
-            writer.Write(Convert.ToUInt32(info.ItemStoragePermission));
-            writer.WriteString16L(info.GuestName);
         }
     }
 }

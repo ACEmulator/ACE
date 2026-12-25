@@ -60,11 +60,6 @@ namespace ACE.Server.WorldObjects
             return results;
         }
 
-        public static List<Creature> GetVisibleObjectsValuesOfTypeCreature(this ObjectMaint maint)
-        {
-            return CreaturesOf(maint.GetVisibleObjectsValues());
-        }
-
         /// <summary>
         /// The objects that can be seen from a cell.
         /// </summary>
@@ -100,21 +95,6 @@ namespace ACE.Server.WorldObjects
         public static List<PhysicsObj> GetVisibleTargetsValues(this ObjectMaint maint)
         {
             return new List<PhysicsObj>(maint.GetVisibleTargets().ToArray());
-        }
-
-        public static List<Creature> GetVisibleTargetsValuesOfTypeCreature(this ObjectMaint maint)
-        {
-            var targets = maint.GetVisibleTargets();
-
-            var creatures = new List<Creature>(targets.Length);
-
-            foreach (var obj in targets)
-            {
-                if (obj.GetWorldObject() is Creature creature)
-                    creatures.Add(creature);
-            }
-
-            return creatures;
         }
 
         public static List<PhysicsObj> GetRetaliateTargetsValues(this ObjectMaint maint)

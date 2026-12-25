@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 
 using ACE.Entity.Enum;
 using ACE.Entity.Enum.Properties;
@@ -142,26 +141,6 @@ namespace ACE.Server.Network.Structure
             var auraDefenseMod = weapon.Wielder != null ? weapon.Wielder.EnchantmentManager.GetDefenseMod() : 0.0f;
             Enchantment_WeaponDefense = weapon.IsEnchantable ? defenseMod + auraDefenseMod : defenseMod;
             return (float)(baseDefense + Enchantment_WeaponDefense);
-        }
-    }
-
-    public static class WeaponProfileExtensions
-    {
-        /// <summary>
-        /// Writes the weapon appraisal info to the network stream
-        /// </summary>
-        public static void Write(this BinaryWriter writer, WeaponProfile profile)
-        {
-            writer.Write((uint)profile.DamageType);
-            writer.Write(profile.WeaponTime);
-            writer.Write((uint)profile.WeaponSkill);
-            writer.Write(profile.Damage);
-            writer.Write(profile.DamageVariance);
-            writer.Write(profile.DamageMod);
-            writer.Write(profile.WeaponLength);
-            writer.Write(profile.MaxVelocity);
-            writer.Write(profile.WeaponOffense);
-            writer.Write(profile.MaxVelocityEstimated);
         }
     }
 

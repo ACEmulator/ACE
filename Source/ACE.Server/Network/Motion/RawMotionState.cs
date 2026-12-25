@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Text;
 
 using Microsoft.Extensions.Logging;
@@ -49,55 +48,6 @@ namespace ACE.Server.Network.Structure
         public List<MotionItem> Commands;
 
         public RawMotionState() { }
-
-        public RawMotionState(MoveToState moveToState, BinaryReader reader)
-        {
-            MoveToState = moveToState;
-
-            PackedFlags = reader.ReadUInt32();
-
-            // security vulnerability here:
-            // untrusted client input sending command list length
-            Flags = (RawMotionFlags)(PackedFlags & 0x7FF);
-            CommandListLength = (ushort)(PackedFlags >> 11);
-
-            if ((Flags & RawMotionFlags.CurrentHoldKey) != 0)
-                CurrentHoldKey = (HoldKey)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.CurrentStyle) != 0)
-                CurrentStyle = (MotionStance)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.ForwardCommand) != 0)
-                ForwardCommand = (MotionCommand)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.ForwardHoldKey) != 0)
-                ForwardHoldKey = (HoldKey)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.ForwardSpeed) != 0)
-                ForwardSpeed = reader.ReadSingle();
-            if ((Flags & RawMotionFlags.SideStepCommand) != 0)
-                SidestepCommand = (MotionCommand)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.SideStepHoldKey) != 0)
-                SidestepHoldKey = (HoldKey)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.SideStepSpeed) != 0)
-                SidestepSpeed = reader.ReadSingle();
-            if ((Flags & RawMotionFlags.TurnCommand) != 0)
-                TurnCommand = (MotionCommand)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.TurnHoldKey) != 0)
-                TurnHoldKey = (HoldKey)reader.ReadUInt32();
-            if ((Flags & RawMotionFlags.TurnSpeed) != 0)
-                TurnSpeed = reader.ReadSingle();
-
-            // cases where this is > 1?
-            if (CommandListLength > 0)
-            {
-                Commands = new List<MotionItem>();
-                for (var i = 0; i < CommandListLength; i++)
-                {
-                    var motionItem = new MotionItem(moveToState.WorldObject, reader);
-                    if (SoulEmote.SoulEmotes.Contains(motionItem.MotionCommand) && motionItem.Speed == 1.0f)
-                        Commands.Add(motionItem);
-                    else
-                        log.LogError("RawMotionState reader - received non-standard action {MotionCommand}, Speed: {Speed} for {Name}", motionItem.MotionCommand, motionItem.Speed, moveToState.WorldObject?.Name);
-                }
-            }
-        }
 
         public RawMotionState(MoveToState moveToState, in ReceivedRawMotionState state)
         {

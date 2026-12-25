@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 
 using ACE.Entity;
@@ -22,25 +21,6 @@ namespace ACE.Server.Network.Structure
     {
         // The table's header has 768 buckets, and retail's servers sent the guests in the order of a table of 89
         private static readonly GuidComparer restrictionComparer = new GuidComparer(89);
-
-        /// <summary>
-        /// Writes a definition to a stream.
-        /// </summary>
-        public static void WriteDefinition<T>(this BinaryWriter writer, in T definition) where T : Messages.IMessageStructure<T>
-        {
-            var messageWriter = new Messages.MessageWriter(stackalloc byte[512], growable: true);
-
-            try
-            {
-                definition.Write(ref messageWriter);
-
-                writer.Write(messageWriter.WrittenSpan);
-            }
-            finally
-            {
-                messageWriter.Dispose();
-            }
-        }
 
         public static WorldPosition ToDefinition(this Position position)
         {
