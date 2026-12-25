@@ -868,8 +868,11 @@ namespace ACE.Server.WorldObjects
             if (!excludeSelf && this is Player self)
                 self.EnqueueAction(new ActionEventDelegate(() => delegateAction(self)));
 
-            foreach (var player in PhysicsObj.ObjMaint.GetKnownPlayersValuesAsPlayer())
+            foreach (var obj in PhysicsObj.ObjMaint.GetKnownPlayers())
             {
+                if (obj.GetWorldObject() is not Player player)
+                    continue;
+
                 if (Visibility && !player.Adminvision)
                     continue;
 
@@ -1174,8 +1177,11 @@ namespace ACE.Server.WorldObjects
 
             var rangeSquared = range * range;
 
-            foreach (var player in PhysicsObj.ObjMaint.GetKnownPlayersValuesAsPlayer())
+            foreach (var obj in PhysicsObj.ObjMaint.GetKnownPlayers())
             {
+                if (obj.GetWorldObject() is not Player player)
+                    continue;
+
                 if (isDungeon && Location.Landblock != player.Location.Landblock)
                     continue;
 
@@ -1210,8 +1216,11 @@ namespace ACE.Server.WorldObjects
 
             var rangeSquared = range * range;
 
-            foreach (var player in PhysicsObj.ObjMaint.GetKnownPlayersValuesAsPlayer())
+            foreach (var obj in PhysicsObj.ObjMaint.GetKnownPlayers())
             {
+                if (obj.GetWorldObject() is not Player player)
+                    continue;
+
                 if (self != null && squelchType != null && player.SquelchManager.Squelches.Contains(self, squelchType.Value))
                     continue;
 
@@ -1232,12 +1241,51 @@ namespace ACE.Server.WorldObjects
         /// <summary>
         /// Sends network messages to all Players who currently know about this object
         /// </summary>
-        public List<Player> EnqueueBroadcast(params GameMessage[] msgs)
+        public void EnqueueBroadcast(params ReadOnlySpan<GameMessage> msgs)
+        {
+            EnqueueBroadcast(true, msgs);
+        }
+
+        /// <summary>
+        /// Sends network messages to all Players who currently know about this object
+        /// </summary>
+        public void EnqueueBroadcast(bool sendSelf, params ReadOnlySpan<GameMessage> msgs)
+        {
+            if (PhysicsObj == null)
+            {
+                Container?.EnqueueBroadcast(sendSelf, msgs);
+                return;
+            }
+
+            if (sendSelf && this is Player self)
+                self.Session.Network.EnqueueSend(msgs);
+
+            foreach (var obj in PhysicsObj.ObjMaint.GetKnownPlayers())
+            {
+                if (obj.GetWorldObject() is not Player player)
+                    continue;
+
+                if (Visibility && !player.Adminvision)
+                    continue;
+
+                player.Session.Network.EnqueueSend(msgs);
+            }
+        }
+
+        /// <summary>
+        /// Sends network messages to all Players who currently know about this object, and returns those players.<para />
+        /// Mods that were built when the methods above took an array call this one.
+        /// </summary>
+        public List<Player> EnqueueBroadcast(GameMessage[] msgs)
         {
             return EnqueueBroadcast(true, msgs);
         }
 
-        public List<Player> EnqueueBroadcast(bool sendSelf = true, params GameMessage[] msgs)
+        /// <summary>
+        /// Sends network messages to all Players who currently know about this object, and returns those players.<para />
+        /// Mods that were built when the methods above took an array call this one.
+        /// </summary>
+        public List<Player> EnqueueBroadcast(bool sendSelf, GameMessage[] msgs)
         {
             if (PhysicsObj == null)
             {
@@ -1291,8 +1339,11 @@ namespace ACE.Server.WorldObjects
         public void NotifyPlayers()
         {
             // send create object network message to visible players
-            foreach (var player in PhysicsObj.ObjMaint.GetKnownPlayersValuesAsPlayer())
-                player.AddTrackedObject(this);
+            foreach (var obj in PhysicsObj.ObjMaint.GetKnownPlayers())
+            {
+                if (obj.GetWorldObject() is Player player)
+                    player.AddTrackedObject(this);
+            }
 
             if (this is Creature creature && !(this is Player))
                 creature.CheckTargets();

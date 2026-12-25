@@ -239,8 +239,11 @@ namespace ACE.Server.WorldObjects
         {
             var visibleTargets = new List<Creature>();
 
-            foreach (var creature in PhysicsObj.ObjMaint.GetVisibleTargetsValuesOfTypeCreature())
+            foreach (var obj in PhysicsObj.ObjMaint.GetVisibleTargets())
             {
+                if (obj.GetWorldObject() is not Creature creature)
+                    continue;
+
                 // ensure attackable
                 if (!creature.Attackable && creature.TargetingTactic == TargetingTactic.None || creature.Teleporting) continue;
 
@@ -348,8 +351,11 @@ namespace ACE.Server.WorldObjects
             Creature closestTarget = null;
             var closestDistSq = float.MaxValue;
 
-            foreach (var creature in PhysicsObj.ObjMaint.GetVisibleTargetsValuesOfTypeCreature())
+            foreach (var obj in PhysicsObj.ObjMaint.GetVisibleTargets())
             {
+                if (obj.GetWorldObject() is not Creature creature)
+                    continue;
+
                 if (creature is Player player && (!player.Attackable || player.Teleporting || (player.Hidden ?? false)))
                     continue;
 
@@ -510,10 +516,11 @@ namespace ACE.Server.WorldObjects
         {
             if (MonsterState != State.Idle) return;
 
-            var creatures = PhysicsObj.ObjMaint.GetVisibleTargetsValuesOfTypeCreature();
-
-            foreach (var creature in creatures)
+            foreach (var obj in PhysicsObj.ObjMaint.GetVisibleTargets())
             {
+                if (obj.GetWorldObject() is not Creature creature)
+                    continue;
+
                 // ensure type isn't already handled elsewhere
                 if (creature is Player || creature is CombatPet)
                     continue;

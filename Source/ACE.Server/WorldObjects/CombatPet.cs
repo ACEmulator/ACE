@@ -102,8 +102,11 @@ namespace ACE.Server.WorldObjects
         {
             var monsters = new List<Creature>();
 
-            foreach (var creature in PhysicsObj.ObjMaint.GetVisibleTargetsValuesOfTypeCreature())
+            foreach (var obj in PhysicsObj.ObjMaint.GetVisibleTargets())
             {
+                if (obj.GetWorldObject() is not Creature creature)
+                    continue;
+
                 // why does this need to be in here?
                 if (creature.IsDead || !creature.Attackable || creature.Visibility)
                 {

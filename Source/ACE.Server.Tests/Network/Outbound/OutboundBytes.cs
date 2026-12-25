@@ -261,6 +261,8 @@ namespace ACE.Server.Tests.Network.Outbound
 
         public static void SetSetting(string key, long value) => SetSetting("CachedLongSettings", key, value);
 
+        public static void SetSetting(string key, double value) => SetSetting("CachedDoubleSettings", key, value);
+
         private static void SetSetting<T>(string cache, string key, T value)
         {
             var settings = (System.Collections.IDictionary)typeof(PropertyManager).GetField(cache, BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);

@@ -14,11 +14,10 @@ namespace ACE.Server.WorldObjects
         {
             //if (!Attackable) return;
 
-            var creatures = PhysicsObj.ObjMaint.GetVisibleTargetsValuesOfTypeCreature();
-
-            foreach (var monster in creatures)
+            foreach (var obj in PhysicsObj.ObjMaint.GetVisibleTargets())
             {
-                if (monster.IsDead) continue;
+                if (obj.GetWorldObject() is not Creature monster || monster.IsDead)
+                    continue;
 
                 //if (Location.SquaredDistanceTo(monster.Location) <= monster.VisualAwarenessRangeSq)
                 if (PhysicsObj.GetDistanceSqToObject(monster.PhysicsObj, true) <= monster.VisualAwarenessRangeSq)
