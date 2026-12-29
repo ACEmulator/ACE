@@ -2870,31 +2870,13 @@ namespace ACE.Server.Physics
                 return false;
             }
 
-            var isVisible = CurCell.IsVisible(obj.CurCell);
+            if (CurCell.IsVisible(obj.CurCell))
+                return ObjMaint.TrackVisibleObject(obj);
 
-            if (isVisible)
-            {
-                var prevKnown = ObjMaint.KnownObjectsContainsKey(obj.ID);
+            if (ObjMaint.VisibleObjectsContainsKey(obj.ID))
+                ObjMaint.AddObjectToBeDestroyed(obj);
 
-                var newlyVisible = ObjMaint.AddVisibleObject(obj);
-
-                if (newlyVisible)
-                {
-                    ObjMaint.AddKnownObject(obj);
-                    ObjMaint.RemoveObjectToBeDestroyed(obj);
-                }
-
-                return !prevKnown && newlyVisible;
-            }
-            else
-            {
-                var newlyOccluded = ObjMaint.VisibleObjectsContainsKey(obj.ID);
-
-                if (newlyOccluded)
-                    ObjMaint.AddObjectToBeDestroyed(obj);
-
-                return false;
-            }
+            return false;
         }
 
         public bool is_completely_visible()
