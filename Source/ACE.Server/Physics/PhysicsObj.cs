@@ -3550,6 +3550,11 @@ namespace ACE.Server.Physics
                 change_cell_server(newCell);
             }
 
+            // the object now stands here: register it in the cells of this position,
+            // or it stays listed only in the cells it came from and nothing here can collide with it
+            if (CurCell != null)
+                calc_cross_cells();
+
             CachedVelocity = requestCachedVelocity;
         }
 
