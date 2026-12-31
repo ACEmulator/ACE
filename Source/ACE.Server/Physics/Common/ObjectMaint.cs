@@ -617,6 +617,53 @@ namespace ACE.Server.Physics.Common
             }
         }
 
+        // Only the moving subject may be overdue here. A cell scan already sweeps before admission.
+        // Preserve its reverse link only when the same instance will be immediately readmitted.
+        internal bool TrackVisibleObject(PhysicsObj obj)
+        {
+            // Keep the read-only path for repeated sightings of the same instance.
+            rwLock.EnterReadLock();
+            try
+            {
+                if (VisibleObjects.TryGetValue(obj.ID, out var current) && ReferenceEquals(current, obj))
+                    return false;
+            }
+            finally
+            {
+                rwLock.ExitReadLock();
+            }
+
+            rwLock.EnterWriteLock();
+            try
+            {
+                if (VisibleObjects.TryGetValue(obj.ID, out var visible) && ReferenceEquals(visible, obj))
+                    return false;
+
+                if (KnownObjects.TryGetValue(obj.ID, out var known))
+                {
+                    if (!ReferenceEquals(known, obj))
+                        RemoveObject(known);
+                    else if (DestructionQueue.TryGetValue(obj, out var deadline) && deadline <= PhysicsTimer.CurrentTime)
+                    {
+                        var outside = InitialClamp && PhysicsObj.Position.Distance2DSquared(obj.Position) > InitialClamp_DistSq;
+                        RemoveObject(obj, inverse: outside);
+                        if (outside)
+                            return false;
+                    }
+                }
+
+                if (!AddVisibleObject(obj))
+                    return false;
+
+                DestructionQueue.Remove(obj, out _);
+                return AddKnownObject(obj);
+            }
+            finally
+            {
+                rwLock.ExitWriteLock();
+            }
+        }
+
         /// <summary>
         /// Add a list of visible objects - maintains both known and visible objects
         /// only maintained for players

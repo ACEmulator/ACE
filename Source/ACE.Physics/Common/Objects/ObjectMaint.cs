@@ -241,6 +241,54 @@ namespace ACE.Physics.Common
             }
         }
 
+        // A moving subject can re-enter before the observer's expiration sweep.
+        // Match the server's single-object admission and retain its reverse link
+        // only if this very instance will be readmitted immediately.
+        internal bool TrackVisibleObject(PhysicsObj obj)
+        {
+            // Keep the read-only path for repeated sightings of the same instance.
+            rwLock.EnterReadLock();
+            try
+            {
+                if (visibleObjects != null && visibleObjects.TryGetValue(obj.Id, out var current) && ReferenceEquals(current, obj))
+                    return false;
+            }
+            finally
+            {
+                rwLock.ExitReadLock();
+            }
+
+            rwLock.EnterWriteLock();
+            try
+            {
+                if (visibleObjects != null && visibleObjects.TryGetValue(obj.Id, out var visible) && ReferenceEquals(visible, obj))
+                    return false;
+
+                if (knownObjects != null && knownObjects.TryGetValue(obj.Id, out var known))
+                {
+                    if (!ReferenceEquals(known, obj))
+                        RemoveObject(known);
+                    else if (destructionQueue != null && destructionQueue.TryGetValue(obj, out var deadline) && deadline <= world.CurrentTime)
+                    {
+                        var outside = world.InitialClamp && PhysicsObj.Position.Distance2DSquared(obj.Position) > world.InitialClampDistSq;
+                        RemoveObject(obj, inverse: outside);
+                        if (outside)
+                            return false;
+                    }
+                }
+
+                if (!AddVisibleObject(obj))
+                    return false;
+
+                destructionQueue?.Remove(obj);
+                return AddKnownObject(obj);
+            }
+            finally
+            {
+                rwLock.ExitWriteLock();
+            }
+        }
+
         /// <summary>
         /// Adds objects to the visible objects, takes all of them off the destruction queue, and makes the added ones known.
         /// </summary>
