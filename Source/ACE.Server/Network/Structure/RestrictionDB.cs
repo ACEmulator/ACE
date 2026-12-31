@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using ACE.Entity;
 using ACE.Server.Managers;
@@ -65,42 +64,6 @@ namespace ACE.Server.Network.Structure
                     continue;
 
                 Table.TryAdd(accountPlayer.Value.Guid, 1);
-            }
-        }
-    }
-
-    public static class RestrictionDBExtensions
-    {
-        public static void Write(this BinaryWriter writer, RestrictionDB restrictions)
-        {
-            writer.Write(restrictions.Version);
-            writer.Write(Convert.ToUInt32(restrictions.OpenStatus));
-            writer.Write(restrictions.MonarchID.Full);
-            writer.Write(restrictions.Table);
-        }
-
-        private const ushort headerNumBuckets = 768;            // this # of buckets was sent over the wire in retail header
-                                                                // however, this value ends up being unused, and the "real" # of buckets originates
-                                                                // from a hardcoded value in g_bucketSizeArray in the client constant data
-
-        private const ushort actualNumBuckets = 89;             // in RestrictionDB constructor in acclient,
-                                                                // client uses PHashTable for this (as opposed to the typical PackableHashTable)
-
-                                                                // which inits an IntrusiveHashTable with size 64
-                                                                // this gets bumped up to the next largest value in a hardcoded g_bucketSizeArray, which is 89
-
-        private static readonly GuidComparer guidComparer = new GuidComparer(actualNumBuckets);
-
-        public static void Write(this BinaryWriter writer, Dictionary<ObjectGuid, uint> db)
-        {
-            PackableHashTable.WriteHeader(writer, db.Count, headerNumBuckets);
-
-            var sorted = new SortedDictionary<ObjectGuid, uint>(db, guidComparer);
-
-            foreach (var kvp in sorted)
-            {
-                writer.Write(kvp.Key.Full);
-                writer.Write(kvp.Value);
             }
         }
     }

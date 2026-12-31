@@ -1,5 +1,7 @@
 using ACE.Common.Extensions;
 
+using AddPermanentGuestMessage = ACE.Networking.Common.Messages.GameActions.GameActionAddPermanentGuest;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,11 +10,11 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionHouseAddPermanentGuest
     {
         [GameAction(GameActionType.AddPermanentGuest)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in AddPermanentGuestMessage message)
         {
             //Console.WriteLine("Received 0x245 - HouseAddPermanentGuest");
 
-            var guestName = message.Payload.ReadString16L();
+            var guestName = message.GuestName;
 
             session.Player.HandleActionAddGuest(guestName);
         }

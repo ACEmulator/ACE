@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -6,422 +5,125 @@ using ACE.Database.Models.Shard;
 using ACE.Entity.Enum;
 using ACE.Entity.Enum.Properties;
 using ACE.Entity.Models;
+using ACE.Networking.Common.Messages.Structures;
 using ACE.Server.Network.Structure;
+using ACE.Server.WorldObjects;
 using ACE.Server.WorldObjects.Entity;
+
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventPlayerDescription;
+using EnchantmentRegistry = ACE.Server.Network.Structure.EnchantmentRegistry;
 
 namespace ACE.Server.Network.GameEvent.Events
 {
+    /// <summary>
+    /// All of the player's own data, sent when the character enters the world: CACQualities, BaseQualities, PlayerModule, and other structures
+    /// </summary>
     public class GameEventPlayerDescription : GameEventMessage
     {
-        [Flags]
-        private enum DescriptionPropertyFlag
-        {
-            None            = 0x0000,
-            PropertyInt32   = 0x0001,
-            PropertyBool    = 0x0002,
-            PropertyDouble  = 0x0004,
-            PropertyDid     = 0x0008,
-            PropertyString  = 0x0010,
-            Position        = 0x0020,
-            PropertyIid     = 0x0040,
-            PropertyInt64   = 0x0080,
-        }
-
-        [Flags]
-        private enum DescriptionVectorFlag
-        {
-            None        = 0x0000,
-            Attribute   = 0x0001,
-            Skill       = 0x0002,
-            Spell       = 0x0100,
-            Enchantment = 0x0200
-        }
+        private const int SpellBars = 8;
 
         public GameEventPlayerDescription(Session session)
-            : base(GameEventType.PlayerDescription, GameMessageGroup.UIQueue, session, 16384) // 10,333 is the average seen in retail pcaps, 28,828 is the max seen in retail pcaps
+            : base(GameEventType.PlayerDescription, GameMessageGroup.UIQueue, session, Build(session.Player))
         {
-            WriteEventBody();
         }
 
-        private static readonly PropertyIntComparer PropertyIntComparer = new PropertyIntComparer(64);
-        private static readonly PropertyInt64Comparer PropertyInt64Comparer = new PropertyInt64Comparer(64);
-        private static readonly PropertyBoolComparer PropertyBoolComparer = new PropertyBoolComparer(32);
-        private static readonly PropertyFloatComparer PropertyDoubleComparer = new PropertyFloatComparer(32);
-        private static readonly PropertyStringComparer PropertyStringComparer = new PropertyStringComparer(32);  // 16 in client, 32 sent across wire
-        private static readonly PropertyDataIdComparer PropertyDataIdComparer = new PropertyDataIdComparer(32);
-        private static readonly PropertyInstanceIdComparer PropertyInstanceIdComparer = new PropertyInstanceIdComparer(32);
-        private static readonly SkillComparer SkillComparer = new SkillComparer(32);
-        private static readonly SpellComparer SpellComparer = new SpellComparer(64);
-
-        private void WriteEventBody()
+        private static byte[] Build(Player player)
         {
-            // refactor this -- it is kind of ridiculous for this to all be in 1 giant function.
-            // this is a combination of CACQualities, BaseQualities, PlayerModule, and other structures
+            var ints = player.GetAllPropertyIntWhere(SendOnLoginProperties.PropertiesInt);
+            var int64s = player.GetAllPropertyInt64Where(SendOnLoginProperties.PropertiesInt64);
+            var bools = player.GetAllPropertyBoolsWhere(SendOnLoginProperties.PropertiesBool);
+            var floats = player.GetAllPropertyFloatWhere(SendOnLoginProperties.PropertiesDouble);
+            var strings = player.GetAllPropertyStringWhere(SendOnLoginProperties.PropertiesString);
+            var dataIds = player.GetAllPropertyDataIdWhere(SendOnLoginProperties.PropertiesDataId);
+            var instanceIds = player.GetAllPropertyInstanceIdWhere(SendOnLoginProperties.PropertiesInstanceId);
 
-            var propertyFlags = DescriptionPropertyFlag.None;
-            var propertyFlagsPos = Writer.BaseStream.Position;
+            if (player.IsPlussed && player.CloakStatus < CloakStatus.Player && strings.TryGetValue(PropertyString.Name, out var name))
+                strings[PropertyString.Name] = "+" + name;
 
-            Writer.Write(0u);
-            Writer.Write((uint)Session.Player.WeenieType);
+            var lastOutsideDeath = player.GetPosition(PositionType.LastOutsideDeath);
 
-            var _propertiesInt = Session.Player.GetAllPropertyIntWhere(SendOnLoginProperties.PropertiesInt);
+            var knownSpells = player.Biota.CloneSpells(player.BiotaDatabaseLock);
 
-            if (_propertiesInt.Count != 0)
+            return BuildEvent(player.Session, new Definition
             {
-                propertyFlags |= DescriptionPropertyFlag.PropertyInt32;
+                WeenieType = player.WeenieType,
 
-                PackableHashTable.WriteHeader(Writer, _propertiesInt.Count, PropertyIntComparer.NumBuckets);
+                Ints = ints.Count != 0 ? ints.ToTable(64, (property, value) => new IntPropertyValue(property, value)) : null,
+                Int64s = int64s.Count != 0 ? int64s.ToTable(64, (property, value) => new Int64PropertyValue(property, value)) : null,
+                Bools = bools.Count != 0 ? bools.ToTable(32, (property, value) => new BoolPropertyValue(property, value)) : null,
+                Floats = floats.Count != 0 ? floats.ToTable(32, (property, value) => new FloatPropertyValue(property, value)) : null,
+                Strings = strings.Count != 0 ? strings.ToTable(16, (property, value) => new StringPropertyValue(property, value)) : null,
+                DataIds = dataIds.Count != 0 ? dataIds.ToTable(32, (property, value) => new DataIdPropertyValue(property, value)) : null,
+                InstanceIds = instanceIds.Count != 0 ? instanceIds.ToTable(32, (property, value) => new InstanceIdPropertyValue(property, value)) : null,
+                Positions = lastOutsideDeath != null ? new[] { new PositionPropertyValue(PositionType.LastOutsideDeath, lastOutsideDeath.ToDefinition()) } : null,
 
-                var propertiesInt = new SortedDictionary<PropertyInt, int>(_propertiesInt, PropertyIntComparer);
+                ClassId = player.WeenieClassId,
+                Attributes = new AttributeSet(
+                    ToState(player.Strength),
+                    ToState(player.Endurance),
+                    ToState(player.Quickness),
+                    ToState(player.Coordination),
+                    ToState(player.Focus),
+                    ToState(player.Self),
+                    ToState(player.Health),
+                    ToState(player.Stamina),
+                    ToState(player.Mana)),
+                Skills = player.Skills.ToTable(32, (skill, s) => new SkillState(skill, s.Ranks, s.AdvancementClass, s.ExperienceSpent, s.InitLevel, 0, 0)),
+                Spells = knownSpells.Count > 0 ? knownSpells.ToTable(64, (spellId, _) => new SpellBookPage((uint)spellId, 0)) : null,
+                Enchantments = player.EnchantmentManager.HasEnchantments ? new EnchantmentRegistry(player).ToDefinition() : null,
 
-                foreach (var property in propertiesInt)
-                {
-                    Writer.Write((uint)property.Key);
-                    Writer.Write(property.Value);
-                }
-            }
+                Options = GetOptions(player),
+                Inventory = GetInventory(player),
+                Equipped = player.EquippedObjects.Values.Select(i => new InventoryPlacement(i.Guid.Full, i.CurrentWieldedLocation ?? 0, i.ClothingPriority ?? 0)).ToList(),
+            });
+        }
 
-            var _propertiesInt64 = Session.Player.GetAllPropertyInt64Where(SendOnLoginProperties.PropertiesInt64);
+        private static AttributeState ToState(CreatureAttribute attribute)
+        {
+            return new AttributeState(attribute.Ranks, attribute.StartingValue, attribute.ExperienceSpent);
+        }
 
-            if (_propertiesInt64.Count != 0)
+        private static VitalState ToState(CreatureVital vital)
+        {
+            return new VitalState(vital.Ranks, vital.StartingValue /* always appears to be 0 */, vital.ExperienceSpent, vital.Current);
+        }
+
+        private static PlayerOptions GetOptions(Player player)
+        {
+            var shortcuts = player.GetShortcuts();
+
+            var fillComps = player.Character.GetFillComponents(player.CharacterDatabaseLock);
+
+            var spellBars = new List<uint>[SpellBars];
+
+            for (var i = 0; i < SpellBars; i++)
+                spellBars[i] = player.GetSpellsInSpellBar(i).ConvertAll(s => s.SpellId);
+
+            return new PlayerOptions
             {
-                propertyFlags |= DescriptionPropertyFlag.PropertyInt64;
+                Options1 = (CharacterOptions1)player.Character.CharacterOptions1,
+                Shortcuts = shortcuts.Count > 0 ? shortcuts.ConvertAll(s => s.ToDefinition()) : null,
+                SpellBars = spellBars,
+                DesiredComponents = fillComps.Count > 0 ? fillComps.OrderBy(c => c.SpellComponentId % 256).Select(c => new DesiredComponent((uint)c.SpellComponentId, c.QuantityToRebuy)).ToList() : null,
+                SpellbookFilters = player.Character.SpellbookFilters,
+                Options2 = (CharacterOptions2)player.Character.CharacterOptions2,
+                GameplayOptions = player.Character.GameplayOptions,
+            };
+        }
+
+        private static List<ContentProfile> GetInventory(Player player)
+        {
+            var contents = new List<ContentProfile>();
+
+            // all of the non-containers and foci
+            foreach (var item in player.Inventory.Values.Where(i => !i.UseBackpackSlot).OrderBy(i => i.PlacementPosition))
+                contents.Add(new ContentProfile(item.Guid.Full, ContainerType.NonContainer));
 
-                PackableHashTable.WriteHeader(Writer, _propertiesInt64.Count, PropertyInt64Comparer.NumBuckets);
-
-                var propertiesInt64 = new SortedDictionary<PropertyInt64, long>(_propertiesInt64, PropertyInt64Comparer);
-
-                foreach (var property in propertiesInt64)
-                {
-                    Writer.Write((uint)property.Key);
-                    Writer.Write(property.Value);
-                }
-            }
-
-            var _propertiesBool = Session.Player.GetAllPropertyBoolsWhere(SendOnLoginProperties.PropertiesBool);
-
-            if (_propertiesBool.Count != 0)
-            {
-                propertyFlags |= DescriptionPropertyFlag.PropertyBool;
-
-                PackableHashTable.WriteHeader(Writer, _propertiesBool.Count, PropertyBoolComparer.NumBuckets);
-
-                var propertiesBool = new SortedDictionary<PropertyBool, bool>(_propertiesBool, PropertyBoolComparer);
-
-                foreach (var property in propertiesBool)
-                {
-                    Writer.Write((uint)property.Key);
-                    Writer.Write(Convert.ToUInt32(property.Value)); // just as fast as inlining
-                }
-            }
-
-            var _propertiesDouble = Session.Player.GetAllPropertyFloatWhere(SendOnLoginProperties.PropertiesDouble);
-
-            if (_propertiesDouble.Count != 0)
-            {
-                propertyFlags |= DescriptionPropertyFlag.PropertyDouble;
-
-                PackableHashTable.WriteHeader(Writer, _propertiesDouble.Count, PropertyDoubleComparer.NumBuckets);
-
-                var propertiesDouble = new SortedDictionary<PropertyFloat, double>(_propertiesDouble, PropertyDoubleComparer);
-
-                foreach (var property in propertiesDouble)
-                {
-                    Writer.Write((uint)property.Key);
-                    Writer.Write(property.Value);
-                }
-            }
-
-            var _propertiesString = Session.Player.GetAllPropertyStringWhere(SendOnLoginProperties.PropertiesString);
-
-            if (_propertiesString.Count != 0)
-            {
-                propertyFlags |= DescriptionPropertyFlag.PropertyString;
-
-                PackableHashTable.WriteHeader(Writer, _propertiesString.Count, PropertyStringComparer.NumBuckets);
-
-                var propertiesString = new SortedDictionary<PropertyString, string>(_propertiesString, PropertyStringComparer);
-
-                foreach (var property in propertiesString)
-                {
-                    Writer.Write((uint)property.Key);
-                    if (property.Key == PropertyString.Name)
-                    {
-                        if (Session.Player.IsPlussed && Session.Player.CloakStatus < CloakStatus.Player)
-                            Writer.WriteString16L("+" + property.Value);
-                        else
-                            Writer.WriteString16L(property.Value);
-                    }
-                    else
-                        Writer.WriteString16L(property.Value);
-                }
-            }
-
-            var _propertiesDid = Session.Player.GetAllPropertyDataIdWhere(SendOnLoginProperties.PropertiesDataId);
-
-            if (_propertiesDid.Count != 0)
-            {
-                propertyFlags |= DescriptionPropertyFlag.PropertyDid;
-
-                PackableHashTable.WriteHeader(Writer, _propertiesDid.Count, PropertyDataIdComparer.NumBuckets);
-
-                var propertiesDid = new SortedDictionary<PropertyDataId, uint>(_propertiesDid, PropertyDataIdComparer);
-
-                foreach (var property in propertiesDid)
-                {
-                    Writer.Write((uint)property.Key);
-                    Writer.Write(property.Value);
-                }
-            }
-
-            var _propertiesIid = Session.Player.GetAllPropertyInstanceIdWhere(SendOnLoginProperties.PropertiesInstanceId);
-
-            if (_propertiesIid.Count != 0)
-            {
-                propertyFlags |= DescriptionPropertyFlag.PropertyIid;
-
-                PackableHashTable.WriteHeader(Writer, _propertiesIid.Count, PropertyInstanceIdComparer.NumBuckets);
-
-                var propertiesIid = new SortedDictionary<PropertyInstanceId, uint>(_propertiesIid, PropertyInstanceIdComparer);
-
-                foreach (var property in propertiesIid)
-                {
-                    Writer.Write((uint)property.Key);
-                    Writer.Write(property.Value);
-                }
-            }
-
-            /*if ((propertyFlags & DescriptionPropertyFlag.Resource) != 0)
-            {
-            }*/
-
-            /*if ((propertyFlags & DescriptionPropertyFlag.Link) != 0)
-            {
-            }*/
-
-            var lastOutsideDeath = Session.Player.GetPosition(PositionType.LastOutsideDeath);
-
-            if (lastOutsideDeath != null)
-            {
-                propertyFlags |= DescriptionPropertyFlag.Position;
-
-                PackableHashTable.WriteHeader(Writer, 1, 16);
-
-                Writer.Write((uint)PositionType.LastOutsideDeath);
-                lastOutsideDeath.Serialize(Writer);
-            }
-
-            Writer.WritePosition((uint)propertyFlags, propertyFlagsPos);
-
-            DescriptionVectorFlag vectorFlags = DescriptionVectorFlag.Attribute | DescriptionVectorFlag.Skill;
-
-            var knownSpells = Session.Player.Biota.CloneSpells(Session.Player.BiotaDatabaseLock);
-
-            if (knownSpells.Count > 0)
-                vectorFlags |= DescriptionVectorFlag.Spell;
-
-            if (Session.Player.EnchantmentManager.HasEnchantments)
-                vectorFlags |= DescriptionVectorFlag.Enchantment;
-
-            Writer.Write((uint)vectorFlags);
-
-            Writer.Write(Convert.ToUInt32(Session.Player.Health != null));
-
-            if ((vectorFlags & DescriptionVectorFlag.Attribute) != 0)
-            {
-                var attributeFlags = AttributeCache.Full;
-                Writer.Write((uint)attributeFlags);
-
-                if ((attributeFlags & AttributeCache.Strength) != 0)
-                {
-                    Writer.Write(Session.Player.Strength.Ranks);
-                    Writer.Write(Session.Player.Strength.StartingValue);
-                    Writer.Write(Session.Player.Strength.ExperienceSpent);
-                }
-
-                if ((attributeFlags & AttributeCache.Endurance) != 0)
-                {
-                    Writer.Write(Session.Player.Endurance.Ranks);
-                    Writer.Write(Session.Player.Endurance.StartingValue);
-                    Writer.Write(Session.Player.Endurance.ExperienceSpent);
-                }
-
-                if ((attributeFlags & AttributeCache.Quickness) != 0)
-                {
-                    Writer.Write(Session.Player.Quickness.Ranks);
-                    Writer.Write(Session.Player.Quickness.StartingValue);
-                    Writer.Write(Session.Player.Quickness.ExperienceSpent);
-                }
-
-                if ((attributeFlags & AttributeCache.Coordination) != 0)
-                {
-                    Writer.Write(Session.Player.Coordination.Ranks);
-                    Writer.Write(Session.Player.Coordination.StartingValue);
-                    Writer.Write(Session.Player.Coordination.ExperienceSpent);
-                }
-
-                if ((attributeFlags & AttributeCache.Focus) != 0)
-                {
-                    Writer.Write(Session.Player.Focus.Ranks);
-                    Writer.Write(Session.Player.Focus.StartingValue);
-                    Writer.Write(Session.Player.Focus.ExperienceSpent);
-                }
-
-                if ((attributeFlags & AttributeCache.Self) != 0)
-                {
-                    Writer.Write(Session.Player.Self.Ranks);
-                    Writer.Write(Session.Player.Self.StartingValue);
-                    Writer.Write(Session.Player.Self.ExperienceSpent);
-                }
-
-                if ((attributeFlags & AttributeCache.Health) != 0)
-                {
-                    Writer.Write(Session.Player.Health.Ranks);
-                    Writer.Write(Session.Player.Health.StartingValue); // init_level - always appears to be 0
-                    Writer.Write(Session.Player.Health.ExperienceSpent);
-                    Writer.Write(Session.Player.Health.Current);
-                }
-
-                if ((attributeFlags & AttributeCache.Stamina) != 0)
-                {
-                    Writer.Write(Session.Player.Stamina.Ranks);
-                    Writer.Write(Session.Player.Stamina.StartingValue); // init_level - always appears to be 0
-                    Writer.Write(Session.Player.Stamina.ExperienceSpent);
-                    Writer.Write(Session.Player.Stamina.Current);
-                }
-
-                if ((attributeFlags & AttributeCache.Mana) != 0)
-                {
-                    Writer.Write(Session.Player.Mana.Ranks);
-                    Writer.Write(Session.Player.Mana.StartingValue); // init_level - always appears to be 0
-                    Writer.Write(Session.Player.Mana.ExperienceSpent);
-                    Writer.Write(Session.Player.Mana.Current);
-                }
-            }
-
-            if ((vectorFlags & DescriptionVectorFlag.Skill) != 0)
-            {
-                PackableHashTable.WriteHeader(Writer, Session.Player.Skills.Count, SkillComparer.NumBuckets);
-
-                var skills = new SortedDictionary<Skill, CreatureSkill>(Session.Player.Skills, SkillComparer);
-
-                foreach (var kvp in skills)
-                {
-                    // TODO: Network.Structure.Skill
-
-                    Writer.Write((uint)kvp.Key); // skill id
-                    Writer.Write(kvp.Value.Ranks); // points raised
-                    Writer.Write((ushort)1u);
-                    Writer.Write((uint)kvp.Value.AdvancementClass); // skill state
-                    Writer.Write(kvp.Value.ExperienceSpent); // xp spent on this skill
-                    Writer.Write(kvp.Value.InitLevel);  // init_level, for training/specialized bonus from character creation
-                    Writer.Write(0u); // task difficulty, aka "resistance_of_last_check"
-                    Writer.Write(0d); // last_time_used
-                }
-            }
-
-            if ((vectorFlags & DescriptionVectorFlag.Spell) != 0)
-            {
-                PackableHashTable.WriteHeader(Writer, knownSpells.Count, SpellComparer.NumBuckets);
-
-                var spells = new SortedDictionary<int, float>(knownSpells, SpellComparer);
-
-                foreach (var spell in spells)
-                {
-                    Writer.Write(spell.Key);
-                    // This sets a flag to use new spell configuration always 2
-                    Writer.Write(2f);
-                }
-            }
-
-            if ((vectorFlags & DescriptionVectorFlag.Enchantment) != 0)
-                Session.Player.EnchantmentManager.SendRegistry(Writer);
-
-            // TODO: Refactor this to set all of these flags based on data. Og II
-            var optionFlags = CharacterOptionDataFlag.CharacterOptions2;
-
-            optionFlags |= CharacterOptionDataFlag.SpellLists8;
-
-            var shortcuts = Session.Player.GetShortcuts();
-            if (shortcuts.Count > 0)
-                optionFlags |= CharacterOptionDataFlag.Shortcut;
-
-            if (Session.Player.Character.GameplayOptions != null && Session.Player.Character.GameplayOptions.Length > 0)
-                optionFlags |= CharacterOptionDataFlag.GameplayOptions;
-
-            var fillComps = Session.Player.Character.GetFillComponents(Session.Player.CharacterDatabaseLock);
-            if (fillComps.Count > 0)
-                optionFlags |= CharacterOptionDataFlag.DesiredComps;
-
-            optionFlags |= CharacterOptionDataFlag.SpellbookFilters;
-
-            Writer.Write((uint)optionFlags);
-            Writer.Write(Session.Player.Character.CharacterOptions1);
-
-            if (shortcuts.Count > 0)
-                Writer.Write(shortcuts);
-
-            if ((optionFlags & CharacterOptionDataFlag.SpellLists8) != 0)
-            {
-                for (int i = 0; i <= 7; i++)
-                {
-                    var spells = Session.Player.GetSpellsInSpellBar(i);
-
-                    Writer.Write(spells.Count);
-                    foreach (var spell in spells)
-                        Writer.Write(spell.SpellId);
-                }
-            }
-            else
-            {
-                Writer.Write(0u);
-            }
-
-            if ((optionFlags & CharacterOptionDataFlag.DesiredComps) != 0)
-                Writer.WriteOld(fillComps);     // verify
-
-            //if ((optionFlags & CharacterOptionDataFlag.SpellbookFilters) != 0)
-            Writer.Write(Session.Player.Character.SpellbookFilters);
-
-            if ((optionFlags & CharacterOptionDataFlag.CharacterOptions2) != 0)
-                Writer.Write(Session.Player.Character.CharacterOptions2);
-
-            /*if ((optionFlags & DescriptionOptionFlag.Unk100) != 0)
-            {
-            }*/
-
-            if ((optionFlags & CharacterOptionDataFlag.GameplayOptions) != 0)
-                Writer.Write(Session.Player.Character.GameplayOptions);
-
-            /*if ((optionFlags & DescriptionOptionFlag.Unk400) != 0)
-            {
-            }*/
-
-            // Write total count.
-            Writer.Write((uint)Session.Player.Inventory.Count);
-            // write out all of the non-containers and foci
-            foreach (var item in Session.Player.Inventory.Values.Where(i => !i.UseBackpackSlot).OrderBy(i => i.PlacementPosition))
-            {
-                Writer.Write(item.Guid.Full);
-                Writer.Write((uint)ContainerType.NonContainer);
-            }
             // Containers and foci go in side slots, they come last with their own placement order.
-            foreach (var item in Session.Player.Inventory.Values.Where(i => i.UseBackpackSlot).OrderBy(i => i.PlacementPosition))
-            {
-                Writer.Write(item.Guid.Full);
-                if (item.WeenieType == WeenieType.Container)
-                    Writer.Write((uint)ContainerType.Container);
-                else
-                    Writer.Write((uint)ContainerType.Foci);
-            }
+            foreach (var item in player.Inventory.Values.Where(i => i.UseBackpackSlot).OrderBy(i => i.PlacementPosition))
+                contents.Add(new ContentProfile(item.Guid.Full, item.WeenieType == WeenieType.Container ? ContainerType.Container : ContainerType.Foci));
 
-            Writer.Write((uint)Session.Player.EquippedObjects.Values.Count);
-            foreach (var item in Session.Player.EquippedObjects.Values)
-            {
-                Writer.Write(item.Guid.Full);
-                Writer.Write((uint)(item.CurrentWieldedLocation ?? 0));
-                Writer.Write((uint)(item.ClothingPriority ?? 0));
-            }
+            return contents;
         }
     }
 }

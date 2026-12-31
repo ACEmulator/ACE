@@ -5,7 +5,7 @@ using System.Linq;
 using ACE.Entity.Enum;
 using ACE.Entity.Enum.Properties;
 using ACE.Server.Entity;
-using ACE.Server.Physics;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {
@@ -94,8 +94,8 @@ namespace ACE.Server.WorldObjects
         public int DistanceComparator(PhysicsObj a, PhysicsObj b)
         {
             // use square distance to make things a bit faster
-            var dist1 = Location.SquaredDistanceTo(a.WeenieObj.WorldObject.Location);
-            var dist2 = Location.SquaredDistanceTo(b.WeenieObj.WorldObject.Location);
+            var dist1 = Location.SquaredDistanceTo(a.GetWorldObject().Location);
+            var dist2 = Location.SquaredDistanceTo(b.GetWorldObject().Location);
 
             return dist1.CompareTo(dist2);
         }
@@ -117,7 +117,7 @@ namespace ACE.Server.WorldObjects
             if (!weapon.IsCleaving) return null;
 
             // sort visible objects by ascending distance
-            var visible = PhysicsObj.ObjMaint.GetVisibleObjectsValuesWhere(o => o.WeenieObj.WorldObject != null);
+            var visible = PhysicsObj.ObjMaint.GetVisibleObjectsValuesWhere(o => o.GetWorldObject() != null);
             visible.Sort(DistanceComparator);
 
             var cleaveTargets = new List<Creature>();
@@ -126,11 +126,11 @@ namespace ACE.Server.WorldObjects
             foreach (var obj in visible)
             {
                 // cleaving skips original target
-                if (obj.ID == target.PhysicsObj.ID)
+                if (obj.Id == target.PhysicsObj.Id)
                     continue;
 
                 // only cleave creatures
-                var creature = obj.WeenieObj.WorldObject as Creature;
+                var creature = obj.GetWorldObject() as Creature;
                 if (creature == null || creature.Teleporting || creature.IsDead) continue;
 
                 if (player != null && player.CheckPKStatusVsTarget(creature, null) != null)

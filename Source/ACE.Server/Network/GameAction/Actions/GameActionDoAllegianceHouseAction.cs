@@ -1,13 +1,15 @@
 using ACE.Entity.Enum;
 
+using DoAllegianceHouseActionMessage = ACE.Networking.Common.Messages.GameActions.GameActionDoAllegianceHouseAction;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionDoAllegianceHouseAction
     {
         [GameAction(GameActionType.DoAllegianceHouseAction)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in DoAllegianceHouseActionMessage message)
         {
-            var action = (AllegianceHouseAction)message.Payload.ReadUInt32();
+            var action = message.Action;
 
             session.Player.HandleActionDoAllegianceHouseAction(action);
         }

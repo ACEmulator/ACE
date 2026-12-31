@@ -4,7 +4,7 @@ using ACE.Server.Entity;
 using ACE.Server.Managers;
 using ACE.Server.Network;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Physics.Common;
+using ACE.Physics.Common;
 using ACE.Server.WorldObjects;
 using System.Collections.Generic;
 
@@ -185,8 +185,8 @@ namespace ACE.Server.Command.Handlers
             if (!CommandParameterHelpers.ResolveACEParameters(session, parameters, aceParams)) return;
 
             // Check if water block
-            var landblock = LScape.get_landblock(aceParams[1].AsPosition.LandblockId.Raw);
-            if (landblock.WaterType == LandDefs.WaterType.EntirelyWater)
+            var landblock = PhysicsManager.World.GetLandblock(aceParams[1].AsPosition.LandblockId.Raw);
+            if (landblock.WaterType == WaterType.EntirelyWater)
             {
                 ChatPacket.SendServerMessage(session, $"Landblock 0x{aceParams[1].AsPosition.LandblockId.Landblock:X4} is entirely filled with water, and is impassable", ChatMessageType.Broadcast);
                 return;

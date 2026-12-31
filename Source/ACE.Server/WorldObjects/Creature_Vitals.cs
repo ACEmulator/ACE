@@ -202,7 +202,7 @@ namespace ACE.Server.WorldObjects
             return attributeMod;
         }
 
-        private MotionCommand ForwardCommand => CurrentMovementData.MovementType == MovementType.Invalid && CurrentMovementData.Invalid != null ?
+        private MotionCommand ForwardCommand => CurrentMovementData.Invalid != null ?
             CurrentMovementData.Invalid.State.ForwardCommand : MotionCommand.Invalid;
 
         /// <summary>

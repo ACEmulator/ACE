@@ -1,13 +1,15 @@
 
+using RemoveSpellFavoriteMessage = ACE.Networking.Common.Messages.GameActions.GameActionRemoveSpellFavorite;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionRemoveSpellFavorite
     {
         [GameAction(GameActionType.RemoveSpellFavorite)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in RemoveSpellFavoriteMessage message)
         {
-            uint spellId = message.Payload.ReadUInt32();
-            uint spellBarId = message.Payload.ReadUInt32();
+            uint spellId = message.SpellId;
+            uint spellBarId = message.SpellBar;
 
             session.Player.HandleActionRemoveSpellFavorite(spellId, spellBarId);
         }

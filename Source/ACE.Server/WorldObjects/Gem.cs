@@ -9,7 +9,7 @@ using ACE.Server.Entity;
 using ACE.Server.Factories;
 using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Physics;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {

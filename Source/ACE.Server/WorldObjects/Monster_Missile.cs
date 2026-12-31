@@ -6,7 +6,8 @@ using ACE.Entity.Enum;
 using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Physics.Animation;
+using ACE.Physics.Common;
+using ACE.Server.Managers;
 
 namespace ACE.Server.WorldObjects
 {
@@ -145,7 +146,7 @@ namespace ACE.Server.WorldObjects
 
             var linkAnim = reloadTime > 0 ? MotionCommand.Reload : aimLevel;
 
-            var linkTime = MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, linkAnim, MotionCommand.Ready);
+            var linkTime = PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, linkAnim, MotionCommand.Ready);
 
             if (weapon.IsThrownWeapon)
             {

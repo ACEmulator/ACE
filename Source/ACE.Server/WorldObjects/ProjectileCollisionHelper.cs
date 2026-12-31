@@ -16,7 +16,7 @@ namespace ACE.Server.WorldObjects
     {
         public static void OnCollideObject(WorldObject worldObject, WorldObject target)
         {
-            if (!worldObject.PhysicsObj.is_active()) return;
+            if (!worldObject.PhysicsObj.IsActive()) return;
 
             //Console.WriteLine($"Projectile.OnCollideObject - {WorldObject.Name} ({WorldObject.Guid}) -> {target.Name} ({target.Guid})");
 
@@ -122,25 +122,25 @@ namespace ACE.Server.WorldObjects
                 }
             }
 
-            worldObject.CurrentLandblock?.RemoveWorldObject(worldObject.Guid, showError: !worldObject.PhysicsObj.entering_world);
-            worldObject.PhysicsObj.set_active(false);
+            worldObject.CurrentLandblock?.RemoveWorldObject(worldObject.Guid, showError: !worldObject.PhysicsObj.EnteringWorld);
+            worldObject.PhysicsObj.SetActive(false);
 
             worldObject.HitMsg = true;
         }
 
         public static void OnCollideEnvironment(WorldObject worldObject)
         {
-            if (!worldObject.PhysicsObj.is_active()) return;
+            if (!worldObject.PhysicsObj.IsActive()) return;
 
             // do not send 'Your missile attack hit the environment' messages to player,
             // if projectile is still in the process of spawning into world.
-            if (worldObject.PhysicsObj.entering_world)
+            if (worldObject.PhysicsObj.EnteringWorld)
                 return;
 
             //Console.WriteLine($"Projectile.OnCollideEnvironment({WorldObject.Name} - {WorldObject.Guid})");
 
-            worldObject.CurrentLandblock?.RemoveWorldObject(worldObject.Guid, showError: !worldObject.PhysicsObj.entering_world);
-            worldObject.PhysicsObj.set_active(false);
+            worldObject.CurrentLandblock?.RemoveWorldObject(worldObject.Guid, showError: !worldObject.PhysicsObj.EnteringWorld);
+            worldObject.PhysicsObj.SetActive(false);
 
             if (worldObject.ProjectileSource is Player player)
             {

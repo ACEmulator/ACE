@@ -1,5 +1,7 @@
 using System;
 
+using RequestFullGuestListMessage = ACE.Networking.Common.Messages.GameActions.GameActionRequestFullGuestList;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,7 +10,7 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionHouseRequestFullGuestList
     {
         [GameAction(GameActionType.RequestFullGuestList)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in RequestFullGuestListMessage message)
         {
             //Console.WriteLine("Received 0x24D - House - RequestFullGuestList");
 

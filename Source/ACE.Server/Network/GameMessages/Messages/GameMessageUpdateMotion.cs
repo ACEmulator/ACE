@@ -1,43 +1,34 @@
-using System.IO;
-
 using ACE.Server.Entity;
 using ACE.Server.Network.Sequence;
-using ACE.Server.WorldObjects;
 using ACE.Server.Network.Structure;
+using ACE.Server.WorldObjects;
+
+using Definition = ACE.Networking.Common.Messages.GameMessages.GameMessageMovementEvent;
+using Movement = ACE.Networking.Common.Messages.Structures.MovementData;
 
 namespace ACE.Server.Network.GameMessages.Messages
 {
     public class GameMessageUpdateMotion : GameMessage
     {
         public GameMessageUpdateMotion(WorldObject wo, MovementData movementData)
-            : base(GameMessageOpcode.Motion, GameMessageGroup.SmartboxQueue, Build(wo, movementData))
+            : base(GameMessageOpcode.Motion, GameMessageGroup.SmartboxQueue, BuildMessage(Describe(wo, movementData.IsAutonomous, movementData.ToDefinition())))
         {
         }
 
         public GameMessageUpdateMotion(WorldObject wo, Motion motion)
-            : base(GameMessageOpcode.Motion, GameMessageGroup.SmartboxQueue, Build(wo, new MovementData(wo, motion)))
+            : base(GameMessageOpcode.Motion, GameMessageGroup.SmartboxQueue, BuildMessage(Describe(wo, motion.IsAutonomous, motion.ToDefinition())))
         {
         }
 
-        public void Send(WorldObject wo, MovementData movementData)
+        private static Definition Describe(WorldObject wo, bool isAutonomous, in Movement movement)
         {
-            Write(Writer, wo, movementData);
-        }
+            // note that this increments the object's movement sequence, and its server control sequence unless the client moved it
+            var sequences = wo.Sequences;
+            var instanceSequence = sequences.GetCurrentSequenceValue(SequenceType.ObjectInstance);
+            var movementSequence = sequences.GetNextSequenceValue(SequenceType.ObjectMovement);
+            var serverControlSequence = isAutonomous ? sequences.GetCurrentSequenceValue(SequenceType.ObjectServerControl) : sequences.GetNextSequenceValue(SequenceType.ObjectServerControl);
 
-        private static byte[] Build(WorldObject wo, MovementData movementData)
-        {
-            var writer = StartBuild(GameMessageOpcode.Motion);
-
-            Write(writer, wo, movementData);
-
-            return FinishBuild(writer);
-        }
-
-        private static void Write(BinaryWriter writer, WorldObject wo, MovementData movementData)
-        {
-            writer.WriteGuid(wo.Guid);
-            writer.Write(wo.Sequences.GetCurrentSequence(SequenceType.ObjectInstance));
-            writer.Write(movementData);
+            return new Definition(wo.Guid.Full, instanceSequence, movementSequence, serverControlSequence, isAutonomous, movement);
         }
     }
 }

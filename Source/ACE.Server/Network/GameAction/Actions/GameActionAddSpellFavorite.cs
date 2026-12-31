@@ -1,14 +1,16 @@
 
+using AddSpellFavoriteMessage = ACE.Networking.Common.Messages.GameActions.GameActionAddSpellFavorite;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionAddSpellFavorite
     {
         [GameAction(GameActionType.AddSpellFavorite)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in AddSpellFavoriteMessage message)
         {
-            uint spellId = message.Payload.ReadUInt32();
-            uint spellBarPositionId = message.Payload.ReadUInt32();
-            uint spellBarId = message.Payload.ReadUInt32();
+            uint spellId = message.SpellId;
+            uint spellBarPositionId = message.Position;
+            uint spellBarId = message.SpellBar;
 
             session.Player.HandleActionAddSpellFavorite(spellId, spellBarPositionId, spellBarId);
         }

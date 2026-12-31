@@ -1,14 +1,14 @@
 using System;
 
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventUpdateTitle;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     public class GameEventUpdateTitle : GameEventMessage
     {
         public GameEventUpdateTitle(Session session, uint title, bool setAsDisplayTitle = false)
-            : base(GameEventType.UpdateTitle, GameMessageGroup.UIQueue, session, 12)
+            : base(GameEventType.UpdateTitle, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(title, setAsDisplayTitle)))
         {
-            Writer.Write(title);
-            Writer.Write(Convert.ToUInt32(setAsDisplayTitle));
         }
     }
 }

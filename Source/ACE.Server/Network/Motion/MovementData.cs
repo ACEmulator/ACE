@@ -1,9 +1,6 @@
 using System;
-using System.IO;
 using ACE.Entity.Enum;
-using ACE.Server.Entity;
 using ACE.Server.Network.Enum;
-using ACE.Server.Network.Sequence;
 using ACE.Server.WorldObjects;
 
 namespace ACE.Server.Network.Structure
@@ -15,69 +12,17 @@ namespace ACE.Server.Network.Structure
     {
         public WorldObject WorldObject;
 
-        public ushort MovementSequence;
-        public ushort ServerControlSequence;
         public bool IsAutonomous;       // true = client initiated, false = server initiated
-        public MovementType MovementType;
         public MotionFlags MotionFlags;
         public MotionStance CurrentStyle;
 
-        // select one section based on MovementType:
         public MovementInvalid Invalid;
-        public MoveToObject MoveToObject;
-        public MoveToPosition MoveToPosition;
-        public TurnToObject TurnToObject;
-        public TurnToHeading TurnToHeading;
 
         public MovementData() { }
 
         public MovementData(WorldObject wo)
         {
             WorldObject = wo;
-        }
-
-        public MovementData(WorldObject wo, Motion motion)
-        {
-            WorldObject = wo;
-            //var sequence = wo.Sequences;
-
-            // do this here, or in network writer?
-            IsAutonomous = motion.IsAutonomous;
-            //MovementSequence = BitConverter.ToUInt16(sequence.GetNextSequence(SequenceType.ObjectMovement));
-
-            //if (IsAutonomous)
-                //ServerControlSequence = BitConverter.ToUInt16(sequence.GetCurrentSequence(SequenceType.ObjectServerControl));
-            //else
-                //ServerControlSequence = BitConverter.ToUInt16(sequence.GetNextSequence(SequenceType.ObjectServerControl));
-
-            MovementType = motion.MovementType;
-            MotionFlags = motion.MotionFlags;
-
-            //if (motion.HasTarget)
-                //MotionFlags |= MotionFlags.StickToObject;
-            //if (motion.StandingLongJump)
-                //MotionFlags |= MotionFlags.StandingLongJump;    // indicates if player started charging jump bar while standing still
-
-            CurrentStyle = motion.Stance;
-
-            switch (MovementType)
-            {
-                case MovementType.Invalid:
-                    Invalid = new MovementInvalid(this, motion);
-                    break;
-                case MovementType.MoveToObject:
-                    MoveToObject = new MoveToObject(motion);
-                    break;
-                case MovementType.MoveToPosition:
-                    MoveToPosition = new MoveToPosition(motion);
-                    break;
-                case MovementType.TurnToObject:
-                    TurnToObject = new TurnToObject(motion);
-                    break;
-                case MovementType.TurnToHeading:
-                    TurnToHeading = new TurnToHeading(motion);
-                    break;
-            }
         }
 
         /// <summary>
@@ -165,70 +110,6 @@ namespace ACE.Server.Network.Structure
                 IsAutonomous = true;
 
             Invalid = new MovementInvalid(this, interpState);
-        }
-
-        /// <summary>
-        /// Serializes this movement data to a byte array
-        /// Currently only used for CreateObject messages
-        /// </summary>
-        public byte[] Serialize()
-        {
-            using (var stream = new MemoryStream())
-            using (var writer = new BinaryWriter(stream))
-            {
-                writer.Write(this, false);
-                return stream.ToArray();
-            }
-        }
-    }
-
-    public static class MovementDataExtensions
-    {
-        public static void Write(this BinaryWriter writer, MovementData motion, bool header = true)
-        {
-            var wo = motion.WorldObject;
-            var sequence = wo.Sequences;
-
-            if (header)
-            {
-                writer.Write(sequence.GetNextSequence(SequenceType.ObjectMovement));
-
-                if (motion.IsAutonomous)
-                    writer.Write(sequence.GetCurrentSequence(SequenceType.ObjectServerControl));
-                else
-                    writer.Write(sequence.GetNextSequence(SequenceType.ObjectServerControl));
-
-                writer.Write(Convert.ToByte(motion.IsAutonomous));
-                writer.Align();
-            }
-
-            writer.Write((byte)motion.MovementType);
-            writer.Write((byte)motion.MotionFlags);
-
-            writer.Write((ushort)motion.CurrentStyle);    // send MotionStance as ushort
-
-            switch (motion.MovementType)
-            {
-                case MovementType.Invalid:
-                    writer.Write(motion.Invalid);
-                    break;
-
-                case MovementType.MoveToObject:
-                    writer.Write(motion.MoveToObject);
-                    break;
-
-                case MovementType.MoveToPosition:
-                    writer.Write(motion.MoveToPosition);
-                    break;
-
-                case MovementType.TurnToObject:
-                    writer.Write(motion.TurnToObject);
-                    break;
-
-                case MovementType.TurnToHeading:
-                    writer.Write(motion.TurnToHeading);
-                    break;
-            }
         }
     }
 }

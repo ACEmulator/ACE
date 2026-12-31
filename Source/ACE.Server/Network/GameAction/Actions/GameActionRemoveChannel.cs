@@ -1,13 +1,15 @@
 using ACE.Entity.Enum;
 
+using RemoveChannelMessage = ACE.Networking.Common.Messages.GameActions.GameActionRemoveChannel;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionRemoveChannel
     {
         [GameAction(GameActionType.RemoveChannel)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in RemoveChannelMessage message)
         {
-            var chatChannelID = (Channel)message.Payload.ReadUInt32();
+            var chatChannelID = message.Channel;
 
             if (session.AccessLevel == AccessLevel.Player && !session.Player.IsAdvocate)
                 return;

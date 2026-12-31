@@ -1,6 +1,5 @@
 using ACE.Entity.Enum;
 using System;
-using System.IO;
 
 namespace ACE.Server.Network.Structure
 {
@@ -19,15 +18,5 @@ namespace ACE.Server.Network.Structure
         public HookFlags Flags = HookFlags.None;
         public EquipMask ValidLocations = EquipMask.None;
         public AmmoType AmmoType = AmmoType.None;
-    }
-
-    public static class HookProfileExtensions
-    {
-        public static void Write(this BinaryWriter writer, HookProfile hook)
-        {
-            writer.Write((uint)hook.Flags);
-            writer.Write((uint)hook.ValidLocations);
-            writer.Write((uint)hook.AmmoType);
-        }
     }
 }

@@ -10,7 +10,7 @@ using ACE.Server.Managers;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.Structure;
-using ACE.Server.Physics.Animation;
+using ACE.Physics.Common;
 using ACE.Server.WorldObjects;
 
 namespace ACE.Server.Entity.Chess
@@ -556,19 +556,19 @@ namespace ACE.Server.Entity.Chess
                 SendOpponentStalemate(opSide.GetPlayer(), side.Color, action.Stalemate);
         }
 
-        public void CalculateWeeniePosition(ChessPieceCoord coord, ChessColor color, ref AFrame frame)
+        public void CalculateWeeniePosition(ChessPieceCoord coord, ChessColor color, ref WorldFrame frame)
         {
-            var heading = (uint)ChessBoard.PhysicsObj.Position.Frame.get_heading();
+            var heading = (uint)ChessBoard.PhysicsObj.Position.Frame.GetHeading();
             heading += color == ChessColor.Black ? 180u : 0u;
             heading %= 360;
 
             frame.Origin += new Vector3(coord.X - 3.5f, coord.Y - 3.5f, 0.0f);
-            frame.set_heading(heading);
+            frame.SetHeading(heading);
         }
 
         public void AddWeeniePiece(BasePiece piece)
         {
-            var frame = new AFrame(ChessBoard.PhysicsObj.Position.Frame);
+            var frame = ChessBoard.PhysicsObj.Position.Frame;
             CalculateWeeniePosition(piece.Coord, piece.Color, ref frame);
 
             var monster = piece.Color == ChessColor.White ? "drudge" : "mosswart";
@@ -620,7 +620,7 @@ namespace ACE.Server.Entity.Chess
                 return;
             }
 
-            var frame = new AFrame(ChessBoard.PhysicsObj.Position.Frame);
+            var frame = ChessBoard.PhysicsObj.Position.Frame;
             CalculateWeeniePosition(piece.Coord, piece.Color, ref frame);
 
             var position = new Position(ChessBoard.Location);
@@ -642,7 +642,7 @@ namespace ACE.Server.Entity.Chess
             }
             Debug.Assert(gamePiece != null);
 
-            var frame = new AFrame(ChessBoard.PhysicsObj.Position.Frame);
+            var frame = ChessBoard.PhysicsObj.Position.Frame;
             CalculateWeeniePosition(piece.Coord, piece.Color, ref frame);
 
             var position = new Position(ChessBoard.Location);

@@ -1,61 +1,33 @@
+using System;
+
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventChannelIndex;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     public class GameEventChannelIndex : GameEventMessage
     {
-        public GameEventChannelIndex(Session session) : base(GameEventType.ChannelIndex, GameMessageGroup.UIQueue, session)
+        // TODO: this probably could be done better but I'm not sure if there's a point, it's not like the client out of the box supports making up new channels
+        private static readonly string[] adminChannels = { "Abuse", "Admin", "Audit", "Av1", "Av2", "Av3", "Sentinel", "Help" };
+        private static readonly string[] sentinelChannels = { "Abuse", "Audit", "Av1", "Av2", "Av3", "Sentinel", "Help" };
+        private static readonly string[] advocateChannels = { "Abuse", "Av1", "Av2", "Av3", "Help" };
+
+        public GameEventChannelIndex(Session session)
+            : base(GameEventType.ChannelIndex, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(GetChannels(session))))
         {
-            WriteEventBody();
         }
 
-        private void WriteEventBody()
+        private static string[] GetChannels(Session session)
         {
-            // TODO: this probably could be done better but I'm not sure if there's a point, it's not like the client out of the box supports making up new channels
+            if (session.Player.IsAdmin)
+                return adminChannels;
 
-            // Admin
-            // Abuse
-            // Audit
-            // Av1
-            // Av2
-            // Av3
-            // Sentinel
-            // Help
+            if (session.Player.IsArch || session.Player.IsSentinel)
+                return sentinelChannels;
 
-            // uint channelCount = 0;
+            if (session.Player.IsAdvocate)
+                return advocateChannels;
 
-            if (Session.Player.IsAdmin)
-            {
-                Writer.Write(8u);
-                Writer.WriteString16L("Abuse");
-                Writer.WriteString16L("Admin");
-                Writer.WriteString16L("Audit");
-                Writer.WriteString16L("Av1");
-                Writer.WriteString16L("Av2");
-                Writer.WriteString16L("Av3");
-                Writer.WriteString16L("Sentinel");
-                Writer.WriteString16L("Help");
-            }
-
-            if (Session.Player.IsArch || Session.Player.IsSentinel)
-            {
-                Writer.Write(7u);
-                Writer.WriteString16L("Abuse");
-                Writer.WriteString16L("Audit");
-                Writer.WriteString16L("Av1");
-                Writer.WriteString16L("Av2");
-                Writer.WriteString16L("Av3");
-                Writer.WriteString16L("Sentinel");
-                Writer.WriteString16L("Help");
-            }
-
-            if (Session.Player.IsAdvocate)
-            {
-                Writer.Write(5u);
-                Writer.WriteString16L("Abuse");
-                Writer.WriteString16L("Av1");
-                Writer.WriteString16L("Av2");
-                Writer.WriteString16L("Av3");
-                Writer.WriteString16L("Help");
-            }
+            return Array.Empty<string>();
         }
     }
 }

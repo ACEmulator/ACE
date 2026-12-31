@@ -621,7 +621,7 @@ namespace ACE.Server.WorldObjects
 
             if (player != null)
             {
-                if (corpse.PhysicsObj == null || corpse.PhysicsObj.Position == null)
+                if (corpse.PhysicsObj == null)
                     log.LogInformation("[CORPSE] {Name}'s corpse (0x{Guid}) failed to spawn! Tried at {Location}", Name, corpse.Guid, player.Location.ToLOCString());
                 else
                     log.LogInformation("[CORPSE] {Name}'s corpse (0x{Guid}) is located at {Position}", Name, corpse.Guid, corpse.PhysicsObj.Position);

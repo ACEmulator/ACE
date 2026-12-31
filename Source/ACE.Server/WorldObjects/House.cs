@@ -657,10 +657,14 @@ namespace ACE.Server.WorldObjects
             if (PhysicsObj == null)
                 return;
 
-            var nearbyPlayers = PhysicsObj.ObjMaint.GetKnownPlayersValuesAsPlayer();
-            foreach (var player in nearbyPlayers)
+            foreach (var obj in PhysicsObj.ObjMaint.GetKnownPlayers())
+            {
+                if (obj.GetWorldObject() is not Player player)
+                    continue;
+
                 player.Session.Network.EnqueueSend(new GameMessagePublicUpdateInstanceID(this, PropertyInstanceId.HouseOwner, new ObjectGuid(restrictions.HouseOwner)),
                                                    new GameEventHouseUpdateRestrictions(player.Session, this, restrictions));
+            }
         }
 
         public void ClearRestrictions()

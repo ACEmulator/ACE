@@ -1,6 +1,3 @@
-using System;
-using System.IO;
-
 namespace ACE.Server.Network.Structure
 {
     /// <summary>
@@ -16,21 +13,5 @@ namespace ACE.Server.Network.Structure
         public bool IgnoreAuthor;
 
         public string PageText;
-    }
-
-    public static class PageDataExtensions
-    {
-        public static void Write(this BinaryWriter writer, PageData page)
-        {
-            writer.Write(page.AuthorGuid);
-            writer.WriteString16L(page.AuthorName);
-            writer.WriteString16L(page.AuthorAccount);
-            writer.Write(page.Version);
-            writer.Write(Convert.ToUInt32(page.HasText));
-            writer.Write(Convert.ToUInt32(page.IgnoreAuthor));
-
-            if (page.HasText)
-                writer.WriteString16L(page.PageText);
-        }
     }
 }

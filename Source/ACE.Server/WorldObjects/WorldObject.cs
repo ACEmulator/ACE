@@ -23,10 +23,7 @@ using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Sequence;
 using ACE.Server.Network.Structure;
-using ACE.Server.Physics;
-using ACE.Server.Physics.Animation;
-using ACE.Server.Physics.Common;
-using ACE.Server.Physics.Util;
+using ACE.Physics.Common;
 using ACE.Server.WorldObjects.Managers;
 
 using Landblock = ACE.Server.Entity.Landblock;
@@ -158,19 +155,27 @@ namespace ACE.Server.WorldObjects
                 }
                 // TODO: REMOVE ME?
 
-                PhysicsObj = PhysicsObj.makeObject(setupTableId, Guid.Full, isDynamic);
+                PhysicsObj = PhysicsObj.MakeObject(PhysicsManager.World, setupTableId, Guid.Full, isDynamic);
+
+                // the dat files do not have the setup, or one of its parts
+                if (PhysicsObj == null)
+                {
+                    log.LogWarning("{Name} ({Guid}) - InitPhysicsObj() - no object can be made of setup {Setup:X8}", Name, Guid, setupTableId);
+
+                    PhysicsObj = new PhysicsObj(PhysicsManager.World);
+                }
             }
             else
             {
-                PhysicsObj = new PhysicsObj();
-                PhysicsObj.makeAnimObject(SetupTableId, true);
+                PhysicsObj = new PhysicsObj(PhysicsManager.World);
+                PhysicsObj.MakeAnimObject(SetupTableId, true);
             }
 
-            PhysicsObj.set_object_guid(Guid);
+            PhysicsObj.SetObjectId(Guid.Full);
 
-            PhysicsObj.set_weenie_obj(new WeenieObject(this));
+            PhysicsObj.SetWeenieObj(new WorldObjectWeenie(this));
 
-            PhysicsObj.SetMotionTableID(MotionTableId);
+            PhysicsObj.SetMotionTableId(MotionTableId);
 
             PhysicsObj.SetScaleStatic(ObjScale ?? 1.0f);
 
@@ -192,7 +197,7 @@ namespace ACE.Server.WorldObjects
             // exclude linkspots from spawning
             if (WeenieClassId == 10762) return true;
 
-            var cell = LScape.get_landcell(Location.Cell);
+            var cell = PhysicsManager.World.GetLandCell(Location.Cell);
             if (cell == null)
             {
                 PhysicsObj.DestroyObject();
@@ -200,14 +205,16 @@ namespace ACE.Server.WorldObjects
                 return false;
             }
 
-            PhysicsObj.Position.ObjCellID = cell.ID;
+            PhysicsObj.Position.Cell = cell.Id;
 
-            var location = new Physics.Common.Position();
-            location.ObjCellID = cell.ID;
-            location.Frame.Origin = Location.Pos;
-            location.Frame.Orientation = Location.Rotation;
+            var location = new WorldPosition(cell.Id, Location.Pos, Location.Rotation);
 
-            var success = PhysicsObj.enter_world(location);
+            // a generator's scatter: the physics tries place after place
+            PhysicsObj.ScatterPos = ScatterPos;
+
+            var success = PhysicsObj.EnterWorld(location);
+
+            PhysicsObj.ScatterPos = null;
 
             if (!success || PhysicsObj.CurCell == null)
             {
@@ -227,7 +234,7 @@ namespace ACE.Server.WorldObjects
 
         public void SyncLocation()
         {
-            Location.LandblockId = new LandblockId(PhysicsObj.Position.ObjCellID);
+            Location.LandblockId = new LandblockId(PhysicsObj.Position.Cell);
 
             // skip ObjCellID check when updating from physics
             // TODO: update to newer version of ACE.Entity.Position
@@ -294,10 +301,10 @@ namespace ACE.Server.WorldObjects
                 return false;
 
             // note: VisibleTargets is only maintained for monsters and combat pets
-            return PhysicsObj.ObjMaint.VisibleTargetsContainsKey(wo.PhysicsObj.ID);
+            return PhysicsObj.ObjMaint.VisibleTargetsContainsKey(wo.PhysicsObj.Id);
         }
 
-        //public static PhysicsObj SightObj = PhysicsObj.makeObject(0x02000124, 0, false, true);     // arrow
+        //public static PhysicsObj SightObj = PhysicsObj.MakeObject(PhysicsManager.World, 0x02000124, 0, false, true);     // arrow
 
         /// <summary>
         /// Returns TRUE if this object has direct line-of-sight visibility to input object
@@ -307,14 +314,14 @@ namespace ACE.Server.WorldObjects
             if (PhysicsObj == null || wo.PhysicsObj == null)
                 return false;
 
-            var SightObj = PhysicsObj.makeObject(0x02000124, 0, false, true);
+            var SightObj = PhysicsObj.MakeObject(PhysicsManager.World, 0x02000124, 0, false, true);
 
             SightObj.State |= PhysicsState.Missile;
 
-            var startPos = new Physics.Common.Position(PhysicsObj.Position);
-            var targetPos = new Physics.Common.Position(wo.PhysicsObj.Position);
+            var startPos = PhysicsObj.Position;
+            var targetPos = wo.PhysicsObj.Position;
 
-            if (PhysicsObj.GetBlockDist(startPos, targetPos) > 1)
+            if (LandDefs.GetBlockDist(startPos.Cell, targetPos.Cell) > 1)
                 return false;
 
             // set to eye level
@@ -329,15 +336,15 @@ namespace ACE.Server.WorldObjects
             SightObj.ProjectileTarget = wo.PhysicsObj;
 
             // perform line of sight test
-            var transition = SightObj.transition(startPos, targetPos, false);
+            var transition = SightObj.FindTransition(startPos, targetPos, false);
 
             SightObj.DestroyObject();
 
             if (transition == null) return false;
 
             // check if target object was reached
-            var isVisible = transition.CollisionInfo.CollideObject.FirstOrDefault(c => c.ID == wo.PhysicsObj.ID) != null;
-            Physics.Animation.Transition.Release(transition);
+            var isVisible = transition.CollisionInfo.CollideObject.FirstOrDefault(c => c.Id == wo.PhysicsObj.Id) != null;
+            Transition.Release(transition);
             return isVisible;
         }
 
@@ -346,14 +353,14 @@ namespace ACE.Server.WorldObjects
             if (PhysicsObj == null)
                 return false;
 
-            var SightObj = PhysicsObj.makeObject(0x02000124, 0, false, true);
+            var SightObj = PhysicsObj.MakeObject(PhysicsManager.World, 0x02000124, 0, false, true);
 
             SightObj.State |= PhysicsState.Missile;
 
-            var startPos = new Physics.Common.Position(PhysicsObj.Position);
-            var targetPos = new Physics.Common.Position(pos);
+            var startPos = PhysicsObj.Position;
+            var targetPos = pos.PhysPosition();
 
-            if (PhysicsObj.GetBlockDist(startPos, targetPos) > 1)
+            if (LandDefs.GetBlockDist(startPos.Cell, targetPos.Cell) > 1)
                 return false;
 
             // set to eye level
@@ -368,15 +375,15 @@ namespace ACE.Server.WorldObjects
             SightObj.ProjectileTarget = PhysicsObj;
 
             // perform line of sight test
-            var transition = SightObj.transition(targetPos, startPos, false);
+            var transition = SightObj.FindTransition(targetPos, startPos, false);
 
             SightObj.DestroyObject();
 
             if (transition == null) return false;
 
             // check if target object was reached
-            var isVisible = transition.CollisionInfo.CollideObject.FirstOrDefault(c => c.ID == PhysicsObj.ID) != null;
-            Physics.Animation.Transition.Release(transition);
+            var isVisible = transition.CollisionInfo.CollideObject.FirstOrDefault(c => c.Id == PhysicsObj.Id) != null;
+            Transition.Release(transition);
             return isVisible;
         }
 
@@ -385,21 +392,21 @@ namespace ACE.Server.WorldObjects
             if (PhysicsObj == null || wo.PhysicsObj == null)
                 return false;
 
-            var startPos = new Physics.Common.Position(PhysicsObj.Position);
-            var targetPos = new Physics.Common.Position(wo.PhysicsObj.Position);
+            var startPos = PhysicsObj.Position;
+            var targetPos = wo.PhysicsObj.Position;
 
             PhysicsObj.ProjectileTarget = wo.PhysicsObj;
 
             // perform line of sight test
-            var transition = PhysicsObj.transition(startPos, targetPos, false);
+            var transition = PhysicsObj.FindTransition(startPos, targetPos, false);
 
             PhysicsObj.ProjectileTarget = null;
 
             if (transition == null) return false;
 
             // check if target object was reached
-            var isVisible = transition.CollisionInfo.CollideObject.FirstOrDefault(c => c.ID == wo.PhysicsObj.ID) != null;
-            Physics.Animation.Transition.Release(transition);
+            var isVisible = transition.CollisionInfo.CollideObject.FirstOrDefault(c => c.Id == wo.PhysicsObj.Id) != null;
+            Transition.Release(transition);
             return isVisible;
         }
 
@@ -411,8 +418,8 @@ namespace ACE.Server.WorldObjects
             if (PhysicsObj == null || proj.PhysicsObj == null)
                 return false;
 
-            var startPos = new Physics.Common.Position(proj.PhysicsObj.Position);
-            var targetPos = new Physics.Common.Position(PhysicsObj.Position);
+            var startPos = proj.PhysicsObj.Position;
+            var targetPos = PhysicsObj.Position;
 
             // set to eye level
             targetPos.Frame.Origin.Z += PhysicsObj.GetHeight() - proj.PhysicsObj.GetHeight();
@@ -421,15 +428,15 @@ namespace ACE.Server.WorldObjects
             proj.PhysicsObj.ProjectileTarget = PhysicsObj;
 
             // perform line of sight test
-            var transition = proj.PhysicsObj.transition(startPos, targetPos, false);
+            var transition = proj.PhysicsObj.FindTransition(startPos, targetPos, false);
 
             proj.PhysicsObj.ProjectileTarget = prevTarget;
 
             if (transition == null) return false;
 
             // check if target object was reached
-            var isVisible = transition.CollisionInfo.CollideObject.FirstOrDefault(c => c.ID == PhysicsObj.ID) != null;
-            Physics.Animation.Transition.Release(transition);
+            var isVisible = transition.CollisionInfo.CollideObject.FirstOrDefault(c => c.Id == PhysicsObj.Id) != null;
+            Transition.Release(transition);
             return isVisible;
         }
 
@@ -751,17 +758,14 @@ namespace ACE.Server.WorldObjects
         {
             if (pos == null) return false;
 
-            var landblock = LScape.get_landblock(pos.Cell);
+            var landblock = PhysicsManager.World.GetLandblock(pos.Cell);
             if (landblock == null || !landblock.HasDungeon) return false;
 
-            var dungeonID = pos.Cell >> 16;
+            var cellID = landblock.FindEnvCell(pos.Pos);
 
-            var adjustCell = AdjustCell.Get(dungeonID);
-            var cellID = adjustCell.GetCell(pos.Pos);
-
-            if (cellID != null && pos.Cell != cellID.Value)
+            if (cellID != 0 && pos.Cell != cellID)
             {
-                pos.LandblockId = new LandblockId(cellID.Value);
+                pos.LandblockId = new LandblockId(cellID);
                 return true;
             }
             return false;
@@ -772,13 +776,8 @@ namespace ACE.Server.WorldObjects
         {
             if (pos == null) return false;
 
-            var landblock = LScape.get_landblock(pos.Cell);
-            if (landblock == null || !landblock.HasDungeon) return false;
-
-            var dungeonID = pos.Cell >> 16;
-
-            var adjusted = AdjustPos.Adjust(dungeonID, pos);
-            return adjusted;
+            // no dungeon needs its positions adjusted any more
+            return false;
         }
 
         /// <summary>
@@ -940,27 +939,27 @@ namespace ACE.Server.WorldObjects
             // run motion command on server through physics animation system
             if (PhysicsObj != null && motionCommand != MotionCommand.Ready)
             {
-                var motionInterp = PhysicsObj.get_minterp();
+                var motionInterp = PhysicsObj.GetMotionInterp();
 
-                var rawState = new Physics.Animation.RawMotionState();
+                var rawState = new Physics.Common.RawMotionState();
                 rawState.ForwardCommand = 0;    // always 0? must be this for monster sleep animations (skeletons, golems)
                                                 // else the monster will immediately wake back up..
                 rawState.CurrentHoldKey = motionInterp.RawState.CurrentHoldKey;
                 rawState.CurrentStyle = (uint)motionCommand;
 
                 if (!PhysicsObj.IsMovingOrAnimating)
-                    //PhysicsObj.UpdateTime = PhysicsTimer.CurrentTime - PhysicsGlobals.MinQuantum;
-                    PhysicsObj.UpdateTime = PhysicsTimer.CurrentTime;
+                    //PhysicsObj.UpdateTime = PhysicsManager.CurrentTime - PhysicsGlobals.MinQuantum;
+                    PhysicsObj.UpdateTime = PhysicsManager.CurrentTime;
 
                 motionInterp.RawState = rawState;
-                motionInterp.apply_raw_movement(true, true);
+                motionInterp.ApplyRawMovement(true, true);
             }
 
             if (persist && PropertyManager.GetBool("persist_movement").Item)
                 motion.Persist(CurrentMotionState);
 
             // hardcoded ready?
-            var animLength = MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, CurrentMotionState.MotionState.ForwardCommand, motionCommand);
+            var animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, CurrentMotionState.MotionState.ForwardCommand, motionCommand);
             CurrentMotionState = motion;
 
             // broadcast to nearby players
@@ -996,7 +995,7 @@ namespace ACE.Server.WorldObjects
         {
             var sourcePos = new Vector3(Location.PositionX, Location.PositionY, 0);
             var targetPos = new Vector3(target.Location.PositionX, target.Location.PositionY, 0);
-            var targetDir = new AFrame(target.Location.Pos, target.Location.Rotation).get_vector_heading();
+            var targetDir = new WorldFrame(target.Location.Pos, target.Location.Rotation).GetVectorHeading();
 
             targetDir.Z = 0;
             targetDir = Vector3.Normalize(targetDir);

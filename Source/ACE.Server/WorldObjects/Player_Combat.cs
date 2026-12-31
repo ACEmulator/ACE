@@ -271,7 +271,7 @@ namespace ACE.Server.WorldObjects
             if (CombatMode != CombatMode.NonCombat)
                 return 1.0f;
 
-            var forwardCommand = CurrentMovementData.MovementType == MovementType.Invalid && CurrentMovementData.Invalid != null ?
+            var forwardCommand = CurrentMovementData.Invalid != null ?
                 CurrentMovementData.Invalid.State.ForwardCommand : MotionCommand.Invalid;
 
             switch (forwardCommand)

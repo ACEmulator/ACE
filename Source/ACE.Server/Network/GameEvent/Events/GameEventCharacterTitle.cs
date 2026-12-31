@@ -1,21 +1,25 @@
+using System.Linq;
+
 using ACE.Database.Models.Shard;
+
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventCharacterTitle;
 
 namespace ACE.Server.Network.GameEvent.Events
 {
     public class GameEventCharacterTitle : GameEventMessage
     {
         public GameEventCharacterTitle(Session session)
-            : base(GameEventType.CharacterTitle, GameMessageGroup.UIQueue, session)
+            : base(GameEventType.CharacterTitle, GameMessageGroup.UIQueue, session, Build(session))
         {
-            Writer.Write(1u);
-            Writer.Write(session.Player.CharacterTitleId ?? 0);
+        }
 
+        private static byte[] Build(Session session)
+        {
             var titles = session.Player.Character.GetTitles(session.Player.CharacterDatabaseLock);
 
             session.Player.NumCharacterTitles = titles.Count;
-            Writer.Write(session.Player.NumCharacterTitles ?? 0);
-            foreach (var title in titles)
-                Writer.Write(title.TitleId);
+
+            return BuildEvent(session, new Definition(1, (ACE.Entity.Enum.CharacterTitle)(session.Player.CharacterTitleId ?? 0), titles.Select(t => t.TitleId).ToList()));
         }
     }
 }

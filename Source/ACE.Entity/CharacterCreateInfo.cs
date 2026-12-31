@@ -13,7 +13,7 @@ namespace ACE.Entity
 
         public Appearance Appearance { get; } = new Appearance();
 
-        public int TemplateOption { get; private set; }
+        public int TemplateOption { get; set; }
 
         public uint StrengthAbility { get; set; }
         public uint EnduranceAbility { get; set; }
@@ -22,17 +22,17 @@ namespace ACE.Entity
         public uint FocusAbility { get; set; }
         public uint SelfAbility { get; set; }
 
-        public uint CharacterSlot { get; private set; }
-        public uint ClassId { get; private set; }
+        public uint CharacterSlot { get; set; }
+        public uint ClassId { get; set; }
 
         public List<SkillAdvancementClass> SkillAdvancementClasses = new List<SkillAdvancementClass>();
 
         public string Name { get; set; }
 
-        public uint StartArea { get; private set; }
+        public uint StartArea { get; set; }
 
-        public bool IsAdmin { get; private set; }
-        public bool IsSentinel { get; private set; }
+        public bool IsAdmin { get; set; }
+        public bool IsSentinel { get; set; }
 
         public void Unpack(BinaryReader reader)
         {

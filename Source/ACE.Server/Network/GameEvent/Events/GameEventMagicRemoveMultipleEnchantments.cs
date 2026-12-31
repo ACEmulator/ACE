@@ -1,5 +1,8 @@
 using System.Collections.Generic;
+
 using ACE.Server.Network.Structure;
+
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventMagicRemoveMultipleEnchantments;
 
 namespace ACE.Server.Network.GameEvent.Events
 {
@@ -9,9 +12,8 @@ namespace ACE.Server.Network.GameEvent.Events
     public class GameEventMagicRemoveMultipleEnchantments : GameEventMessage
     {
         public GameEventMagicRemoveMultipleEnchantments(Session session, List<LayeredSpell> spells)
-            : base(GameEventType.MagicRemoveMultipleEnchantments, GameMessageGroup.UIQueue, session, 56) // 56 is the max seen in retail pcaps
+            : base(GameEventType.MagicRemoveMultipleEnchantments, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(spells.ConvertAll(s => s.ToDefinition()))))
         {
-            Writer.Write(spells);
         }
     }
 }

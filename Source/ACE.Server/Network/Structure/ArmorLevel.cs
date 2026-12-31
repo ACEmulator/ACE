@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using ACE.Server.Entity;
 using ACE.Entity.Enum.Properties;
@@ -77,22 +76,6 @@ namespace ACE.Server.Network.Structure
             var equipped = creature.EquippedObjects.Values.Where(e => e is Clothing && BodyParts.HasAny(e.ClothingPriority, bodyLocation)).ToList();
 
             return equipped;
-        }
-    }
-
-    public static class ArmorLevelExtensions
-    {
-        public static void Write(this BinaryWriter writer, ArmorLevel armorLevel)
-        {
-            writer.Write(armorLevel.Head);
-            writer.Write(armorLevel.Chest);
-            writer.Write(armorLevel.Abdomen);
-            writer.Write(armorLevel.UpperArm);
-            writer.Write(armorLevel.LowerArm);
-            writer.Write(armorLevel.Hand);
-            writer.Write(armorLevel.UpperLeg);
-            writer.Write(armorLevel.LowerLeg);
-            writer.Write(armorLevel.Foot);
         }
     }
 }

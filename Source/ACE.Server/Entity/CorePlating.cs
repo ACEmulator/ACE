@@ -84,7 +84,7 @@ namespace ACE.Server.Entity
 
             var motion = new Motion(player, motionCommand);
             var currentStance = player.CurrentMotionState.Stance; // expected to be MotionStance.NonCombat
-            var clapTime = Physics.Animation.MotionTable.GetAnimationLength(player.MotionTableId, currentStance, motionCommand);
+            var clapTime = PhysicsManager.Data.GetAnimationLength(player.MotionTableId, currentStance, motionCommand);
 
             actionChain.AddAction(player, () => player.SendMotionAsCommands(motionCommand, currentStance));
             actionChain.AddDelaySeconds(clapTime);

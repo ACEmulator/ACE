@@ -1,14 +1,16 @@
 using ACE.Entity.Enum;
 
+using RaiseSkillMessage = ACE.Networking.Common.Messages.GameActions.GameActionRaiseSkill;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionRaiseSkill
     {
         [GameAction(GameActionType.RaiseSkill)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in RaiseSkillMessage message)
         {
-            var skill = (Skill)message.Payload.ReadUInt32();
-            var xpSpent = message.Payload.ReadUInt32();
+            var skill = message.Skill;
+            var xpSpent = message.Experience;
 
             session.Player.HandleActionRaiseSkill(skill, xpSpent);
         }

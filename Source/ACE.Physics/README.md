@@ -2,8 +2,8 @@
 
 The physics of Asheron's Call for a server and for a client: the landscape and its cells from the
 dat files, collision and placement, movement, motion tables and animation. `Common` is for both
-roles, `Client` holds a client's command interpreter. ACE.Server does not use it yet: it has its
-own code in `ACE.Server/Physics`.
+roles, `Client` holds a client's command interpreter. ACE.Server runs on it since branch
+`server-migration`. `ACE.Server/Physics` below is the server's own physics before that.
 
 Keep this file current: a change to what it describes changes it in the same commit.
 
@@ -12,10 +12,10 @@ the file linked after it, which is of the build of September 2013 (11.4186), the
 The last client is 11.6096. [13-client-differences-2013-vs-2015.md] lists what it changed: a
 client's world has its jump rules, and its other changes near physics were read in those notes
 only. There is no retail server code. A server's world gives the results of `ACE.Server/Physics`
-bit for bit, wherever the tests reach, so it has that code's rules for a server and its mistakes.
+bit for bit, wherever the tests reached, so it has that code's rules for a server and its mistakes.
 One difference shows: an object that the dat places indoors is in every room that it reaches into,
-as in retail (`CEnvCell::init_static_objects`, [CEnvCell.c]). `ACE.Server/Physics` leaves about
-one in a hundred out of a room, where nothing runs into it.
+as in retail (`CEnvCell::init_static_objects`, [CEnvCell.c]). `ACE.Server/Physics` left about
+one in a hundred out of a room, where nothing ran into it.
 
 ## Both Roles
 
@@ -74,9 +74,8 @@ if (!obj.EnterWorld(new WorldPosition(cellId, new WorldFrame(point, Quaternion.I
   and cells. An object has none: the host keeps two threads from updating the same object, as
   ACE.Server's landblock groups do.
 - Tests: `ACE.Server.Tests/Physics/Library`. Most need the dat files, in the folder that the
-  environment variable `ACE_DAT_FILES` names: without it 173 of the project's 277 tests are
-  skipped. Many compare a server's world with `ACE.Server/Physics` bit for bit, and go when that
-  code goes.
+  environment variable `ACE_DAT_FILES` names: without it 149 of the project's 356 tests are
+  skipped. Those that compared a server's world with `ACE.Server/Physics` went with that code.
 
 ### Differences From Retail
 
@@ -112,13 +111,9 @@ Deliberate:
 - A motion table's `re_modify` gives up a chain of modifiers past 32 levels. Retail's has no guard
   (`CMotionTable::re_modify`, [CMTable.c]) and runs out of stack on four motion tables of the
   dat: 0x090001A9, 0x090001FE, 0x0900020F and 0x09000230, with a turn and a sidestep or two turns.
-- By default a move walks within 1 m of its end (ACE #873). Retail's default is 15 m
-  (`MovementParameters::MovementParameters`, [CMovementManager.c]). It is read only for a move
-  that names no threshold and may walk and run: a server's chess pieces. A client's moves take
-  the threshold of their message. It becomes 15 when ACE.Server moves onto the library.
 
-Not fixed yet: mistakes of the port, which `ACE.Server/Physics` has too. Each changes results, so
-they stay until ACE.Server has moved onto the library. Retail's side is in the files named.
+Not fixed yet: mistakes of the port, which `ACE.Server/Physics` had too. Each changes results, so
+none was fixed before ACE.Server moved onto the library. Retail's side is in the files named.
 
 - The transition ([CTransition.c], [CSpherePath.c]):
   - `ValidateTransition` takes two frames for the same by their origins alone.
@@ -156,7 +151,7 @@ they stay until ACE.Server has moved onto the library. Retail's side is in the f
     of the way there: 1,318 of the dat's 11,708 such ways differ.
   - "Same direction" of two speeds takes zero for a sign of its own (`same_sign`: positive).
   - `EnterDefaultState` starts a new list of pending motions; `MotionsPending` answers from "is
-    animating"; `GetCommand` picks run or walk by the distance, also with `CanCharge`.
+    animating".
 - The object ([CPhysicsObj.c]):
   - An update that ends within 0.0002 of its start keeps the new origin, and `SetVelocity` takes
     any change: retail asks for more than the tolerance in both.
@@ -213,6 +208,7 @@ landblock.SetAdjacents(new[] { world.GetLandblock(0xA8B4FFFF), world.GetLandbloc
 var moveTo = new MovementParameters();
 
 moveTo.DistanceToObject = 0.6f;
+moveTo.CanCharge = true;    // runs all the way, as a monster does. Without it the last 15 m are walked
 
 obj.MoveToObject(target, moveTo);
 

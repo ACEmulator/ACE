@@ -1,7 +1,5 @@
 using System;
-using System.IO;
 using System.Numerics;
-using ACE.Entity.Enum;
 
 namespace ACE.Entity
 {
@@ -248,21 +246,6 @@ namespace ACE.Entity
                 SetPosition(Pos);
         }
 
-        public Position(BinaryReader payload)
-        {
-            LandblockId = new LandblockId(payload.ReadUInt32());
-
-            PositionX = payload.ReadSingle();
-            PositionY = payload.ReadSingle();
-            PositionZ = payload.ReadSingle();
-
-            // packet stream isn't the same order as the quaternion constructor
-            RotationW = payload.ReadSingle();
-            RotationX = payload.ReadSingle();
-            RotationY = payload.ReadSingle();
-            RotationZ = payload.ReadSingle();
-        }
-
         public Position(float northSouth, float eastWest)
         {
             northSouth = (northSouth - 0.5f) * 10.0f;
@@ -320,60 +303,6 @@ namespace ACE.Entity
             Pos = new Vector3(originX, originY, 0);     // must use PositionExtensions.AdjustMapCoords() to get Z
 
             Rotation = Quaternion.Identity;
-        }
-
-        public void Serialize(BinaryWriter payload, PositionFlags positionFlags, int animationFrame, bool writeLandblock = true)
-        {
-            payload.Write((uint)positionFlags);
-
-            if (writeLandblock)
-                payload.Write(LandblockId.Raw);
-
-            payload.Write(PositionX);
-            payload.Write(PositionY);
-            payload.Write(PositionZ);
-
-            if ((positionFlags & PositionFlags.OrientationHasNoW) == 0)
-                payload.Write(RotationW);
-
-            if ((positionFlags & PositionFlags.OrientationHasNoX) == 0)
-                payload.Write(RotationX);
-
-            if ((positionFlags & PositionFlags.OrientationHasNoY) == 0)
-                payload.Write(RotationY);
-
-            if ((positionFlags & PositionFlags.OrientationHasNoZ) == 0)
-                payload.Write(RotationZ);
-
-            if ((positionFlags & PositionFlags.HasPlacementID) != 0)
-                // TODO: this is current animationframe_id when we are animating (?) - when we are not, how are we setting on the ground Position_id.
-                payload.Write(animationFrame);
-
-            if ((positionFlags & PositionFlags.HasVelocity) != 0)
-            {
-                // velocity would go here
-                payload.Write(0f);
-                payload.Write(0f);
-                payload.Write(0f);
-            }
-        }
-
-        public void Serialize(BinaryWriter payload, bool writeQuaternion = true, bool writeLandblock = true)
-        {
-            if (writeLandblock)
-                payload.Write(LandblockId.Raw);
-
-            payload.Write(PositionX);
-            payload.Write(PositionY);
-            payload.Write(PositionZ);
-
-            if (writeQuaternion)
-            {
-                payload.Write(RotationW);
-                payload.Write(RotationX);
-                payload.Write(RotationY);
-                payload.Write(RotationZ);
-            }
         }
 
         private uint GetCellFromBase(uint baseX, uint baseY)

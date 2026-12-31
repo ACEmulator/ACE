@@ -11,7 +11,6 @@ using ACE.Entity.Models;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Managers;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Network.Structure;
 
 namespace ACE.Server.WorldObjects
 {
@@ -255,13 +254,6 @@ namespace ACE.Server.WorldObjects
             }
 
             return objDesc;
-        }
-
-
-        protected static void WriteIdentifyObjectCreatureProfile(BinaryWriter writer, Creature creature, bool success)
-        {
-            var creatureProfile = new CreatureProfile(creature, success);
-            writer.Write(creatureProfile);
         }
     }
 }

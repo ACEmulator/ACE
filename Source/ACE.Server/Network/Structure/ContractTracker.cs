@@ -2,7 +2,6 @@ using ACE.Database.Models.Shard;
 using ACE.DatLoader;
 using ACE.DatLoader.Entity;
 using ACE.Server.WorldObjects;
-using System.IO;
 
 namespace ACE.Server.Network.Structure
 {
@@ -129,22 +128,6 @@ namespace ACE.Server.Network.Structure
                     Stage = progress > 0 ? ContractStage.ProgressCounter + progress : ContractStage.InProgress;
                 }
             }
-        }
-    }
-
-    public static class ContractTrackerExtensions
-    {
-        public static void Write(this BinaryWriter writer, ContractTracker contractTracker)
-        {
-            writer.Write(contractTracker.Version);
-            writer.Write(contractTracker.ContractId);
-            writer.Write((uint)contractTracker.Stage);
-            writer.Write(contractTracker.TimeWhenDone);
-            writer.Write(contractTracker.TimeWhenRepeats);
-
-            // This is not written here.
-            //writer.Write(Convert.ToUInt32(contractTracker.DeleteContract));
-            //writer.Write(Convert.ToUInt32(contractTracker.SetAsDisplayContract));
         }
     }
 }

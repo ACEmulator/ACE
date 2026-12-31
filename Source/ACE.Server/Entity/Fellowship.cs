@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 
 using Microsoft.Extensions.Logging;
@@ -776,24 +775,6 @@ namespace ACE.Server.Entity
 
             CalculateXPSharing();
             UpdateAllMembers();
-        }
-    }
-
-    public static class FellowshipExtensions
-    {
-        private static readonly HashComparer hashComparer = new HashComparer(32);
-
-        public static void Write(this BinaryWriter writer, Dictionary<uint, int> departedFellows)
-        {
-            PackableHashTable.WriteHeader(writer, departedFellows.Count, hashComparer.NumBuckets);
-
-            var sorted = new SortedDictionary<uint, int>(departedFellows, hashComparer);
-
-            foreach (var departed in sorted)
-            {
-                writer.Write(departed.Key);
-                writer.Write(departed.Value);
-            }
         }
     }
 }

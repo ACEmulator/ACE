@@ -15,6 +15,8 @@ using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Structure;
 
+using FinishBarberMessage = ACE.Networking.Common.Messages.GameActions.GameActionFinishBarber;
+
 namespace ACE.Server.WorldObjects
 {
     partial class Player
@@ -401,28 +403,28 @@ namespace ACE.Server.WorldObjects
             Session.Network.EnqueueSend(new GameEventStartBarber(Session));
         }
 
-        public void HandleActionFinishBarber(ClientMessage message)
+        public void HandleActionFinishBarber(in FinishBarberMessage message)
         {
             if (!BarberActive) return;
 
             // Read the payload sent from the client...
-            var requestedPaletteBaseId = message.Payload.ReadUInt32();
-            var requestedHeadObjectDID = message.Payload.ReadUInt32();
-            var requestedCharacterHairTexture = message.Payload.ReadUInt32();
-            var requestedCharacterDefaultHairTexture = message.Payload.ReadUInt32();
-            var requestedEyesTextureDID = message.Payload.ReadUInt32();
-            var requestedDefaultEyesTextureDID = message.Payload.ReadUInt32();
-            var requestedNoseTextureDID = message.Payload.ReadUInt32();
-            var requestedDefaultNoseTextureDID = message.Payload.ReadUInt32();
-            var requestedMouthTextureDID = message.Payload.ReadUInt32();
-            var requestedDefaultMouthTextureDID = message.Payload.ReadUInt32();
-            var requestedSkinPaletteDID = message.Payload.ReadUInt32();
-            var requestedHairPaletteDID = message.Payload.ReadUInt32();
-            var requestedEyesPaletteDID = message.Payload.ReadUInt32();
-            var requestedSetupTableId = message.Payload.ReadUInt32();
+            var requestedPaletteBaseId = message.BasePaletteId;
+            var requestedHeadObjectDID = message.HeadObjectId;
+            var requestedCharacterHairTexture = message.HairTextureId;
+            var requestedCharacterDefaultHairTexture = message.DefaultHairTextureId;
+            var requestedEyesTextureDID = message.EyesTextureId;
+            var requestedDefaultEyesTextureDID = message.DefaultEyesTextureId;
+            var requestedNoseTextureDID = message.NoseTextureId;
+            var requestedDefaultNoseTextureDID = message.DefaultNoseTextureId;
+            var requestedMouthTextureDID = message.MouthTextureId;
+            var requestedDefaultMouthTextureDID = message.DefaultMouthTextureId;
+            var requestedSkinPaletteDID = message.SkinPaletteId;
+            var requestedHairPaletteDID = message.HairPaletteId;
+            var requestedEyesPaletteDID = message.EyesPaletteId;
+            var requestedSetupTableId = message.SetupId;
 
-            uint option_bound = message.Payload.ReadUInt32(); // Supress Levitation - Empyrean Only
-            uint option_unk = message.Payload.ReadUInt32(); // Unknown - Possibly set aside for future use?
+            uint option_bound = message.Option1; // Supress Levitation - Empyrean Only
+            uint option_unk = message.Option2; // Unknown - Possibly set aside for future use?
 
             //var debugMsg = "Barber Change Request:";
             //debugMsg += System.Environment.NewLine + $"PaletteBaseId:                0x{PaletteBaseId:X8} to 0x{requestedPaletteBaseId:X8}";

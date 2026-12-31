@@ -1,5 +1,7 @@
 using System;
 
+using ChessStalemateMessage = ACE.Networking.Common.Messages.GameActions.GameActionChessStalemate;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,9 +10,9 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionChessStalemate
     {
         [GameAction(GameActionType.ChessStalemate)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in ChessStalemateMessage message)
         {
-            var stalemate = Convert.ToBoolean(message.Payload.ReadInt32());
+            var stalemate = message.Offered;
             session.Player.HandleActionChessStalemate(stalemate);
         }
     }

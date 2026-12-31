@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 
 using ACE.Server.Network.Structure;
+
+using BuyHouseMessage = ACE.Networking.Common.Messages.GameActions.GameActionBuyHouse;
 
 namespace ACE.Server.Network.GameAction.Actions
 {
@@ -10,12 +13,12 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionHouseBuyHouse
     {
         [GameAction(GameActionType.BuyHouse)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in BuyHouseMessage message)
         {
             //Console.WriteLine("Received 0x21C - BuyHouse");
 
-            var slumlord = message.Payload.ReadUInt32();
-            var items = message.Payload.ReadListUInt32();
+            var slumlord = message.SlumlordId;
+            var items = new List<uint>(message.Items);
 
             session.Player.HandleActionBuyHouse(slumlord, items);
         }

@@ -266,8 +266,8 @@ namespace ACE.Server
             log.LogInformation("Initializing InboundMessageManager...");
             InboundMessageManager.Initialize();
 
-            log.LogInformation("Initializing SocketManager...");
-            SocketManager.Initialize();
+            log.LogInformation("Initializing NetworkManager...");
+            NetworkManager.Initialize();
 
             log.LogInformation("Initializing WorldManager...");
             WorldManager.Initialize();

@@ -7,10 +7,9 @@ using ACE.Common.Logging;
 using ACE.DatLoader;
 using ACE.Entity;
 using ACE.Entity.Enum.Properties;
-using ACE.Server.Physics.Common;
-using ACE.Server.Physics.Extensions;
-using ACE.Server.Physics.Util;
+using ACE.Physics.Common;
 using ACE.Server.WorldObjects;
+using ACE.Server.Managers;
 
 using Position = ACE.Entity.Position;
 
@@ -23,7 +22,7 @@ namespace ACE.Server.Entity
         public static Vector3 ToGlobal(this Position p, bool skipIndoors = false)
         {
             // TODO: Is this necessary? It seemed to be loading rogue physics landblocks. Commented out 2019-04 Mag-nus
-            //var landblock = LScape.get_landblock(p.LandblockId.Raw);
+            //var landblock = PhysicsManager.World.GetLandblock(p.LandblockId.Raw);
 
             // TODO: investigate dungeons that are below actual traversable overworld terrain
             // ex., 010AFFFF
@@ -41,7 +40,7 @@ namespace ACE.Server.Entity
         public static Position FromGlobal(this Position p, Vector3 pos)
         {
             // TODO: Is this necessary? It seemed to be loading rogue physics landblocks. Commented out 2019-04 Mag-nus
-            //var landblock = LScape.get_landblock(p.LandblockId.Raw);
+            //var landblock = PhysicsManager.World.GetLandblock(p.LandblockId.Raw);
 
             // TODO: investigate dungeons that are below actual traversable overworld terrain
             // ex., 010AFFFF
@@ -81,7 +80,7 @@ namespace ACE.Server.Entity
         {
             try
             {
-                //var landblock = LScape.get_landblock(p.LandblockId.Raw);
+                //var landblock = PhysicsManager.World.GetLandblock(p.LandblockId.Raw);
 
                 // dungeons
                 // TODO: investigate dungeons that are below actual traversable overworld terrain
@@ -92,36 +91,35 @@ namespace ACE.Server.Entity
 
                 // outside - could be on landscape, in building, or underground cave
                 var cellID = GetOutdoorCell(p);
-                var landcell = LScape.get_landcell(cellID) as LandCell;
+                var landcell = PhysicsManager.World.GetLandCell(cellID) as LandCell;
 
                 if (landcell == null)
                     return cellID;
 
-                if (landcell.has_building())
+                if (landcell.HasBuilding)
                 {
-                    var envCells = landcell.Building.get_building_cells();
+                    var envCells = landcell.Building.GetBuildingCells();
                     foreach (var envCell in envCells)
-                        if (envCell.point_in_cell(p.Pos))
-                            return envCell.ID;
+                        if (envCell.PointInCell(p.Pos))
+                            return envCell.Id;
                 }
 
                 // handle underground areas ie. caves
                 // get the terrain Z-height for this X/Y
-                Physics.Polygon walkable = null;
-                var terrainPoly = landcell.find_terrain_poly(p.Pos, ref walkable);
+                var walkable = landcell.FindTerrainPoly(p.Pos);
                 if (walkable != null)
                 {
                     Vector3 terrainPos = p.Pos;
-                    walkable.Plane.set_height(ref terrainPos);
+                    walkable.Plane.SetHeight(ref terrainPos);
 
                     // are we below ground? if so, search all of the indoor cells for this landblock
                     if (terrainPos.Z > p.Pos.Z)
                     {
-                        var landblock = LScape.get_landblock(p.LandblockId.Raw);
-                        var envCells = landblock.get_envcells();
+                        var landblock = PhysicsManager.World.GetLandblock(p.LandblockId.Raw);
+                        var envCells = landblock.GetEnvCells();
                         foreach (var envCell in envCells)
-                            if (envCell.point_in_cell(p.Pos))
-                                return envCell.ID;
+                            if (envCell.PointInCell(p.Pos))
+                                return envCell.Id;
                     }
                 }
 
@@ -155,10 +153,9 @@ namespace ACE.Server.Entity
         /// </summary>
         private static uint GetIndoorCell(this Position p)
         {
-            var adjustCell = AdjustCell.Get(p.Landblock);
-            var envCell = adjustCell.GetCell(p.Pos);
-            if (envCell != null)
-                return envCell.Value;
+            var envCell = PhysicsManager.World.GetLandblock(p.Cell).FindEnvCell(p.Pos);
+            if (envCell != 0)
+                return envCell;
             else
                 return p.Cell;
         }
@@ -174,8 +171,8 @@ namespace ACE.Server.Entity
             }
 
             // handle dungeons
-            /*var block1 = LScape.get_landblock(p1.LandblockId.Raw);
-            var block2 = LScape.get_landblock(p2.LandblockId.Raw);
+            /*var block1 = PhysicsManager.World.GetLandblock(p1.LandblockId.Raw);
+            var block2 = PhysicsManager.World.GetLandblock(p2.LandblockId.Raw);
             if (block1.IsDungeon || block2.IsDungeon)
             {
                 // 2 separate dungeons = infinite distance
@@ -244,18 +241,41 @@ namespace ACE.Server.Entity
             pos.PositionZ = pos.GetTerrainZ();
 
             // adjust to building height, if applicable
-            var sortCell = LScape.get_landcell(pos.Cell) as SortCell;
-            if (sortCell != null && sortCell.has_building())
+            var landCell = PhysicsManager.World.GetLandCell(pos.Cell) as LandCell;
+            if (landCell != null && landCell.HasBuilding)
             {
-                var building = sortCell.Building;
-
-                var minZ = building.GetMinZ();
+                var minZ = GetMinZ(landCell.Building);
 
                 if (minZ > 0 && minZ < float.MaxValue)
                     pos.PositionZ += minZ;
 
                 pos.LandblockId = new LandblockId(pos.GetCell());
             }
+        }
+
+        /// <summary>
+        /// The lowest point of the rooms that a building's cells are made of, as the dat files have it.
+        /// </summary>
+        private static float GetMinZ(BuildingObj building)
+        {
+            var minZ = float.MaxValue;
+
+            foreach (var buildingCell in building.GetBuildingCells())
+            {
+                var environment = DatManager.PortalDat.ReadFromDat<DatLoader.FileTypes.Environment>(buildingCell.EnvironmentId);
+
+                if (environment == null)
+                    continue;
+
+                foreach (var cellStruct in environment.Cells.Values)
+                {
+                    foreach (var vertex in cellStruct.VertexArray.Vertices.Values)
+                        if (vertex.Origin.Z < minZ)
+                            minZ = vertex.Origin.Z;
+                }
+            }
+
+            return minZ;
         }
 
         public static void Translate(this Position pos, uint blockCell)
@@ -271,7 +291,7 @@ namespace ACE.Server.Entity
             //pos.Origin.Y -= yDiff * 192;
             pos.PositionY -= yDiff * 192;
 
-            //pos.ObjCellID = blockCell;
+            //pos.Cell = blockCell;
             pos.LandblockId = new LandblockId(blockCell);
         }
 
@@ -283,20 +303,20 @@ namespace ACE.Server.Entity
 
         public static float GetTerrainZ(this Position p)
         {
-            var landblock = LScape.get_landblock(p.LandblockId.Raw);
+            var landblock = PhysicsManager.World.GetLandblock(p.LandblockId.Raw);
 
             var cellID = GetOutdoorCell(p);
-            var landcell = (LandCell)LScape.get_landcell(cellID);
+            var landcell = (LandCell)PhysicsManager.World.GetLandCell(cellID);
 
             if (landcell == null)
                 return p.Pos.Z;
 
-            Physics.Polygon walkable = null;
-            if (!landcell.find_terrain_poly(p.Pos, ref walkable))
+            var walkable = landcell.FindTerrainPoly(p.Pos);
+            if (walkable == null)
                 return p.Pos.Z;
 
             Vector3 terrainPos = p.Pos;
-            walkable.Plane.set_height(ref terrainPos);
+            walkable.Plane.SetHeight(ref terrainPos);
 
             return terrainPos.Z;
         }
@@ -308,13 +328,12 @@ namespace ACE.Server.Entity
         {
             if (p.Indoors) return true;
 
-            var landcell = (LandCell)LScape.get_landcell(p.Cell);
+            var landcell = (LandCell)PhysicsManager.World.GetLandCell(p.Cell);
 
-            Physics.Polygon walkable = null;
-            var terrainPoly = landcell.find_terrain_poly(p.Pos, ref walkable);
+            var walkable = landcell.FindTerrainPoly(p.Pos);
             if (walkable == null) return false;
 
-            return Physics.PhysicsObj.is_valid_walkable(walkable.Plane.Normal);
+            return PhysicsObj.IsValidWalkable(walkable.Plane.Normal);
         }
 
         /// <summary>
@@ -327,14 +346,32 @@ namespace ACE.Server.Entity
             return HouseCell.HouseCells.ContainsKey(cell);
         }
 
-        public static Position ACEPosition(this Physics.Common.Position pos)
+        public static Position ACEPosition(this WorldPosition pos)
         {
-            return new Position(pos.ObjCellID, pos.Frame.Origin, pos.Frame.Orientation);
+            return new Position(pos.Cell, pos.Frame.Origin, pos.Frame.Orientation);
         }
 
-        public static Physics.Common.Position PhysPosition(this Position pos)
+        /// <summary>
+        /// A position as a client sent it. Nothing is adjusted: its cell stays the one the client gave.
+        /// </summary>
+        public static Position ReceivedPosition(this WorldPosition pos)
         {
-            return new Physics.Common.Position(pos.Cell, new Physics.Animation.AFrame(pos.Pos, pos.Rotation));
+            return new Position
+            {
+                LandblockId = new LandblockId(pos.Cell),
+                PositionX = pos.Frame.Origin.X,
+                PositionY = pos.Frame.Origin.Y,
+                PositionZ = pos.Frame.Origin.Z,
+                RotationW = pos.Frame.Orientation.W,
+                RotationX = pos.Frame.Orientation.X,
+                RotationY = pos.Frame.Orientation.Y,
+                RotationZ = pos.Frame.Orientation.Z
+            };
+        }
+
+        public static WorldPosition PhysPosition(this Position pos)
+        {
+            return new WorldPosition(pos.Cell, new WorldFrame(pos.Pos, pos.Rotation));
         }
 
 

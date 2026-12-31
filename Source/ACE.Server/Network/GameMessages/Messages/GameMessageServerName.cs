@@ -1,13 +1,12 @@
+using Definition = ACE.Networking.Common.Messages.GameMessages.GameMessageServerName;
+
 namespace ACE.Server.Network.GameMessages.Messages
 {
     public class GameMessageServerName : GameMessage
     {
         public GameMessageServerName(string serverName, int currentConnections = 0, int maxConnections = -1)
-            : base(GameMessageOpcode.ServerName, GameMessageGroup.UIQueue, 32) // 28 is the max seen in retail pcaps
+            : base(GameMessageOpcode.ServerName, GameMessageGroup.UIQueue, BuildMessage(new Definition(currentConnections, maxConnections, serverName)))
         {
-            Writer.Write(currentConnections);
-            Writer.Write(maxConnections);
-            Writer.WriteString16L(serverName);
         }
     }
 }

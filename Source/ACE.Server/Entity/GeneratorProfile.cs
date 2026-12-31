@@ -12,7 +12,7 @@ using ACE.Entity.Enum.Properties;
 using ACE.Entity.Models;
 using ACE.Server.Factories;
 using ACE.Server.Managers;
-using ACE.Server.Physics.Common;
+using ACE.Physics.Common;
 using ACE.Server.WorldObjects;
 
 namespace ACE.Server.Entity
@@ -384,7 +384,7 @@ namespace ACE.Server.Entity
             // this is due to each randomized position being required to go through the full InitialPlacement process, to verify success
             // if InitialPlacement fails, then we retry up to maxTries
 
-            obj.ScatterPos = new SetPosition(new Physics.Common.Position(obj.Location), SetPositionFlags.RandomScatter, genRadius);
+            obj.ScatterPos = new SetPosition(obj.Location.PhysPosition(), SetPositionFlags.RandomScatter, genRadius);
 
             var success = obj.EnterWorld();
 

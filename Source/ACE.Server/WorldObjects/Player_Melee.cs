@@ -9,8 +9,7 @@ using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Managers;
 using ACE.Server.Network.GameEvent.Events;
-using ACE.Server.Physics;
-using ACE.Server.Physics.Animation;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {
@@ -248,7 +247,7 @@ namespace ACE.Server.WorldObjects
             else if (AttackTarget != null)
                 OnAttackDone();
 
-            PhysicsObj.cancel_moveto();
+            PhysicsObj.CancelMoveTo();
         }
 
         /// <summary>
@@ -303,10 +302,10 @@ namespace ACE.Server.WorldObjects
             var staminaCost = GetAttackStamina(GetPowerRange());
             UpdateVitalDelta(Stamina, -staminaCost);
 
-            if (numStrikes != attackFrames.Count)
+            if (numStrikes != attackFrames.Length)
             {
                 //log.Warn($"{Name}.GetAttackFrames(): MotionTableId: {MotionTableId:X8}, MotionStance: {CurrentMotionState.Stance}, Motion: {GetSwingAnimation()}, AttackFrames.Count({attackFrames.Count}) != NumStrikes({numStrikes})");
-                numStrikes = attackFrames.Count;
+                numStrikes = attackFrames.Length;
             }
 
             // handle self-procs
@@ -397,7 +396,7 @@ namespace ACE.Server.WorldObjects
         /// <summary>
         /// Performs the player melee swing animation
         /// </summary>
-        public float DoSwingMotion(WorldObject target, out List<(float time, AttackHook attackHook)> attackFrames)
+        public float DoSwingMotion(WorldObject target, out (float time, AttackHook attackHook)[] attackFrames)
         {
             // get the proper animation speed for this attack,
             // based on weapon speed and player quickness
@@ -406,10 +405,10 @@ namespace ACE.Server.WorldObjects
             var animSpeed = baseSpeed * animSpeedMod;
 
             var swingAnimation = GetSwingAnimation();
-            var animLength = MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, swingAnimation, animSpeed);
+            var animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, swingAnimation, animSpeed);
             //Console.WriteLine($"AnimSpeed: {animSpeed}, AnimLength: {animLength}");
 
-            attackFrames = MotionTable.GetAttackFrames(MotionTableId, CurrentMotionState.Stance, swingAnimation);
+            attackFrames = PhysicsManager.Data.GetAttackFrames(MotionTableId, CurrentMotionState.Stance, swingAnimation);
             //Console.WriteLine($"Attack frames: {string.Join(",", attackFrames)}");
 
             // broadcast player swing animation to clients
@@ -426,7 +425,7 @@ namespace ACE.Server.WorldObjects
             EnqueueBroadcastMotion(motion);
 
             if (FastTick)
-                PhysicsObj.stick_to_object(target.Guid.Full);
+                PhysicsObj.StickToObject(target.Guid.Full);
 
             return animLength;
         }

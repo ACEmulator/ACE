@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 
 using ACE.Database;
@@ -132,28 +131,6 @@ namespace ACE.Server.Network.Structure
             }
 
             return consumeItems;
-        }
-    }
-
-    public static class HousePaymentExtensions
-    {
-        public static void Write(this BinaryWriter writer, HousePayment payment)
-        {
-            writer.Write(payment.Num);
-            writer.Write(payment.Paid);
-            writer.Write(payment.WeenieID);
-            writer.WriteString16L(payment.Name);
-            writer.WriteString16L(payment.PluralName);
-        }
-
-        public static void Write(this BinaryWriter writer, List<HousePayment> payments)
-        {
-            if (payments == null)
-                payments = new List<HousePayment>();
-
-            writer.Write(payments.Count);
-            foreach (var payment in payments)
-                writer.Write(payment);
         }
     }
 }

@@ -2,6 +2,8 @@ using System;
 
 using ACE.Common.Extensions;
 
+using RemovePermanentGuestMessage = ACE.Networking.Common.Messages.GameActions.GameActionRemovePermanentGuest;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -10,11 +12,11 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionHouseRemovePermanentGuest
     {
         [GameAction(GameActionType.RemovePermanentGuest)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in RemovePermanentGuestMessage message)
         {
             //Console.WriteLine("Received 0x246 - HouseRemovePermanentGuest");
 
-            var guestName = message.Payload.ReadString16L();
+            var guestName = message.GuestName;
 
             session.Player.HandleActionRemoveGuest(guestName);
         }

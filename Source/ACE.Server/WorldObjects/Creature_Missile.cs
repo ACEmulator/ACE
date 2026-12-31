@@ -15,8 +15,7 @@ using ACE.Server.Entity.Actions;
 using ACE.Server.Factories;
 using ACE.Server.Managers;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Physics;
-using ACE.Server.Physics.Extensions;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {
@@ -63,7 +62,7 @@ namespace ACE.Server.WorldObjects
             if (newChain)
                 actionChain.EnqueueChain();
 
-            var animLength2 = Physics.Animation.MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.Reload, MotionCommand.Ready);
+            var animLength2 = PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.Reload, MotionCommand.Ready);
             //Console.WriteLine($"AnimLength: {animLength} + {animLength2}");
 
             return animLength + animLength2;
@@ -157,7 +156,7 @@ namespace ACE.Server.WorldObjects
             //Console.WriteLine($"{Name} radius: {attackerRadius}");
             //Console.WriteLine($"Projectile {projectileWcid} radius: {projectileRadius}");
 
-            var radsum = attackerRadius * 2.0f + projectileRadius * 2.0f + PhysicsGlobals.EPSILON;
+            var radsum = attackerRadius * 2.0f + projectileRadius * 2.0f + PhysicsGlobals.Epsilon;
 
             var origin = new Vector3(0, radsum, 0);
 
@@ -326,26 +325,26 @@ namespace ACE.Server.WorldObjects
                     // use movement quartic solver
                     if (!PropertyManager.GetBool("trajectory_alt_solver").Item)
                     {
-                        var numSolutions = Trajectory.solve_ballistic_arc(origin, speed, dest, targetVelocity, gravity, out s0, out _, out time);
+                        var numSolutions = Ballistics.SolveArc(origin, speed, dest, targetVelocity, gravity, out s0, out _, out time);
 
                         if (numSolutions > 0)
                             return s0;
                     }
                     else
-                        return Trajectory2.CalculateTrajectory(origin, dest, targetVelocity, speed, useGravity);
+                        return Ballistics.SolveIntercept(origin, dest, targetVelocity, speed, useGravity);
                 }
             }
 
             // use stationary solver
             if (!PropertyManager.GetBool("trajectory_alt_solver").Item)
             {
-                Trajectory.solve_ballistic_arc(origin, speed, dest, gravity, out s0, out _, out t0, out _);
+                Ballistics.SolveArc(origin, speed, dest, gravity, out s0, out _, out t0, out _);
 
                 time = t0;
                 return s0;
             }
             else
-                return Trajectory2.CalculateTrajectory(origin, dest, Vector3.Zero, speed, useGravity);
+                return Ballistics.SolveIntercept(origin, dest, Vector3.Zero, speed, useGravity);
         }
 
         /// <summary>
@@ -385,7 +384,7 @@ namespace ACE.Server.WorldObjects
                 obj.PhysicsObj.Omega = new Vector3((float)(Math.PI * 2 * obj.RotationSpeed), 0, 0);
             }
 
-            obj.PhysicsObj.set_active(true);
+            obj.PhysicsObj.SetActive(true);
         }
 
         public Sound GetLaunchMissileSound(WorldObject weapon)

@@ -1,15 +1,17 @@
 using System;
 using ACE.Common.Extensions;
 
+using ModifyAccountSquelchMessage = ACE.Networking.Common.Messages.GameActions.GameActionModifyAccountSquelch;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionModifyAccountSquelch
     {
         [GameAction(GameActionType.ModifyAccountSquelch)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in ModifyAccountSquelchMessage message)
         {
-            var squelch = Convert.ToBoolean(message.Payload.ReadUInt32());
-            var playerName = message.Payload.ReadString16L();
+            var squelch = message.Squelch;
+            var playerName = message.PlayerName;
 
             session.Player.SquelchManager.HandleActionModifyAccountSquelch(squelch, playerName);
         }

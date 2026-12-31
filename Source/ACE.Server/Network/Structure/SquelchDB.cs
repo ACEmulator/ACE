@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 
 using Microsoft.Extensions.Logging;
@@ -151,50 +150,6 @@ namespace ACE.Server.Network.Structure
                 return true;
 
             return false;
-        }
-    }
-
-    public static class SquelchDBExtensions
-    {
-        public static void Write(this BinaryWriter writer, SquelchDB squelches)
-        {
-            //writer.Write(squelches.Accounts);
-            writer.Write(new Dictionary<string, uint>());   // this part of the structure is always empty in retail pcaps, even with account squelches
-                                                            // perhaps for security reasons, always send account squelches in the characters section + account bool?
-            writer.Write(squelches.CharactersPlus);
-            writer.Write(squelches.Globals);
-        }
-
-        public static void Write(this BinaryWriter writer, Dictionary<string, uint> accountHash)
-        {
-            // unused in retail
-            PackableHashTable.WriteHeader(writer, 0, 0);
-
-            /*PHashTable.WriteHeader(writer, accountHash.Count);    // verify
-
-            foreach (var kvp in accountHash)
-            {
-                writer.WriteString16L(kvp.Key);
-                writer.Write(kvp.Value);
-            }*/
-        }
-
-        // retail used either 32 or 128 here, but i could find no fully consistent pattern to discern them
-
-        // seems to be 128 in client constructor?
-        public static HashComparer HashComparer = new HashComparer(32);
-
-        public static void Write(this BinaryWriter writer, Dictionary<uint, SquelchInfo> characterHash)
-        {
-            PackableHashTable.WriteHeader(writer, characterHash.Count, HashComparer.NumBuckets);
-
-            var sorted = new SortedDictionary<uint, SquelchInfo>(characterHash, HashComparer);
-
-            foreach (var kvp in sorted)
-            {
-                writer.Write(kvp.Key);
-                writer.Write(kvp.Value);
-            }
         }
     }
 }

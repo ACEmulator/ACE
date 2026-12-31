@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using ACE.Entity;
 using ACE.Entity.Enum;
@@ -88,25 +87,6 @@ namespace ACE.Server.Network.Structure
                 }
                 rentItem.Paid = Math.Min(rentItem.Num, rentItem.Paid + value);
             }
-        }
-    }
-
-    public static class HouseProfileExtensions
-    {
-        public static void Write(this BinaryWriter writer, HouseProfile profile)
-        {
-            writer.Write(profile.DwellingID);
-            writer.Write(profile.OwnerID.Full);
-            writer.Write((uint)profile.Bitmask);
-            writer.Write(profile.MinLevel);
-            writer.Write(profile.MaxLevel);
-            writer.Write(profile.MinAllegRank);
-            writer.Write(profile.MaxAllegRank);
-            writer.Write(Convert.ToUInt32(profile.MaintenanceFree));
-            writer.Write((uint)profile.Type);
-            writer.WriteString16L(profile.OwnerName);
-            writer.Write(profile.Buy);
-            writer.Write(profile.Rent);
         }
     }
 }

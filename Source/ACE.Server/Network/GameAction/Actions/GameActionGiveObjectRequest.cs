@@ -1,14 +1,16 @@
 
+using GiveObjectRequestMessage = ACE.Networking.Common.Messages.GameActions.GameActionGiveObjectRequest;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionGiveObjectRequest
     {
         [GameAction(GameActionType.GiveObjectRequest)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in GiveObjectRequestMessage message)
         {
-            uint targetGuid = message.Payload.ReadUInt32();
-            uint objectGuid = message.Payload.ReadUInt32();
-            int amount = message.Payload.ReadInt32();
+            uint targetGuid = message.TargetId;
+            uint objectGuid = message.ObjectId;
+            int amount = message.Amount;
 
             session.Player.HandleActionGiveObjectRequest(targetGuid, objectGuid, amount);
         }

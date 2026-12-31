@@ -1,5 +1,7 @@
 using System;
 
+using SetOpenHouseStatusMessage = ACE.Networking.Common.Messages.GameActions.GameActionSetOpenHouseStatus;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,11 +10,11 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionHouseSetOpenStatus
     {
         [GameAction(GameActionType.SetOpenHouseStatus)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in SetOpenHouseStatusMessage message)
         {
             //Console.WriteLine("Received 0x247 - SetOpenHouseStatus");
 
-            var openHouse = Convert.ToBoolean(message.Payload.ReadUInt32());
+            var openHouse = message.Open;
 
             session.Player.HandleActionSetOpenStatus(openHouse);
         }

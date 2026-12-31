@@ -28,9 +28,8 @@ using ACE.Server.Managers;
 using ACE.Server.Network;
 using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Physics.Entity;
-using ACE.Server.Physics.Extensions;
-using ACE.Server.Physics.Managers;
+using ACE.Server.Network.Managers;
+using ACE.Physics.Common;
 using ACE.Server.WorldObjects;
 using ACE.Server.WorldObjects.Entity;
 
@@ -186,7 +185,7 @@ namespace ACE.Server.Command.Handlers
         [CommandHandler("netstats", AccessLevel.Developer, CommandHandlerFlag.None, "View network statistics")]
         public static void HandleNetStats(Session session, params string[] parameters)
         {
-            CommandHandlerHelper.WriteOutputInfo(session, NetworkStatistics.Summary(), ChatMessageType.Broadcast);
+            CommandHandlerHelper.WriteOutputInfo(session, NetworkManager.GetStatistics(), ChatMessageType.Broadcast);
         }
 
         /// <summary>
@@ -1562,7 +1561,7 @@ namespace ACE.Server.Command.Handlers
             var dist = Vector3.Distance(sourcePos, targetPos);
             var dist2d = Vector2.Distance(new Vector2(sourcePos.X, sourcePos.Y), new Vector2(targetPos.X, targetPos.Y));
 
-            var cylDist = session.Player.PhysicsObj.get_distance_to_object(obj.PhysicsObj, true);
+            var cylDist = session.Player.PhysicsObj.GetDistanceToObject(obj.PhysicsObj, true);
 
             session.Network.EnqueueSend(new GameMessageSystemChat($"Dist: {dist}", ChatMessageType.Broadcast));
             session.Network.EnqueueSend(new GameMessageSystemChat($"2D Dist: {dist2d}", ChatMessageType.Broadcast));
@@ -1620,8 +1619,9 @@ namespace ACE.Server.Command.Handlers
                     target = CommandHandlerHelper.GetLastAppraisedObject(session);
                 else if (uint.TryParse(targetType, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var targetGuid))
                 {
-                    if (ServerObjectManager.ServerObjects.TryGetValue(targetGuid, out var physicsObj))
-                        target = physicsObj.WeenieObj.WorldObject;
+                    var physicsObj = PhysicsManager.World.GetObject(targetGuid);
+                    if (physicsObj != null)
+                        target = physicsObj.GetWorldObject();
                 }
             }
             if (target == null)
@@ -1645,7 +1645,7 @@ namespace ACE.Server.Command.Handlers
             Console.WriteLine($"\nKnown objects to {target.Name}: {target.PhysicsObj.ObjMaint.GetKnownObjectsCount()}");
 
             foreach (var obj in target.PhysicsObj.ObjMaint.GetKnownObjectsValues())
-                Console.WriteLine($"{obj.Name} ({obj.ID:X8})");
+                Console.WriteLine($"{obj.Name} ({obj.Id:X8})");
         }
 
         /// <summary>
@@ -1661,7 +1661,7 @@ namespace ACE.Server.Command.Handlers
             Console.WriteLine($"\nVisible objects to {target.Name}: {target.PhysicsObj.ObjMaint.GetVisibleObjectsCount()}");
 
             foreach (var obj in target.PhysicsObj.ObjMaint.GetVisibleObjectsValues())
-                Console.WriteLine($"{obj.Name} ({obj.ID:X8})");
+                Console.WriteLine($"{obj.Name} ({obj.Id:X8})");
         }
 
         /// <summary>
@@ -1678,7 +1678,7 @@ namespace ACE.Server.Command.Handlers
             Console.WriteLine($"\nKnown players to {target.Name}: {target.PhysicsObj.ObjMaint.GetKnownPlayersCount()}");
 
             foreach (var obj in target.PhysicsObj.ObjMaint.GetKnownPlayersValues())
-                Console.WriteLine($"{obj.Name} ({obj.ID:X8})");
+                Console.WriteLine($"{obj.Name} ({obj.Id:X8})");
         }
 
         /// <summary>
@@ -1694,7 +1694,7 @@ namespace ACE.Server.Command.Handlers
             Console.WriteLine($"\nVisible players to {target.Name}: {target.PhysicsObj.ObjMaint.GetVisibleObjectsValuesWhere(o => o.IsPlayer).Count}");
 
             foreach (var obj in target.PhysicsObj.ObjMaint.GetVisibleObjectsValuesWhere(o => o.IsPlayer))
-                Console.WriteLine($"{obj.Name} ({obj.ID:X8})");
+                Console.WriteLine($"{obj.Name} ({obj.Id:X8})");
         }
 
         /// <summary>
@@ -1710,7 +1710,7 @@ namespace ACE.Server.Command.Handlers
             Console.WriteLine($"\nVisible targets to {target.Name}: {target.PhysicsObj.ObjMaint.GetVisibleTargetsCount()}");
 
             foreach (var obj in target.PhysicsObj.ObjMaint.GetVisibleTargetsValues())
-                Console.WriteLine($"{obj.Name} ({obj.ID:X8})");
+                Console.WriteLine($"{obj.Name} ({obj.Id:X8})");
         }
 
         /// <summary>
@@ -1726,7 +1726,7 @@ namespace ACE.Server.Command.Handlers
             Console.WriteLine($"\nRetaliate targets to {target.Name}: {target.PhysicsObj.ObjMaint.GetRetaliateTargetsCount()}");
 
             foreach (var obj in target.PhysicsObj.ObjMaint.GetRetaliateTargetsValues())
-                Console.WriteLine($"{obj.Name} ({obj.ID:X8})");
+                Console.WriteLine($"{obj.Name} ({obj.Id:X8})");
         }
 
         /// <summary>
@@ -1741,10 +1741,13 @@ namespace ACE.Server.Command.Handlers
 
             Console.WriteLine($"\nDestruction queue for {target.Name}: {target.PhysicsObj.ObjMaint.GetDestructionQueueCount()}");
 
-            var currentTime = Physics.Common.PhysicsTimer.CurrentTime;
+            var currentTime = PhysicsManager.CurrentTime;
 
-            foreach (var obj in target.PhysicsObj.ObjMaint.GetDestructionQueueCopy())
-                Console.WriteLine($"{obj.Key.Name} ({obj.Key.ID:X8}): {obj.Value - currentTime}");
+            var queue = new List<KeyValuePair<PhysicsObj, double>>();
+            target.PhysicsObj.ObjMaint.GetDestructionQueue(queue);
+
+            foreach (var obj in queue)
+                Console.WriteLine($"{obj.Key.Name} ({obj.Key.Id:X8}): {obj.Value - currentTime}");
         }
 
         /// <summary>
@@ -2202,13 +2205,8 @@ namespace ACE.Server.Command.Handlers
         [CommandHandler("clearphysicscaches", AccessLevel.Developer, CommandHandlerFlag.None, 0, "Clears Physics Object Caches")]
         public static void HandleClearPhysicsCaches(Session session, params string[] parameters)
         {
-            BSPCache.Clear();
-            GfxObjCache.Clear();
-            PolygonCache.Clear();
-            VertexCache.Clear();
-            CellStructCache.Clear();
-
-            CommandHandlerHelper.WriteOutputInfo(session, "Physics caches cleared");
+            // the geometry of the dat files is shared by everything that was made of it, and is kept for as long as the server runs
+            CommandHandlerHelper.WriteOutputInfo(session, "The physics keeps its geometry: nothing was cleared");
         }
 
         [CommandHandler("forcegc", AccessLevel.Developer, CommandHandlerFlag.None, 0, "Forces .NET Garbage Collection")]
@@ -2234,50 +2232,51 @@ namespace ACE.Server.Command.Handlers
         [CommandHandler("auditobjectmaint", AccessLevel.Developer, CommandHandlerFlag.None, 0, "Iterates over physics objects to find leaks")]
         public static void HandleAuditObjectMaint(Session session, params string[] parameters)
         {
-            var serverObjects = ServerObjectManager.ServerObjects.Keys.ToHashSet();
+            var world = PhysicsManager.World;
 
             int objectTableErrors = 0;
             int visibleObjectTableErrors = 0;
             int voyeurTableErrors = 0;
 
-            foreach (var value in ServerObjectManager.ServerObjects.Values)
+            var objs = new List<PhysicsObj>();
+
+            foreach (var value in world.GetObjects())
             {
+                // an entry is an error when the world no longer has an object of its id
+
+                objs.Clear();
+                value.ObjMaint.GetKnownObjectsValues(objs);
+
+                foreach (var obj in objs)
                 {
-                    var kvps = value.ObjMaint.GetKnownObjectsWhere(kvp => !serverObjects.Contains(kvp.Key));
-                    foreach (var kvp in kvps)
+                    if (world.GetObject(obj.Id) == null && value.ObjMaint.RemoveKnownObject(obj, false))
                     {
-                        if (value.ObjMaint.RemoveKnownObject(kvp.Value, false))
-                        {
-                            if (log.IsEnabled(LogLevel.Debug))
-                                log.LogDebug("AuditObjectMaint removed 0x{KvpID:X8}:{KvpName} (IsDestroyed:{WeenieObjIsDestroyed}, Position:{KvpPosition}) from 0x{ValueID:X8}:{ValueName} (IsDestroyed:{WeenieObjIsDestroyed2}, Position:{ValuePosition}) [ObjectTable]", kvp.Value.ID, kvp.Value.Name, kvp.Value.WeenieObj?.WorldObject?.IsDestroyed, kvp.Value.Position, value.ID, value.Name, value.WeenieObj?.WorldObject?.IsDestroyed, value.Position);
-                            objectTableErrors++;
-                        }
+                        if (log.IsEnabled(LogLevel.Debug))
+                            log.LogDebug("AuditObjectMaint removed 0x{KvpID:X8}:{KvpName} (IsDestroyed:{WeenieObjIsDestroyed}, Position:{KvpPosition}) from 0x{ValueID:X8}:{ValueName} (IsDestroyed:{WeenieObjIsDestroyed2}, Position:{ValuePosition}) [ObjectTable]", obj.Id, obj.Name, obj.GetWorldObject()?.IsDestroyed, obj.Position, value.Id, value.Name, value.GetWorldObject()?.IsDestroyed, value.Position);
+                        objectTableErrors++;
                     }
                 }
 
+                objs.Clear();
+                value.ObjMaint.GetVisibleObjectsValues(objs);
+
+                foreach (var obj in objs)
                 {
-                    var kvps = value.ObjMaint.GetVisibleObjectsWhere(kvp => !serverObjects.Contains(kvp.Key));
-                    foreach (var kvp in kvps)
+                    if (world.GetObject(obj.Id) == null && value.ObjMaint.RemoveVisibleObject(obj, false))
                     {
-                        if (value.ObjMaint.RemoveVisibleObject(kvp.Value, false))
-                        {
-                            if (log.IsEnabled(LogLevel.Debug))
-                                log.LogDebug("AuditObjectMaint removed 0x{KvpID:X8}:{KvpName} (IsDestroyed:{WeenieObjIsDestroyed}, Position:{KvpPosition}) from 0x{ValueID:X8}:{ValueName} (IsDestroyed:{WeenieObjIsDestroyed2}, Position:{ValuePosition}) [VisibleObjectTable]", kvp.Value.ID, kvp.Value.Name, kvp.Value.WeenieObj?.WorldObject?.IsDestroyed, kvp.Value.Position, value.ID, value.Name, value.WeenieObj?.WorldObject?.IsDestroyed, value.Position);
-                            visibleObjectTableErrors++;
-                        }
+                        if (log.IsEnabled(LogLevel.Debug))
+                            log.LogDebug("AuditObjectMaint removed 0x{KvpID:X8}:{KvpName} (IsDestroyed:{WeenieObjIsDestroyed}, Position:{KvpPosition}) from 0x{ValueID:X8}:{ValueName} (IsDestroyed:{WeenieObjIsDestroyed2}, Position:{ValuePosition}) [VisibleObjectTable]", obj.Id, obj.Name, obj.GetWorldObject()?.IsDestroyed, obj.Position, value.Id, value.Name, value.GetWorldObject()?.IsDestroyed, value.Position);
+                        visibleObjectTableErrors++;
                     }
                 }
 
+                foreach (var obj in value.ObjMaint.GetKnownPlayers())
                 {
-                    var kvps = value.ObjMaint.GetKnownPlayersWhere(kvp => !serverObjects.Contains(kvp.Key));
-                    foreach (var kvp in kvps)
+                    if (world.GetObject(obj.Id) == null && value.ObjMaint.RemoveKnownPlayer(obj))
                     {
-                        if (value.ObjMaint.RemoveKnownPlayer(kvp.Value))
-                        {
-                            if (log.IsEnabled(LogLevel.Debug))
-                                log.LogDebug("AuditObjectMaint removed 0x{KvpID:X8}:{KvpName} (IsDestroyed:{WeenieObjIsDestroyed}, Position:{KvpPosition}) from 0x{ValueID:X8}:{ValueName} (IsDestroyed:{WeenieObjIsDestroyed2}, Position:{ValuePosition}) [VoyeurTable]", kvp.Value.ID, kvp.Value.Name, kvp.Value.WeenieObj?.WorldObject?.IsDestroyed, kvp.Value.Position, value.ID, value.Name, value.WeenieObj?.WorldObject?.IsDestroyed, value.Position);
-                            voyeurTableErrors++;
-                        }
+                        if (log.IsEnabled(LogLevel.Debug))
+                            log.LogDebug("AuditObjectMaint removed 0x{KvpID:X8}:{KvpName} (IsDestroyed:{WeenieObjIsDestroyed}, Position:{KvpPosition}) from 0x{ValueID:X8}:{ValueName} (IsDestroyed:{WeenieObjIsDestroyed2}, Position:{ValuePosition}) [VoyeurTable]", obj.Id, obj.Name, obj.GetWorldObject()?.IsDestroyed, obj.Position, value.Id, value.Name, value.GetWorldObject()?.IsDestroyed, value.Position);
+                        voyeurTableErrors++;
                     }
                 }
             }
@@ -2453,7 +2452,7 @@ namespace ACE.Server.Command.Handlers
                 //    player.LogOut();
 
                 var msg = $"Player {player.Name} (0x{player.Guid}) found in PlayerManager.onlinePlayers.\n";
-                msg += $"------- Session: {(player.Session != null ? $"C2S: {player.Session.EndPointC2S} | S2C: {player.Session.EndPointS2C}" : "NULL")}\n";
+                msg += $"------- Session: {(player.Session != null ? $"C2S: {player.Session.EndPointC2S}" : "NULL")}\n";
                 msg += $"------- CurrentLandblock: {(player.CurrentLandblock != null ? $"0x{player.CurrentLandblock.Id:X4}" : "NULL")}\n";
                 msg += $"------- Location: {(player.Location != null ? $"{player.Location.ToLOCString()}" : "NULL")}\n";
                 msg += $"------- IsLoggingOut: {player.IsLoggingOut}\n";
@@ -2523,7 +2522,7 @@ namespace ACE.Server.Command.Handlers
             if (target != null && target is Player player)
             {
                 if (player.Session != null)
-                    session.Network.EnqueueSend(new GameMessageSystemChat($"Session IP: {player.Session.EndPointC2S.Address} | C2S Port: {player.Session.EndPointC2S.Port} | S2C Port: {player.Session.EndPointS2C?.Port} | ClientId: {player.Session.Network.ClientId} is connected to Character: {player.Name} (0x{player.Guid.Full.ToString("X8")}), Account: {player.Account.AccountName} ({player.Account.AccountId})", ChatMessageType.Broadcast));
+                    session.Network.EnqueueSend(new GameMessageSystemChat($"Session IP: {player.Session.EndPointC2S.Address} | C2S Port: {player.Session.EndPointC2S.Port} | ClientId: {player.Session.Network.ClientId} is connected to Character: {player.Name} (0x{player.Guid.Full.ToString("X8")}), Account: {player.Account.AccountName} ({player.Account.AccountId})", ChatMessageType.Broadcast));
                 else
                     session.Network.EnqueueSend(new GameMessageSystemChat($"Session is null for {player.Name} which shouldn't occur.", ChatMessageType.Broadcast));
             }
@@ -2894,7 +2893,7 @@ namespace ACE.Server.Command.Handlers
                 wo = session.Player.CurrentLandblock?.GetObject(guid);
 
                 if (wo == null)
-                    wo = ServerObjectManager.GetObjectA(guid)?.WeenieObj?.WorldObject;
+                    wo = PhysicsManager.World.GetObject(guid)?.GetWorldObject();
 
                 if (wo == null)
                 {
@@ -2906,7 +2905,7 @@ namespace ACE.Server.Command.Handlers
             session.Network.EnqueueSend(new GameMessageSystemChat($"CurrentLandblock: 0x{wo.CurrentLandblock?.Id.Landblock:X4}", ChatMessageType.Broadcast));
             session.Network.EnqueueSend(new GameMessageSystemChat($"Location: {wo.Location?.ToLOCString()}", ChatMessageType.Broadcast));
             session.Network.EnqueueSend(new GameMessageSystemChat($"Physics : {wo.PhysicsObj?.Position}", ChatMessageType.Broadcast));
-            session.Network.EnqueueSend(new GameMessageSystemChat($"CurCell: 0x{wo.PhysicsObj?.CurCell?.ID:X8}", ChatMessageType.Broadcast));
+            session.Network.EnqueueSend(new GameMessageSystemChat($"CurCell: 0x{wo.PhysicsObj?.CurCell?.Id:X8}", ChatMessageType.Broadcast));
         }
 
         [CommandHandler("damagehistory", AccessLevel.Developer, CommandHandlerFlag.RequiresWorld)]
@@ -3157,7 +3156,7 @@ namespace ACE.Server.Command.Handlers
         [CommandHandler("check-collision", AccessLevel.Developer, CommandHandlerFlag.RequiresWorld, "Checks if the player is currently colliding with any other objects.")]
         public static void HandleCheckEthereal(Session session, params string[] parameters)
         {
-            var colliding = session.Player.PhysicsObj.ethereal_check_for_collisions();
+            var colliding = session.Player.PhysicsObj.EtherealCheckForCollisions();
 
             session.Network.EnqueueSend(new GameMessageSystemChat($"IsColliding: {colliding}", ChatMessageType.Broadcast));
         }

@@ -1,11 +1,13 @@
+using FellowshipAssignNewLeaderMessage = ACE.Networking.Common.Messages.GameActions.GameActionFellowshipAssignNewLeader;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionFellowshipAssignNewLeader
     {
         [GameAction(GameActionType.FellowshipAssignNewLeader)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in FellowshipAssignNewLeaderMessage message)
         {
-            uint newLeaderID = message.Payload.ReadUInt32();
+            uint newLeaderID = message.PlayerId;
 
             session.Player.FellowshipNewLeader(newLeaderID);
         }

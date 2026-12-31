@@ -1,13 +1,15 @@
+using ACE.Networking.Common.Messages.Structures;
 using ACE.Server.Network.Structure;
-using ACE.Server.WorldObjects.Managers;
+
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventSendClientContractTrackerTable;
 
 namespace ACE.Server.Network.GameEvent.Events
 {
     public class GameEventSendClientContractTrackerTable : GameEventMessage
     {
-        public GameEventSendClientContractTrackerTable(Session session) : base(GameEventType.SendClientContractTrackerTable, GameMessageGroup.UIQueue, session, 512) // 436 is the average seen in retail pcaps, 3208 is the max seen in retail pcaps
+        public GameEventSendClientContractTrackerTable(Session session)
+            : base(GameEventType.SendClientContractTrackerTable, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(session.Player.ContractManager.ContractTrackerTable.ToTable(32, (id, tracker) => new ContractTrackerEntry(id, tracker.ToDefinition())))))
         {
-            Writer.Write(session.Player.ContractManager);
         }
     }
 }

@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Numerics;
 
 using ACE.Entity.Enum;
@@ -31,12 +30,6 @@ namespace ACE.Server.Entity.Chess
         {
             X = offset % Chess.BoardSize;
             Y = offset / Chess.BoardSize;
-        }
-
-        public ChessPieceCoord(BinaryReader reader)
-        {
-            X = reader.ReadInt32();
-            Y = reader.ReadInt32();
         }
 
         /// <summary>
@@ -83,20 +76,6 @@ namespace ACE.Server.Entity.Chess
         public void MoveOffset(Vector2 offset)
         {
             MoveOffset((int)offset.X, (int)offset.Y);
-        }
-    }
-
-    public static class ChessPieceCoordExtensions
-    {
-        public static ChessPieceCoord ReadChessPieceCoord(this BinaryReader reader)
-        {
-            return new ChessPieceCoord(reader);
-        }
-
-        public static void Write(this BinaryWriter writer, ChessPieceCoord coord)
-        {
-            writer.Write(coord.X);
-            writer.Write(coord.Y);
         }
     }
 }

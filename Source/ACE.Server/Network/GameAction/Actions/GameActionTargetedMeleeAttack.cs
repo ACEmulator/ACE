@@ -1,13 +1,15 @@
+using TargetedMeleeAttackMessage = ACE.Networking.Common.Messages.GameActions.GameActionTargetedMeleeAttack;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionTargetedMeleeAttack
     {
         [GameAction(GameActionType.TargetedMeleeAttack)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in TargetedMeleeAttackMessage message)
         {
-            var targetGuid = message.Payload.ReadUInt32();
-            var attackHeight = message.Payload.ReadUInt32();
-            var powerLevel = message.Payload.ReadSingle();
+            var targetGuid = message.TargetId;
+            var attackHeight = (uint)message.Height;
+            var powerLevel = message.Power;
 
             session.Player.HandleActionTargetedMeleeAttack(targetGuid, attackHeight, powerLevel);
         }

@@ -1,3 +1,5 @@
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventMagicPurgeBadEnchantments;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     /// <summary>
@@ -6,7 +8,7 @@ namespace ACE.Server.Network.GameEvent.Events
     public class GameEventMagicPurgeBadEnchantments : GameEventMessage
     {
         public GameEventMagicPurgeBadEnchantments(Session session)
-            : base(GameEventType.MagicPurgeBadEnchantments, GameMessageGroup.UIQueue, session, 8)
+            : base(GameEventType.MagicPurgeBadEnchantments, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition()))
         {
             // nothing else to send here
         }

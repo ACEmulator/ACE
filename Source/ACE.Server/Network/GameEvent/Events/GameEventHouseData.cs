@@ -1,5 +1,6 @@
-using System;
 using ACE.Server.Network.Structure;
+
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventHouseData;
 
 namespace ACE.Server.Network.GameEvent.Events
 {
@@ -9,11 +10,8 @@ namespace ACE.Server.Network.GameEvent.Events
     public class GameEventHouseData : GameEventMessage
     {
         public GameEventHouseData(Session session, HouseData data)
-            : base(GameEventType.HouseData, GameMessageGroup.UIQueue, session)
+            : base(GameEventType.HouseData, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(data.ToDefinition())))
         {
-            //Console.WriteLine("Sending 0x225 - GameEventHouseData");
-
-            Writer.Write(data);
         }
     }
 }

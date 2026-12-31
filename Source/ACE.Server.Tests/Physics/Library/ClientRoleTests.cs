@@ -238,6 +238,29 @@ namespace ACE.Server.Tests.Physics.Library
             Assert.AreEqual(0, weenie.MovesCompleted);
         }
 
+        /// <summary>
+        /// The flags are those that retail servers sent (captures of 2017): a creature that goes to a place may walk and run, and one that
+        /// chases a player may only charge.
+        /// </summary>
+        [TestMethod]
+        [DataRow(MovementParams.CanWalk | MovementParams.CanRun, MotionCommand.WalkForward)]
+        [DataRow(MovementParams.CanCharge, MotionCommand.RunForward)]
+        public void AnObjectNearItsGoalWalksUnlessItCharges(MovementParams gaits, MotionCommand expected)
+        {
+            var obj = PlaceOne(96.0f, East);
+            var movementParams = new MovementParameters();
+
+            movementParams.Flags &= ~(MovementParams.CanWalk | MovementParams.CanRun);
+            movementParams.Flags |= gaits;
+
+            obj.ApplyMoveToPosition(NonCombat, Ahead(obj, 10.0f), movementParams, 1.0f);
+
+            Simulate(obj, 1.0);
+
+            Assert.IsTrue(obj.IsMovingTo(), "the move is not under way");
+            Assert.AreEqual((uint)expected, obj.MovementManager.MotionInterpreter.InterpretedState.ForwardCommand);
+        }
+
         [TestMethod]
         public void AnObjectGoesToWhereTheServerLastHadAnObjectItDoesNotKnow()
         {

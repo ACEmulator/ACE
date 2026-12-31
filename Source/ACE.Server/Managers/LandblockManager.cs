@@ -458,7 +458,7 @@ namespace ACE.Server.Managers
 
             if (newBlock.IsDormant && worldObject is SpellProjectile)
             {
-                worldObject.PhysicsObj.set_active(false);
+                worldObject.PhysicsObj.SetActive(false);
                 worldObject.Destroy();
                 return;
             }
@@ -692,7 +692,7 @@ namespace ACE.Server.Managers
             landblock.Adjacents = GetAdjacents(landblock);
 
             if (pSync)
-                landblock.PhysicsLandblock.SetAdjacents(landblock.Adjacents);
+                landblock.PhysicsLandblock.SetAdjacents(landblock.Adjacents.Select(adjacent => adjacent.PhysicsLandblock));
 
             if (traverse)
             {

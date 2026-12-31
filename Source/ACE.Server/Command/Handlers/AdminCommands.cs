@@ -709,7 +709,7 @@ namespace ACE.Server.Command.Handlers
                 {
                     foreach (var obj in session.Player.PhysicsObj.ObjMaint.GetVisibleObjectsValues())
                     {
-                        var wo = obj.WeenieObj.WorldObject;
+                        var wo = obj.GetWorldObject();
 
                         if (wo is Player) // I don't recall if @smite all would kill players in range, assuming it didn't
                             continue;
@@ -2847,7 +2847,7 @@ namespace ACE.Server.Command.Handlers
                         item.Location.LandblockId = new LandblockId(item.Location.GetCell());
 
                         // try slide to new position
-                        var transit = item.PhysicsObj.transition(item.PhysicsObj.Position, new Physics.Common.Position(item.Location), false);
+                        var transit = item.PhysicsObj.FindTransition(item.PhysicsObj.Position, item.Location.PhysPosition(), false);
 
                         if (transit != null && transit.SpherePath.CurCell != null)
                         {

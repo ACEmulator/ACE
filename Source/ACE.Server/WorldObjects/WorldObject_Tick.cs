@@ -11,8 +11,7 @@ using ACE.Entity.Enum.Properties;
 using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Managers;
-using ACE.Server.Physics;
-using ACE.Server.Physics.Common;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {
@@ -202,7 +201,7 @@ namespace ACE.Server.WorldObjects
 
         public static double ProjectileTimeout = 30.0f;
 
-        private readonly double physicsCreationTime = PhysicsTimer.CurrentTime;
+        private readonly double physicsCreationTime = PhysicsManager.CurrentTime;
 
         public double LastPhysicsUpdate;
 
@@ -230,7 +229,7 @@ namespace ACE.Server.WorldObjects
         {
             var physicsObj = PhysicsObj;
 
-            if (physicsObj == null || !physicsObj.is_active())
+            if (physicsObj == null || !physicsObj.IsActive())
                 return false;
 
             return (physicsObj.State & PhysicsState.Missile) != 0 || physicsObj.IsAnimating || physicsObj.InitialUpdates <= 1;
@@ -257,7 +256,7 @@ namespace ACE.Server.WorldObjects
             // TODO: We should exclude objects that never tick physics (Monsters)
             // TODO: Perhaps for objects that have a throttle (Creatures), we use a list and only iterate through the pending creatures
 
-            if (PhysicsObj == null || !PhysicsObj.is_active())
+            if (PhysicsObj == null || !PhysicsObj.IsActive())
                 return false;
 
             bool isDying = false;
@@ -265,10 +264,10 @@ namespace ACE.Server.WorldObjects
 
             if (this is Creature creature)
             {
-                if (LastPhysicsUpdate + UpdateRate_Creature > PhysicsTimer.CurrentTime)
+                if (LastPhysicsUpdate + UpdateRate_Creature > PhysicsManager.CurrentTime)
                     return false;
 
-                LastPhysicsUpdate = PhysicsTimer.CurrentTime;
+                LastPhysicsUpdate = PhysicsManager.CurrentTime;
 
                 // monsters have separate physics updates,
                 // except during the first frame of spawning, idle emotes, and dying
@@ -289,11 +288,11 @@ namespace ACE.Server.WorldObjects
                 //var isMissile = Missile ?? false;
                 if ((PhysicsObj.State & PhysicsState.Missile) != 0) // This is a bit more performant than the line above
                 {
-                    if (physicsCreationTime + ProjectileTimeout <= PhysicsTimer.CurrentTime)
+                    if (physicsCreationTime + ProjectileTimeout <= PhysicsManager.CurrentTime)
                     {
                         // only for projectiles?
                         //Console.WriteLine("Timeout reached - destroying " + Name);
-                        PhysicsObj.set_active(false);
+                        PhysicsObj.SetActive(false);
                         Destroy();
                         return false;
                     }
@@ -316,10 +315,10 @@ namespace ACE.Server.WorldObjects
 
                 // get position before
                 var prevPos = PhysicsObj.Position.Frame.Origin;
-                var cellBefore = PhysicsObj.CurCell != null ? PhysicsObj.CurCell.ID : 0;
+                var cellBefore = PhysicsObj.CurCell != null ? PhysicsObj.CurCell.Id : 0;
 
                 //Console.WriteLine($"{Name} - ticking physics");
-                var updated = PhysicsObj.update_object();
+                var updated = PhysicsObj.UpdateObject();
 
                 // get position after
                 var newPos = PhysicsObj.Position.Frame.Origin;
@@ -331,17 +330,17 @@ namespace ACE.Server.WorldObjects
                 if (PhysicsObj.CurCell == null)
                 {
                     //Console.WriteLine("CurCell is null");
-                    PhysicsObj.set_active(false);
+                    PhysicsObj.SetActive(false);
                     Destroy();
                     return false;
                 }
 
-                var landblockUpdate = (cellBefore >> 16) != (curCell.ID >> 16);
+                var landblockUpdate = (cellBefore >> 16) != (curCell.Id >> 16);
 
                 if (isMoved || isDying)
                 {
-                    if (curCell.ID != cellBefore)
-                        Location.LandblockId = new LandblockId(curCell.ID);
+                    if (curCell.Id != cellBefore)
+                        Location.LandblockId = new LandblockId(curCell.Id);
 
                     // skip ObjCellID check when updating from physics
                     // TODO: update to newer version of ACE.Entity.Position
@@ -380,7 +379,7 @@ namespace ACE.Server.WorldObjects
                         //Console.WriteLine("Max range: " + maxRange);
                         if (dist > maxRange)
                         {
-                            PhysicsObj.set_active(false);
+                            PhysicsObj.SetActive(false);
                             spellProjectile.ProjectileImpact();
                             return false;
                         }
@@ -404,7 +403,7 @@ namespace ACE.Server.WorldObjects
                     // Destroy laggy projectiles
                     if (slowUpdateObjectPhysicsHits >= 5 && this is SpellProjectile spellProjectile)
                     {
-                        PhysicsObj.set_active(false);
+                        PhysicsObj.SetActive(false);
                         spellProjectile.ProjectileImpact();
                     }
                 }
@@ -415,7 +414,7 @@ namespace ACE.Server.WorldObjects
                     // Destroy laggy projectiles
                     if (slowUpdateObjectPhysicsHits >= 5 && this is SpellProjectile spellProjectile)
                     {
-                        PhysicsObj.set_active(false);
+                        PhysicsObj.SetActive(false);
                         spellProjectile.ProjectileImpact();
 
                         log.LogWarning("[PERFORMANCE][PHYSICS] {Guid}:{Name} took {ElapsedMs:N1} ms to process UpdateObjectPhysics() at loc: {Location}. SpellProjectile destroyed.", Guid, Name, (elapsedSeconds * 1000), Location);

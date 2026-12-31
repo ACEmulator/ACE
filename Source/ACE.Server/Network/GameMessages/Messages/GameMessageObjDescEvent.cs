@@ -1,4 +1,7 @@
+using ACE.Server.Network.Sequence;
 using ACE.Server.WorldObjects;
+
+using Definition = ACE.Networking.Common.Messages.GameMessages.GameMessageObjDescEvent;
 
 namespace ACE.Server.Network.GameMessages.Messages
 {
@@ -10,9 +13,12 @@ namespace ACE.Server.Network.GameMessages.Messages
     public class GameMessageObjDescEvent : GameMessage
     {
         public GameMessageObjDescEvent(WorldObject worldObject)
-            : base(GameMessageOpcode.ObjDescEvent, GameMessageGroup.SmartboxQueue)
+            : base(GameMessageOpcode.ObjDescEvent, GameMessageGroup.SmartboxQueue, BuildMessage(new Definition(
+                worldObject.Guid.Full,
+                worldObject.DescribeAppearance(),
+                worldObject.Sequences.GetCurrentSequenceValue(SequenceType.ObjectInstance),
+                worldObject.Sequences.GetNextSequenceValue(SequenceType.ObjectVisualDesc))))
         {
-            worldObject.SerializeUpdateModelData(this.Writer);
         }
     }
 }

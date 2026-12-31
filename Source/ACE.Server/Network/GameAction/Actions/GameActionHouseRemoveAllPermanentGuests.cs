@@ -1,5 +1,7 @@
 using System;
 
+using RemoveAllPermanentGuestsMessage = ACE.Networking.Common.Messages.GameActions.GameActionRemoveAllPermanentGuests;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,7 +10,7 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionHouseRemoveAllPermanentGuests
     {
         [GameAction(GameActionType.RemoveAllPermanentGuests)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in RemoveAllPermanentGuestsMessage message)
         {
             //Console.WriteLine("Received 0x25E - House - RemoveAllPermanentGuests");
 

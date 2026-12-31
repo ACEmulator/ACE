@@ -16,7 +16,6 @@ using ACE.Server.Managers;
 using ACE.Server.Network.Enum;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Managers;
-using ACE.Server.Network.Packets;
 
 namespace ACE.Server.Network.Handlers
 {
@@ -28,18 +27,15 @@ namespace ACE.Server.Network.Handlers
         public const int DefaultAuthTimeout = 15;
 
         private static readonly ILogger log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
-        private static readonly ILogger packetLog = LogManager.GetLogger("Packets");
 
-        public static void HandleLoginRequest(ClientPacket packet, Session session)
+        public static void HandleLoginRequest(LoginRequest loginRequest, Session session)
         {
             try
             {
-                PacketInboundLoginRequest loginRequest = new PacketInboundLoginRequest(packet);
-
                 if (loginRequest.Account.Length > 50)
                 {
-                    NetworkManager.SendLoginRequestReject(session, CharacterError.AccountInvalid);
-                    session.Terminate(SessionTerminationReason.AccountInformationInvalid);
+                    session.Network.Connection.AcceptLogin();
+                    session.Terminate(SessionTerminationReason.AccountInformationInvalid, new GameMessageCharacterError(CharacterError.AccountInvalid));
                     return;
                 }
 
@@ -53,7 +49,24 @@ namespace ACE.Server.Network.Handlers
             }
         }
 
-        private static void DoLogin(Session session, PacketInboundLoginRequest loginRequest)
+        private static void DoLogin(Session session, LoginRequest loginRequest)
+        {
+            try
+            {
+                // The database is asked inside the try: a login that got no answer would stay for as long as the client repeats its request
+                var account = FindOrCreateAccount(session, loginRequest);
+
+                log.LogDebug("new client connected: {Account}. setting session properties", loginRequest.Account);
+                AccountSelectCallback(account, session, loginRequest);
+            }
+            catch (Exception ex)
+            {
+                log.LogError(ex, "Error in HandleLoginRequest trying to find the account.");
+                session.Terminate(SessionTerminationReason.AccountSelectCallbackException);
+            }
+        }
+
+        private static Account FindOrCreateAccount(Session session, LoginRequest loginRequest)
         {
             var account = DatabaseManager.Authentication.GetAccountByName(loginRequest.Account);
 
@@ -86,47 +99,28 @@ namespace ACE.Server.Network.Handlers
                 }
             }
 
-            try
-            {
-                log.LogDebug("new client connected: {Account}. setting session properties", loginRequest.Account);
-                AccountSelectCallback(account, session, loginRequest);
-            }
-            catch (Exception ex)
-            {
-                log.LogError(ex, "Error in HandleLoginRequest trying to find the account.");
-                session.Terminate(SessionTerminationReason.AccountSelectCallbackException);
-            }
+            return account;
         }
 
 
-        private static void AccountSelectCallback(Account account, Session session, PacketInboundLoginRequest loginRequest)
+        private static void AccountSelectCallback(Account account, Session session, LoginRequest loginRequest)
         {
-            if (packetLog.IsEnabled(LogLevel.Debug))
-                packetLog.LogDebug("ConnectRequest TS: {PortalYearTicks}", Timers.PortalYearTicks);
+            CheckLogin(account, session, loginRequest);
 
-            if (session.Network.ConnectionData.ServerSeed == null || session.Network.ConnectionData.ClientSeed == null)
-            {
-                // these are null if ConnectionData.DiscardSeeds() is called because of some other error condition.
-                session.Terminate(SessionTerminationReason.BadHandshake, new GameMessageCharacterError(CharacterError.ServerCrash1));
-                return;
-            }
+            // The connect request leaves once the session knows what follows it: the client's answer, or the message that turns the login down
+            session.Network.Connection.AcceptLogin();
+        }
 
+        /// <summary>
+        /// Takes the login, and the session then waits for the client's connect response, or terminates the session with the message that says why not.
+        /// </summary>
+        private static void CheckLogin(Account account, Session session, LoginRequest loginRequest)
+        {
             if (loginRequest.ClientVersion == null || !loginRequest.ClientVersion.Equals("1802"))
             {
                 session.Terminate(SessionTerminationReason.ClientVersionIncorrect, new GameMessageBootAccount(" because your client is not the correct version for this server. Please visit http://play.emu.ac/ to update to latest client"));
                 return;
             }
-
-            var connectRequest = new PacketOutboundConnectRequest(
-                Timers.PortalYearTicks,
-                session.Network.ConnectionData.ConnectionCookie,
-                session.Network.ClientId,
-                session.Network.ConnectionData.ServerSeed,
-                session.Network.ConnectionData.ClientSeed);
-
-            session.Network.ConnectionData.DiscardSeeds();
-
-            session.Network.EnqueueSend(connectRequest);
 
             if (loginRequest.NetAuthType < NetAuthType.AccountPassword)
             {
@@ -219,7 +213,7 @@ namespace ACE.Server.Network.Handlers
                 if (now < account.BanExpireTime.Value)
                 {
                     var reason = account.BanReason;
-                    session.Terminate(SessionTerminationReason.AccountBanned, new GameMessageAccountBanned(account.BanExpireTime.Value, $"{(reason != null ? $" - {reason}" : null)}"), null, reason);
+                    session.Terminate(SessionTerminationReason.AccountBanned, new GameMessageAccountBanned(account.BanExpireTime.Value, $"{(reason != null ? $" - {reason}" : null)}"), reason);
                     return;
                 }
                 else

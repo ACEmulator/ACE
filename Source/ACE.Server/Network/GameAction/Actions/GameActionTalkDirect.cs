@@ -7,6 +7,8 @@ using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.WorldObjects;
 
+using TalkDirectMessage = ACE.Networking.Common.Messages.GameActions.GameActionTalkDirect;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionTalkDirect
@@ -14,10 +16,10 @@ namespace ACE.Server.Network.GameAction.Actions
         private static readonly ILogger log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
         [GameAction(GameActionType.TalkDirect)]
-        public static void Handle(ClientMessage clientMessage, Session session)
+        public static void Handle(Session session, in TalkDirectMessage clientMessage)
         {
-            var message = clientMessage.Payload.ReadString16L();
-            var targetGuid = clientMessage.Payload.ReadUInt32();
+            var message = clientMessage.Text;
+            var targetGuid = clientMessage.TargetId;
 
             var creature = session.Player.CurrentLandblock?.GetObject(targetGuid) as Creature;
             if (creature == null)

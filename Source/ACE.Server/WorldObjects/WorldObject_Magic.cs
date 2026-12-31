@@ -23,9 +23,7 @@ using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.Structure;
 using ACE.Server.Managers;
 using ACE.Server.Entity.Actions;
-using ACE.Server.Physics;
-using ACE.Server.Physics.Animation;
-using ACE.Server.Physics.Extensions;
+using ACE.Physics.Common;
 using ACE.Server.WorldObjects.Managers;
 
 namespace ACE.Server.WorldObjects
@@ -1537,12 +1535,12 @@ namespace ACE.Server.WorldObjects
             if (target == null)
                 return preOffset;
 
-            var startPos = new Physics.Common.Position(PhysicsObj.Position);
+            var startPos = PhysicsObj.Position;
             startPos.Frame.Origin.Z += Height * startFactor;
 
             var endFactor = spellType == ProjectileSpellType.Arc ? ProjHeightArc : ProjHeight;
 
-            var endPos = new Physics.Common.Position(target.PhysicsObj.Position);
+            var endPos = target.PhysicsObj.Position;
             endPos.Frame.Origin.Z += target.Height * endFactor;
 
             var globOffset = startPos.GetOffset(endPos);
@@ -1739,18 +1737,18 @@ namespace ACE.Server.WorldObjects
                 var gravity = useGravity ? PhysicsGlobals.Gravity : 0.0f;
 
                 if (!PropertyManager.GetBool("trajectory_alt_solver").Item)
-                    Trajectory.solve_ballistic_arc_lateral(startPos, speed, endPos, targetVelocity, gravity, out velocity, out var time, out var impactPoint);
+                    Ballistics.SolveLateralArc(startPos, speed, endPos, targetVelocity, gravity, out velocity, out var time, out var impactPoint);
                 else
-                    velocity = Trajectory2.CalculateTrajectory(startPos, endPos, targetVelocity, speed, useGravity);
+                    velocity = Ballistics.SolveIntercept(startPos, endPos, targetVelocity, speed, useGravity);
 
                 if (velocity == Vector3.Zero && useGravity && targetVelocity != Vector3.Zero)
                 {
                     // intractable?
                     // try to solve w/ zero velocity
                     if (!PropertyManager.GetBool("trajectory_alt_solver").Item)
-                        Trajectory.solve_ballistic_arc_lateral(startPos, speed, endPos, Vector3.Zero, gravity, out velocity, out var time, out var impactPoint);
+                        Ballistics.SolveLateralArc(startPos, speed, endPos, Vector3.Zero, gravity, out velocity, out var time, out var impactPoint);
                     else
-                        velocity = Trajectory2.CalculateTrajectory(startPos, endPos, Vector3.Zero, speed, useGravity);
+                        velocity = Ballistics.SolveIntercept(startPos, endPos, Vector3.Zero, speed, useGravity);
                 }
                 if (velocity != Vector3.Zero)
                     return velocity;
@@ -1806,7 +1804,7 @@ namespace ACE.Server.WorldObjects
 
                 // set orientation
                 var dir = Vector3.Normalize(sp.Velocity);
-                sp.PhysicsObj.Position.Frame.set_vector_heading(dir);
+                sp.PhysicsObj.Position.Frame.SetVectorHeading(dir);
                 sp.Location.Rotation = sp.PhysicsObj.Position.Frame.Orientation;
 
                 sp.ProjectileSource = this;

@@ -1,5 +1,7 @@
 using ACE.Common.Extensions;
 
+using SetInscriptionMessage = ACE.Networking.Common.Messages.GameActions.GameActionSetInscription;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -9,10 +11,10 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionSetInscription
     {
         [GameAction(GameActionType.SetInscription)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in SetInscriptionMessage message)
         {
-            uint objectGuid = message.Payload.ReadUInt32();
-            string inscriptionText = message.Payload.ReadString16L();
+            uint objectGuid = message.ObjectId;
+            string inscriptionText = message.Text;
 
             session.Player.HandleActionSetInscription(objectGuid, inscriptionText);
         }

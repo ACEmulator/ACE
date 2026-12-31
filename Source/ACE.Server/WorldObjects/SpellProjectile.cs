@@ -217,9 +217,9 @@ namespace ACE.Server.WorldObjects
             Cloaked = true;
             LightsStatus = false;
 
-            PhysicsObj.set_active(false);
+            PhysicsObj.SetActive(false);
 
-            if (PhysicsObj.entering_world)
+            if (PhysicsObj.EnteringWorld)
             {
                 // this path should only happen if spell_projectile_ethereal = false
                 EnqueueBroadcast(new GameMessageScript(Guid, PlayScript.Launch, GetProjectileScriptIntensity(SpellType)));
@@ -889,7 +889,7 @@ namespace ACE.Server.WorldObjects
             if (target != null)
                 PhysicsObj.ProjectileTarget = target.PhysicsObj;
 
-            PhysicsObj.set_active(true);
+            PhysicsObj.SetActive(true);
         }
 
         public static void ShowInfo(Creature observed, Spell spell, CreatureSkill skill, float criticalChance, bool criticalHit, bool critDefended, bool overpower, float weaponCritDamageMod,

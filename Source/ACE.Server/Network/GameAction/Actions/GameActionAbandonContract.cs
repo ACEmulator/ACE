@@ -1,4 +1,6 @@
 
+using AbandonContractMessage = ACE.Networking.Common.Messages.GameActions.GameActionAbandonContract;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -9,10 +11,10 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionAbandonContract
     {
         [GameAction(GameActionType.AbandonContract)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in AbandonContractMessage message)
         {
             // Read in the applicable data.
-            uint contractId = message.Payload.ReadUInt32();
+            uint contractId = message.ContractId;
 
             session.Player.HandleActionAbandonContract(contractId);
         }

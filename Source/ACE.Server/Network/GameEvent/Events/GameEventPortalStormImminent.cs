@@ -1,3 +1,5 @@
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventMiscPortalStormImminent;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     /// <summary>
@@ -6,9 +8,8 @@ namespace ACE.Server.Network.GameEvent.Events
     public class GameEventPortalStormImminent : GameEventMessage
     {
         public GameEventPortalStormImminent(Session session, float extent = 0.6f)
-            : base(GameEventType.MiscPortalStormImminent, GameMessageGroup.UIQueue, session, 8)
+            : base(GameEventType.MiscPortalStormImminent, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(extent)))
         {
-            Writer.Write(extent);
         }
     }
 }

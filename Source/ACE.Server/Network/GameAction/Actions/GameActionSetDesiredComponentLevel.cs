@@ -1,3 +1,5 @@
+using SetDesiredComponentLevelMessage = ACE.Networking.Common.Messages.GameActions.GameActionSetDesiredComponentLevel;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -6,10 +8,10 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionSetDesiredComponentLevel
     {
         [GameAction(GameActionType.SetDesiredComponentLevel)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in SetDesiredComponentLevelMessage message)
         {
-            uint component_wcid = message.Payload.ReadUInt32();
-            uint amount = message.Payload.ReadUInt32();
+            uint component_wcid = message.ComponentClassId;
+            uint amount = message.Amount;
 
             session.Player.HandleSetDesiredComponentLevel(component_wcid, amount);
         }

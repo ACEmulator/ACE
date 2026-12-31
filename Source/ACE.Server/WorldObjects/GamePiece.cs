@@ -156,18 +156,19 @@ namespace ACE.Server.WorldObjects
             if (finalHeading)
                 moveToPosition.MoveToParameters.MovementParameters |= MovementParams.UseFinalHeading;
 
-            var physPos = new Physics.Common.Position(to);
-            moveToPosition.MoveToParameters.DesiredHeading = physPos.Frame.get_heading();
+            var physPos = to.PhysPosition();
+            moveToPosition.MoveToParameters.DesiredHeading = physPos.Frame.GetHeading();
 
             SetWalkRunThreshold(moveToPosition, to);
 
             var mvp = GetMovementParameters();
             mvp.CanWalk = true;
+            mvp.WalkRunThreshold = 1.0f;    // a piece runs until it is this near its square
             mvp.StopCompletely = true;
             mvp.UseSpheres = false;
             mvp.DistanceToObject = distanceToObject;
             mvp.UseFinalHeading = finalHeading;
-            mvp.DesiredHeading = physPos.Frame.get_heading();
+            mvp.DesiredHeading = physPos.Frame.GetHeading();
 
             PhysicsObj.MoveToPosition(physPos, mvp);
             IsMoving = true;

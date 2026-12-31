@@ -1,15 +1,17 @@
 using System;
 using ACE.Common.Extensions;
 
+using AllegianceChatGagMessage = ACE.Networking.Common.Messages.GameActions.GameActionAllegianceChatGag;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionAllegianceChatGag
     {
         [GameAction(GameActionType.AllegianceChatGag)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in AllegianceChatGagMessage message)
         {
-            var playerName = message.Payload.ReadString16L();
-            var enabled = Convert.ToBoolean(message.Payload.ReadUInt32());
+            var playerName = message.PlayerName;
+            var enabled = message.Gagged;
 
             session.Player.HandleActionAllegianceChatGag(playerName, enabled);
         }

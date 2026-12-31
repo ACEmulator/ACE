@@ -9,7 +9,7 @@ using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Managers;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Physics.Common;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {
@@ -43,7 +43,7 @@ namespace ACE.Server.WorldObjects
         /// </summary>
         public List<WorldObject> GetKnownObjects()
         {
-            return ObjMaint.GetKnownObjectsValuesWhere(i => i?.WeenieObj.WorldObject != null).Select(o => o.WeenieObj.WorldObject).ToList();
+            return ObjMaint.GetKnownObjectsValuesWhere(i => i?.GetWorldObject() != null).Select(o => o.GetWorldObject()).ToList();
         }
 
         /// <summary>

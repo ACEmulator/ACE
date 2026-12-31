@@ -12,25 +12,33 @@ using ACE.Database;
 using ACE.Database.Models.Shard;
 using ACE.DatLoader;
 using ACE.Entity.Enum;
+using ACE.Networking.Common.Packets;
+using ACE.Networking.Server;
+using ACE.Server.Entity;
+using ACE.Server.Entity.Actions;
 using ACE.Server.WorldObjects;
 using ACE.Server.Managers;
 using ACE.Server.Network.Enum;
 using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
 using ACE.Server.Network.GameMessages;
+using ACE.Server.Network.Handlers;
 using ACE.Server.Network.Managers;
 
 namespace ACE.Server.Network
 {
-    public class Session
+    public class Session : IServerConnectionHost
     {
         private static readonly ILogger log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
         public IPEndPoint EndPointC2S { get; }
 
-        public IPEndPoint EndPointS2C { get; private set; }
-
         public NetworkSession Network { get; set; }
+
+        /// <summary>
+        /// The session's place among NetworkManager's sessions
+        /// </summary>
+        internal int MapIndex = -1;
 
         public uint GameEventSequence { get; set; }
 
@@ -40,8 +48,6 @@ namespace ACE.Server.Network
         public uint AccountId { get; private set; }
 
         public string Account { get; private set; }
-
-        public string LoggingIdentifier { get; private set; } = "Unverified";
 
         public AccessLevel AccessLevel { get; private set; }
 
@@ -85,35 +91,155 @@ namespace ACE.Server.Network
         /// </summary>
         public DateTime LastPassTime { get; set; }
 
-        public Session(ConnectionListener connectionListener, IPEndPoint endPoint, ushort clientId, ushort serverId)
+        public Session(IPEndPoint endPoint)
         {
             EndPointC2S = endPoint;
-            Network = new NetworkSession(this, connectionListener, clientId, serverId);
         }
 
+        // The client's connection calls the five members below on the networking threads, one at a time, with the connection locked.
 
-        private bool CheckState(ClientPacket packet)
+        double IServerConnectionHost.ServerTime => Timers.PortalYearTicks;
+
+        void IServerConnectionHost.OnLoginRequest(ServerConnection connection, in LoginRequestHeader loginRequest)
         {
-            if (packet.Header.HasFlag(PacketHeaderFlags.LoginRequest) && State != SessionState.AuthLoginRequest)
-                return false;
+            Network = new NetworkSession(connection);
 
-            if (packet.Header.HasFlag(PacketHeaderFlags.ConnectResponse) && State != SessionState.AuthConnectResponse)
-                return false;
+            if (!NetworkManager.AddSession(this))
+            {
+                log.LogInformation("Login Request from {EndPoint} rejected. Failed to find or create session.", EndPointC2S);
+                NetworkManager.RefuseLogin(connection, CharacterError.LogonServerFull);
+                return;
+            }
 
-            if (packet.Header.HasFlag(PacketHeaderFlags.AckSequence | PacketHeaderFlags.TimeSync | PacketHeaderFlags.EchoRequest | PacketHeaderFlags.Flow) && State == SessionState.AuthLoginRequest)
-                return false;
-
-            return true;
+            AuthenticationHandler.HandleLoginRequest(new LoginRequest(loginRequest), this);
         }
 
-        public void ProcessPacket(ClientPacket packet)
+        void IServerConnectionHost.OnConnected(ServerConnection connection)
         {
-            if (!CheckState(packet))
+            // a login that was turned down gets the connect request too, so that the reason can follow it
+            if (State != SessionState.AuthConnectResponse || PendingTermination != null)
                 return;
 
-            Network.ProcessPacket(packet);
+            State = SessionState.AuthConnected;
+
+            AuthenticationHandler.HandleConnectResponse(this);
         }
 
+        void IServerConnectionHost.OnMessage(ServerConnection connection, ReadOnlySpan<byte> message)
+        {
+            try
+            {
+                InboundMessageManager.HandleClientMessage(this, message);
+            }
+            catch (Exception ex)
+            {
+                // The connection has taken the message. An exception that left here would cost the rest of its packet, which the client does not send again.
+                log.LogError(ex, "A message from {EndPoint} was not handled", EndPointC2S);
+            }
+        }
+
+        void IServerConnectionHost.OnEchoRequest(ServerConnection connection, float clientTime)
+        {
+            try
+            {
+                VerifyEcho(clientTime);
+            }
+            catch (Exception ex)
+            {
+                log.LogError(ex, "The echo request from {EndPoint} was not checked", EndPointC2S);
+            }
+        }
+
+        void IServerConnectionHost.OnClosed(ServerConnection connection, ConnectionCloseReason reason)
+        {
+            // the session's own close ends its termination
+            if (reason == ConnectionCloseReason.ClosedByServer || PendingTermination != null)
+                return;
+
+            switch (reason)
+            {
+                case ConnectionCloseReason.ClientDisconnected:
+                    Terminate(SessionTerminationReason.PacketHeaderDisconnect);
+                    break;
+                case ConnectionCloseReason.ClientNetError:
+                    Terminate(SessionTerminationReason.ClientSentNetworkErrorDisconnect);
+                    break;
+                case ConnectionCloseReason.TimedOut:
+                    Terminate(SessionTerminationReason.NetworkTimeout);
+                    break;
+                default:
+                    Terminate(SessionTerminationReason.AbnormalSequenceReceived, extraReason: "the connection ended: " + reason);
+                    break;
+            }
+        }
+
+        private static int EchoLogInterval = 5;
+        private static int EchoInterval = 10;
+        private static float EchoThreshold = 2.0f;
+        private static float DiffThreshold = 0.01f;
+
+        private float lastClientTime;
+        private DateTime lastServerTime;
+
+        private double lastDiff;
+        private int echoDiff;
+
+        /// <summary>
+        /// Compares the time the client says has passed between two of its echo requests with the server's: a client whose clock runs fast is logged off.
+        /// </summary>
+        private void VerifyEcho(float clientTime)
+        {
+            if (Player == null || logOffRequestTime != DateTime.MinValue)
+                return;
+
+            var serverTime = DateTime.UtcNow;
+
+            if (lastClientTime == 0)
+            {
+                lastClientTime = clientTime;
+                lastServerTime = serverTime;
+                return;
+            }
+
+            var serverTimeDiff = serverTime - lastServerTime;
+            var clientTimeDiff = clientTime - lastClientTime;
+
+            var diff = Math.Abs(serverTimeDiff.TotalSeconds - clientTimeDiff);
+
+            if (diff > EchoThreshold && diff - lastDiff > DiffThreshold)
+            {
+                lastDiff = diff;
+                echoDiff++;
+
+                if (echoDiff >= EchoLogInterval)
+                    log.LogWarning("{Name} - TimeSync error: {EchoDiff} (diff: {Diff})", Player.Name, echoDiff, diff);
+
+                if (echoDiff >= EchoInterval)
+                {
+                    log.LogError("{Name} - disconnected for speedhacking", Player.Name);
+
+                    var actionChain = new ActionChain();
+                    actionChain.AddAction(Player, () =>
+                    {
+                        Network.EnqueueSend(new GameMessageSystemChat($"TimeSync: client speed error", ChatMessageType.Broadcast));
+                        LogOffPlayer();
+
+                        echoDiff = 0;
+                        lastDiff = 0;
+                        lastClientTime = 0;
+                    });
+                    actionChain.EnqueueChain();
+                }
+            }
+            else if (echoDiff > 0)
+            {
+                if (echoDiff > EchoLogInterval)
+                    log.LogWarning("{Name} - Diff: {Diff}", Player.Name, diff);
+
+                lastDiff = 0;
+                echoDiff = 0;
+            }
+        }
 
         /// <summary>
         /// This will send outgoing packets as well as the final logoff message.
@@ -128,7 +254,7 @@ namespace ACE.Server.Network
                     if (PendingTermination.TerminationStatus == SessionTerminationPhase.Initialized)
                     {
                         State = SessionState.TerminationStarted;
-                        Network.Update(); // boot messages may need sending
+                        // boot messages leave with the connection's next update
                         if (DateTime.UtcNow.Ticks > PendingTermination.TerminationEndTicks)
                             PendingTermination.TerminationStatus = SessionTerminationPhase.SessionWorkCompleted;
                     }
@@ -137,16 +263,6 @@ namespace ACE.Server.Network
 
                 if (State == SessionState.TerminationStarted)
                     return;
-
-                // Checks if the session has stopped responding.
-                if (DateTime.UtcNow.Ticks >= Network.TimeoutTick)
-                {
-                    // The Session has reached a timeout.  Send the client the error disconnect signal, and then drop the session
-                    Terminate(SessionTerminationReason.NetworkTimeout);
-                    return;
-                }
-
-                Network.Update();
 
                 // Live server seemed to take about 6 seconds. 4 seconds is nice because it has smooth animation, and saves the user 2 seconds every logoff
                 // This could be made 0 for instant logoffs.
@@ -280,14 +396,10 @@ namespace ACE.Server.Network
             State = SessionState.AuthConnected;
         }
 
-        public void Terminate(SessionTerminationReason reason, GameMessage message = null, ServerPacket packet = null, string extraReason = "")
+        public void Terminate(SessionTerminationReason reason, GameMessage message = null, string extraReason = "")
         {
             // TODO: graceful SessionTerminationReason.AccountBooted handling
 
-            if (packet != null)
-            {
-                Network.EnqueueSend(packet);
-            }
             if (message != null)
             {
                 Network.EnqueueSend(message);
@@ -329,10 +441,8 @@ namespace ACE.Server.Network
 
             NetworkManager.RemoveSession(this);
 
-            // This is a temp fix to mark the Session.Network portion of the Session as released
-            // What this means is that we will release any network related resources, as well as avoid taking on additional resources
-            // In the future, we should set Network to null and funnel Network communication through Session, instead of accessing Session.Network directly.
-            Network.ReleaseResources();
+            // sends what still waits, once, and ends the connection
+            Network.Close();
         }
 
 
@@ -351,11 +461,6 @@ namespace ACE.Server.Network
         }
 
 
-        public void SetS2CEndpoint(IPEndPoint endPoint)
-        {
-            EndPointS2C = endPoint;
-        }
-      
         /// <summary>
         /// This will enqueue a file to be sent by ProcessDDDQueue.
         /// </summary>

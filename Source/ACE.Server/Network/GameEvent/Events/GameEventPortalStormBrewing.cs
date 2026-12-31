@@ -1,3 +1,5 @@
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventMiscPortalStormBrewing;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     /// <summary>
@@ -6,9 +8,8 @@ namespace ACE.Server.Network.GameEvent.Events
     public class GameEventPortalStormBrewing : GameEventMessage
     {
         public GameEventPortalStormBrewing(Session session, float extent = 0.4f)
-            : base(GameEventType.MiscPortalStormBrewing, GameMessageGroup.UIQueue, session, 8)
+            : base(GameEventType.MiscPortalStormBrewing, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(extent)))
         {
-            Writer.Write(extent);
         }
     }
 }

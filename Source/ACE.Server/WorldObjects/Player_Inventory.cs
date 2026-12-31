@@ -1489,7 +1489,7 @@ namespace ACE.Server.WorldObjects
             targetPos.LandblockId = new LandblockId(targetPos.GetCell());
 
             // try slide to new position
-            var transit = item.PhysicsObj.transition(item.PhysicsObj.Position, new Physics.Common.Position(targetPos), false);
+            var transit = item.PhysicsObj.FindTransition(item.PhysicsObj.Position, targetPos.PhysPosition(), false);
 
             if (transit != null && transit.SpherePath.CurCell != null)
             {

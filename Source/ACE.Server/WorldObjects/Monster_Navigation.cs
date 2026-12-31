@@ -8,8 +8,7 @@ using ACE.Entity.Enum.Properties;
 using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Managers;
-using ACE.Server.Physics.Animation;
-using ACE.Server.Physics.Common;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {
@@ -106,7 +105,7 @@ namespace ACE.Server.WorldObjects
                 PhysicsObj.MoveToObject(AttackTarget.PhysicsObj, mvp);
 
             // prevent initial snap
-            PhysicsObj.UpdateTime = PhysicsTimer.CurrentTime;
+            PhysicsObj.UpdateTime = PhysicsManager.CurrentTime;
         }
 
         /// <summary>
@@ -213,7 +212,7 @@ namespace ACE.Server.WorldObjects
             //var radialDist = dist - (AttackTarget.PhysicsObj.GetRadius() + PhysicsObj.GetRadius());
 
             // always use spheres?
-            var cylDist = (float)Physics.Common.Position.CylinderDistance(PhysicsObj.GetRadius(), PhysicsObj.GetHeight(), PhysicsObj.Position,
+            var cylDist = (float)WorldPosition.CylinderDistance(PhysicsObj.GetRadius(), PhysicsObj.GetHeight(), PhysicsObj.Position,
                 AttackTarget.PhysicsObj.GetRadius(), AttackTarget.PhysicsObj.GetHeight(), AttackTarget.PhysicsObj.Position);
 
             if (DebugMove)
@@ -255,7 +254,7 @@ namespace ACE.Server.WorldObjects
         public void UpdatePosition(bool netsend = true)
         {
             //stopwatch.Restart();
-            PhysicsObj.update_object();
+            PhysicsObj.UpdateObject();
             //ServerPerformanceMonitor.AddToCumulativeEvent(ServerPerformanceMonitor.CumulativeEventHistoryType.Monster_Navigation_UpdatePosition_PUO, stopwatch.Elapsed.TotalSeconds);
             UpdatePosition_SyncLocation();
 
@@ -282,17 +281,17 @@ namespace ACE.Server.WorldObjects
             // use the physics position as the source-of-truth?
             var newPos = PhysicsObj.Position;
 
-            if (Location.LandblockId.Raw != newPos.ObjCellID)
+            if (Location.LandblockId.Raw != newPos.Cell)
             {
                 var prevBlockCell = Location.LandblockId.Raw;
                 var prevBlock = Location.LandblockId.Raw >> 16;
                 var prevCell = Location.LandblockId.Raw & 0xFFFF;
 
-                var newBlockCell = newPos.ObjCellID;
-                var newBlock = newPos.ObjCellID >> 16;
-                var newCell = newPos.ObjCellID & 0xFFFF;
+                var newBlockCell = newPos.Cell;
+                var newBlock = newPos.Cell >> 16;
+                var newCell = newPos.Cell & 0xFFFF;
 
-                Location.LandblockId = new LandblockId(newPos.ObjCellID);
+                Location.LandblockId = new LandblockId(newPos.Cell);
 
                 if (prevBlock != newBlock)
                 {
@@ -329,7 +328,7 @@ namespace ACE.Server.WorldObjects
 
         public void GetMovementSpeed()
         {
-            var moveSpeed = MotionTable.GetRunSpeed(MotionTableId);
+            var moveSpeed = PhysicsManager.Data.GetRunSpeed(MotionTableId);
             if (moveSpeed == 0) moveSpeed = 2.5f;
             var scale = ObjScale ?? 1.0f;
 
@@ -408,12 +407,12 @@ namespace ACE.Server.WorldObjects
             var mvp = new MovementParameters();
 
             // set non-default params for monster movement
-            mvp.Flags &= ~MovementParamFlags.CanWalk;
+            mvp.Flags &= ~MovementParams.CanWalk;
 
             var turnTo = IsRanged || (CurrentAttack == CombatType.Magic && GetDistanceToTarget() <= GetSpellMaxRange()) || AiImmobile;
 
             if (!turnTo)
-                mvp.Flags |= MovementParamFlags.FailWalk | MovementParamFlags.UseFinalHeading | MovementParamFlags.Sticky | MovementParamFlags.MoveAway;
+                mvp.Flags |= MovementParams.FailWalk | MovementParams.UseFinalHeading | MovementParams.Sticky | MovementParams.MoveAway;
 
             return mvp;
         }
@@ -486,11 +485,11 @@ namespace ACE.Server.WorldObjects
 
             MoveTo(home, RunRate, false, 1.0f);
 
-            var homePos = new Physics.Common.Position(home);
+            var homePos = home.PhysPosition();
 
             var mvp = GetMovementParameters();
             mvp.DistanceToObject = 0.6f;
-            mvp.DesiredHeading = homePos.Frame.get_heading();
+            mvp.DesiredHeading = homePos.Frame.GetHeading();
 
             PhysicsObj.MoveToPosition(homePos, mvp);
             IsMoving = true;
@@ -526,7 +525,7 @@ namespace ACE.Server.WorldObjects
                 Console.WriteLine($"{Name} ({Guid}) - ForceHome({homePos.ToLOCString()})");
 
             var setPos = new SetPosition();
-            setPos.Pos = new Physics.Common.Position(homePos);
+            setPos.Pos = homePos.PhysPosition();
             setPos.Flags = SetPositionFlags.Teleport;
 
             PhysicsObj.SetPosition(setPos);

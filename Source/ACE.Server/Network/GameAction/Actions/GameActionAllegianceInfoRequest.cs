@@ -1,5 +1,7 @@
 using ACE.Common.Extensions;
 
+using AllegianceInfoRequestMessage = ACE.Networking.Common.Messages.GameActions.GameActionAllegianceInfoRequest;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     /// <summary>
@@ -8,9 +10,9 @@ namespace ACE.Server.Network.GameAction.Actions
     public static class GameActionAllegianceInfoRequest
     {
         [GameAction(GameActionType.AllegianceInfoRequest)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in AllegianceInfoRequestMessage message)
         {
-            var playerName = message.Payload.ReadString16L();
+            var playerName = message.PlayerName;
 
             session.Player.HandleActionAllegianceInfoRequest(playerName);
         }

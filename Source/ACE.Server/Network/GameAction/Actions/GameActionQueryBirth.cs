@@ -2,14 +2,16 @@ using System;
 
 using ACE.Entity.Enum;
 
+using QueryBirthMessage = ACE.Networking.Common.Messages.GameActions.GameActionQueryBirth;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionQueryBirth
     {
         [GameAction(GameActionType.QueryBirth)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in QueryBirthMessage message)
         {
-            var target = message.Payload.ReadUInt32();  // the character asked about, 0 for the player's own. unused
+            var target = message.ObjectId;  // the character asked about, 0 for the player's own. unused
             DateTime playerDOB = new DateTime(1970, 1, 1, 0, 0, 0, 0, System.DateTimeKind.Utc);
             playerDOB = playerDOB.AddSeconds(session.Player.CreationTimestamp.Value).ToLocalTime();
 

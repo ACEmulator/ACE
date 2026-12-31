@@ -9,9 +9,9 @@ using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Network.GameEvent.Events;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Physics;
-using ACE.Server.Physics.Animation;
+using ACE.Physics.Common;
 using ACE.Server.WorldObjects.Entity;
+using ACE.Server.Managers;
 
 namespace ACE.Server.WorldObjects
 {
@@ -132,9 +132,9 @@ namespace ACE.Server.WorldObjects
 
             var motion = new Motion(healer, motionCommand);
             var currentStance = healer.CurrentMotionState.Stance;
-            var animLength = MotionTable.GetAnimationLength(healer.MotionTableId, currentStance, motionCommand);
+            var animLength = PhysicsManager.Data.GetAnimationLength(healer.MotionTableId, currentStance, motionCommand);
 
-            var startPos = new Physics.Common.Position(healer.PhysicsObj.Position);
+            var startPos = healer.PhysicsObj.Position;
 
             var vital = target.GetCreatureVital(BoosterEnum);
 
@@ -147,7 +147,7 @@ namespace ACE.Server.WorldObjects
             actionChain.AddAction(healer, () =>
             {
                 // check healing move distance cap
-                var endPos = new Physics.Common.Position(healer.PhysicsObj.Position);
+                var endPos = healer.PhysicsObj.Position;
                 var dist = startPos.Distance(endPos);
 
                 //Console.WriteLine($"Dist: {dist}");

@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using ACE.Server.Network.Enum;
 using ACE.Server.WorldObjects;
 
@@ -71,39 +70,6 @@ namespace ACE.Server.Network.Structure
 
             if (AttributeHighlights != 0)
                 Flags |= CreatureProfileFlags.HasBuffsDebuffs;
-        }
-    }
-
-    public static class CreatureProfileExtensions
-    {
-        public static void Write(this BinaryWriter writer, CreatureProfile profile)
-        {
-            writer.Write((uint)profile.Flags);
-            writer.Write(profile.Health);
-            writer.Write(profile.HealthMax);
-
-            // has flags & 0x8?
-            if (profile.Flags.HasFlag(CreatureProfileFlags.ShowAttributes))
-            {
-                writer.Write(profile.Strength);
-                writer.Write(profile.Endurance);
-                writer.Write(profile.Quickness);
-                writer.Write(profile.Coordination);
-                writer.Write(profile.Focus);
-                writer.Write(profile.Self);
-
-                writer.Write(profile.Stamina);
-                writer.Write(profile.Mana);
-                writer.Write(profile.StaminaMax);
-                writer.Write(profile.ManaMax);
-            }
-
-            // has flags & 0x1?
-            if (profile.Flags.HasFlag(CreatureProfileFlags.HasBuffsDebuffs))
-            {
-                writer.Write((ushort)profile.AttributeHighlights);
-                writer.Write((ushort)profile.AttributeColors);
-            }
         }
     }
 }

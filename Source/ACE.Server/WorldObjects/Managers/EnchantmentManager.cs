@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 
 using ACE.Common;
@@ -1432,17 +1431,6 @@ namespace ACE.Server.WorldObjects.Managers
                         creature.EmoteManager.OnDamage(damageSourcePlayer);
                 }
             }
-        }
-
-
-        /// <summary>
-        /// Writes the EnchantmentRegistry to the network stream
-        /// </summary>
-        public void SendRegistry(BinaryWriter writer)
-        {
-            if (Player == null) return;
-            var enchantmentRegistry = new EnchantmentRegistry(Player);
-            writer.Write(enchantmentRegistry);
         }
 
         /// <summary>

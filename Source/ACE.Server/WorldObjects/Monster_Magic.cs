@@ -9,7 +9,8 @@ using ACE.Entity.Models;
 using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Network.GameMessages.Messages;
-using ACE.Server.Physics.Animation;
+using ACE.Physics.Common;
+using ACE.Server.Managers;
 
 namespace ACE.Server.WorldObjects
 {
@@ -220,7 +221,7 @@ namespace ACE.Server.WorldObjects
 
             EnqueueBroadcastMotion(motion);
 
-            return MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.CastSpell, PreCastSpeed);
+            return PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.CastSpell, PreCastSpeed);
         }
 
         /// <summary>
@@ -235,7 +236,7 @@ namespace ACE.Server.WorldObjects
             CurrentSpell.Formula.GetMonsterFormula();
 
             // FIXME: data
-            var castAnimTime = MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, CurrentSpell.Formula.CastGesture, PreCastSpeed);
+            var castAnimTime = PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, CurrentSpell.Formula.CastGesture, PreCastSpeed);
 
             if (castAnimTime == 0)
                 return PreCastMotion(target, true);
@@ -250,7 +251,7 @@ namespace ACE.Server.WorldObjects
 
                 EnqueueBroadcastMotion(motion);
 
-                animTime += MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, windupGesture, PreCastSpeed);
+                animTime += PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, windupGesture, PreCastSpeed);
             }
 
             var castMotion = new Motion(this, CurrentSpell.Formula.CastGesture, PreCastSpeed);
@@ -369,14 +370,14 @@ namespace ACE.Server.WorldObjects
 
             var animSpeed = IsRanged ? PostCastSpeed_Ranged : PostCastSpeed;
 
-            return MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.CastSpell, MotionCommand.Ready, animSpeed);
+            return PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, MotionCommand.CastSpell, MotionCommand.Ready, animSpeed);
         }
 
         private float GetPostCastTime_Human(Spell spell)
         {
             var animSpeed = IsRanged ? PostCastSpeed_Ranged : PostCastSpeed;
 
-            var animTime = MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, spell.Formula.CastGesture, MotionCommand.Ready, animSpeed);
+            var animTime = PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, spell.Formula.CastGesture, MotionCommand.Ready, animSpeed);
 
             // FIXME: data
             if (animTime == 0.0f)

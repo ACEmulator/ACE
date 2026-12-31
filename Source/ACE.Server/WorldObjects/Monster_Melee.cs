@@ -15,7 +15,7 @@ using ACE.Entity.Models;
 using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Managers;
-using ACE.Server.Physics.Animation;
+using ACE.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {
@@ -70,9 +70,9 @@ namespace ACE.Server.WorldObjects
             DoSwingMotion(AttackTarget, motionCommand.Value, out float animLength, out var attackFrames);
 
             if (!AiImmobile)
-                PhysicsObj.stick_to_object(AttackTarget.PhysicsObj.ID);
+                PhysicsObj.StickToObject(AttackTarget.PhysicsObj.Id);
 
-            var numStrikes = attackFrames.Count;
+            var numStrikes = attackFrames.Length;
 
             var actionChain = new ActionChain();
 
@@ -330,7 +330,7 @@ namespace ACE.Server.WorldObjects
             }*/
         }
 
-        private static readonly List<(float time, AttackHook attackHook)> defaultAttackFrames = new List<(float time, AttackHook attackHook)>() { ( 1.0f / 3.0f, null ) };
+        private static readonly (float time, AttackHook attackHook)[] defaultAttackFrames = { ( 1.0f / 3.0f, null ) };
 
         private static readonly ConcurrentDictionary<AttackFrameParams, bool> missingAttackFrames = new ConcurrentDictionary<AttackFrameParams, bool>();
 
@@ -339,7 +339,7 @@ namespace ACE.Server.WorldObjects
         /// <summary>
         /// Perform the melee attack swing animation
         /// </summary>
-        public void DoSwingMotion(WorldObject target, MotionCommand motionCommand, out float animLength, out List<(float time, AttackHook attackHook)> attackFrames)
+        public void DoSwingMotion(WorldObject target, MotionCommand motionCommand, out float animLength, out (float time, AttackHook attackHook)[] attackFrames)
         {
             if (!moveBit)
             {
@@ -353,11 +353,11 @@ namespace ACE.Server.WorldObjects
             var animSpeedMod = IsDualWieldAttack ? 1.2f : 1.0f;     // dual wield swing animation 20% faster
             var animSpeed = baseSpeed * animSpeedMod;
 
-            animLength = MotionTable.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, motionCommand, animSpeed);
+            animLength = PhysicsManager.Data.GetAnimationLength(MotionTableId, CurrentMotionState.Stance, motionCommand, animSpeed);
 
-            attackFrames = MotionTable.GetAttackFrames(MotionTableId, CurrentMotionState.Stance, motionCommand);
+            attackFrames = PhysicsManager.Data.GetAttackFrames(MotionTableId, CurrentMotionState.Stance, motionCommand);
 
-            if (attackFrames.Count == 0)
+            if (attackFrames.Length == 0)
             {
                 var attackFrameParams = new AttackFrameParams(MotionTableId, CurrentMotionState.Stance, motionCommand);
                 if (!missingAttackFrames.ContainsKey(attackFrameParams))

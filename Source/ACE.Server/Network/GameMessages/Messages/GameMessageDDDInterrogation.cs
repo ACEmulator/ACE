@@ -1,22 +1,26 @@
 using ACE.Server.Managers;
 
+using Definition = ACE.Networking.Common.Messages.GameMessages.GameMessageDDDInterrogation;
+
 namespace ACE.Server.Network.GameMessages.Messages
 {
     public class GameMessageDDDInterrogation : GameMessage
     {
+        // Invalid, English
+        private static readonly uint[] supportedLanguages = { 0, 1 };
+
         public GameMessageDDDInterrogation()
-            : base(GameMessageOpcode.DDD_Interrogation, GameMessageGroup.DatabaseQueue, 28)
+            : base(GameMessageOpcode.DDD_Interrogation, GameMessageGroup.DatabaseQueue, Build())
+        {
+        }
+
+        private static byte[] Build()
         {
             uint productID = 0x1;
             if (PropertyManager.GetBool("allow_highres_dat").Item)
                 productID |= 0x4;
 
-            Writer.Write(1u); // m_dwServersRegion
-            Writer.Write(1u); // m_NameRuleLanguage
-            Writer.Write(productID); // m_dwProductID
-            Writer.Write(2u); // m_SupportedLanguages.Count
-                Writer.Write(0u); // Invalid
-                Writer.Write(1u); // English
+            return BuildMessage(new Definition(1, 1, productID, supportedLanguages));
         }
     }
 }

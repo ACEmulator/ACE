@@ -1,17 +1,15 @@
 using System;
 
+using Definition = ACE.Networking.Common.Messages.GameEvents.GameEventUpdateRentTime;
+
 namespace ACE.Server.Network.GameEvent.Events
 {
     public class GameEventHouseUpdateRentTime : GameEventMessage
     {
         public GameEventHouseUpdateRentTime(Session session)
-            : base(GameEventType.UpdateRentTime, GameMessageGroup.UIQueue, session, 8)
+            : base(GameEventType.UpdateRentTime, GameMessageGroup.UIQueue, session, BuildEvent(session, new Definition(0u)))
         {
-            //Console.WriteLine("Sending 0x227 - House - UpdateRentTime");
-
-            var rentTime = 0u;  // when the current maintenance period began (unix timestamp)
-
-            Writer.Write(rentTime);
+            // when the current maintenance period began (unix timestamp)
         }
     }
 }

@@ -1,6 +1,4 @@
-using System;
 using System.Collections.Generic;
-using System.IO;
 using ACE.Entity.Enum;
 
 namespace ACE.Server.Network.Structure
@@ -44,23 +42,6 @@ namespace ACE.Server.Network.Structure
             Filters = info.Filters;
             PlayerName = info.PlayerName;
             Account = info.Account;
-        }
-    }
-
-    public static class SquelchInfoExtensions
-    {
-        public static void Write(this BinaryWriter writer, SquelchInfo info)
-        {
-            writer.Write(info.Filters);
-            writer.WriteString16L(info.PlayerName);
-            writer.Write(Convert.ToUInt32(info.Account));
-        }
-
-        public static void Write(this BinaryWriter writer, List<SquelchMask> filters)
-        {
-            writer.Write(filters.Count);
-            foreach (var filter in filters)
-                writer.Write((uint)filter);
         }
     }
 }

@@ -116,7 +116,7 @@ namespace ACE.Server.Managers
 
             var motion = new Motion(player, motionCommand);
             var currentStance = player.CurrentMotionState.Stance; // expected to be MotionStance.NonCombat
-            var clapTime = !confirmed ? Physics.Animation.MotionTable.GetAnimationLength(player.MotionTableId, currentStance, motionCommand) : 0.0f;
+            var clapTime = !confirmed ? PhysicsManager.Data.GetAnimationLength(player.MotionTableId, currentStance, motionCommand) : 0.0f;
 
             if (!confirmed)
             {

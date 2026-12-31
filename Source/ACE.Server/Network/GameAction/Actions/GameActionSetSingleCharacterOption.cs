@@ -1,15 +1,17 @@
 using ACE.Entity.Enum;
 using ACE.Server.Network.GameMessages.Messages;
 
+using SetSingleCharacterOptionMessage = ACE.Networking.Common.Messages.GameActions.GameActionSetSingleCharacterOption;
+
 namespace ACE.Server.Network.GameAction.Actions
 {
     public static class GameActionSetSingleCharacterOption
     {
         [GameAction(GameActionType.SetSingleCharacterOption)]
-        public static void Handle(ClientMessage message, Session session)
+        public static void Handle(Session session, in SetSingleCharacterOptionMessage message)
         {
-            var option = (CharacterOption)message.Payload.ReadUInt32();
-            var optionValue = message.Payload.ReadUInt32() != 0;
+            var option = message.Option;
+            var optionValue = message.Value;
 
             switch (option)
             {

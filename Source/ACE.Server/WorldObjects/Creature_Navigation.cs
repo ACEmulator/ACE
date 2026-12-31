@@ -8,9 +8,9 @@ using ACE.Entity.Enum;
 using ACE.Entity.Enum.Properties;
 using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
-using ACE.Server.Physics.Animation;
-using ACE.Server.Physics.Extensions;
+using ACE.Physics.Common;
 using ACE.Server.Network.GameMessages.Messages;
+using ACE.Server.Managers;
 
 namespace ACE.Server.WorldObjects
 {
@@ -72,7 +72,7 @@ namespace ACE.Server.WorldObjects
 
         public float GetAngle_Physics2(WorldObject target)
         {
-            return PhysicsObj.Position.heading_diff(target.PhysicsObj.Position);
+            return PhysicsObj.Position.HeadingDiff(target.PhysicsObj.Position);
         }
 
         /// <summary>
@@ -188,7 +188,7 @@ namespace ACE.Server.WorldObjects
         /// </summary>
         public virtual float GetRotateDelay(float angle)
         {
-            var turnSpeed = MotionTable.GetTurnSpeed(MotionTableId);
+            var turnSpeed = PhysicsManager.Data.GetTurnSpeed(MotionTableId);
             if (turnSpeed == 0.0f) return 0.0f;
 
             var rotateTime = Math.PI / turnSpeed / 180.0f * angle;
@@ -213,8 +213,8 @@ namespace ACE.Server.WorldObjects
         /// <returns>The amount of time in seconds for the rotation to complete</returns>
         public float TurnTo(Position position)
         {
-            var frame = new AFrame(position.Pos, position.Rotation);
-            var heading = frame.get_heading();
+            var frame = new WorldFrame(position.Pos, position.Rotation);
+            var heading = frame.GetHeading();
 
             // send network message to start turning creature
             var turnToMotion = new Motion(this, position, heading);
@@ -351,10 +351,22 @@ namespace ACE.Server.WorldObjects
 
             // start executing MoveTo iterator on server
             if (!PhysicsObj.IsMovingOrAnimating)
-                PhysicsObj.UpdateTime = Physics.Common.PhysicsTimer.CurrentTime;
+                PhysicsObj.UpdateTime = PhysicsManager.CurrentTime;
 
-            var mvp = new MovementParameters(motion.MoveToParameters);
-            PhysicsObj.MoveToPosition(new Physics.Common.Position(position), mvp);
+            var moveTo = motion.MoveToParameters;
+
+            var mvp = new MovementParameters
+            {
+                Flags = moveTo.MovementParameters,
+                DistanceToObject = moveTo.DistanceToObject,
+                MinDistance = moveTo.MinDistance,
+                DesiredHeading = moveTo.DesiredHeading,
+                Speed = moveTo.Speed,
+                FailDistance = moveTo.FailDistance,
+                WalkRunThreshold = moveTo.WalkRunThreshold
+            };
+
+            PhysicsObj.MoveToPosition(position.PhysPosition(), mvp);
 
             AddMoveToTick();
         }
@@ -367,7 +379,7 @@ namespace ACE.Server.WorldObjects
             {
                 if (!IsDead && PhysicsObj?.MovementManager?.MoveToManager != null && PhysicsObj.IsMovingTo())
                 {
-                    PhysicsObj.update_object();
+                    PhysicsObj.UpdateObject();
                     UpdatePosition_SyncLocation();
                     SendUpdatePosition();
 
@@ -404,8 +416,8 @@ namespace ACE.Server.WorldObjects
                 motion.MoveToParameters.Speed = speed.Value;
 
             // always use final heading?
-            var frame = new AFrame(position.Pos, position.Rotation);
-            motion.MoveToParameters.DesiredHeading = frame.get_heading();
+            var frame = new WorldFrame(position.Pos, position.Rotation);
+            motion.MoveToParameters.DesiredHeading = frame.GetHeading();
             motion.MoveToParameters.MovementParameters |= MovementParams.UseFinalHeading;
             motion.MoveToParameters.DistanceToObject = 0.6f;
 
@@ -433,14 +445,14 @@ namespace ACE.Server.WorldObjects
             }
 
             // force out of hotspots
-            PhysicsObj.report_collision_end(true);
+            PhysicsObj.ReportCollisionEnd(true);
 
             //HandlePreTeleportVisibility(newPosition);
 
             // do the physics teleport
-            var setPosition = new Physics.Common.SetPosition();
-            setPosition.Pos = new Physics.Common.Position(newPosition);
-            setPosition.Flags = Physics.Common.SetPositionFlags.SendPositionEvent | Physics.Common.SetPositionFlags.Slide | Physics.Common.SetPositionFlags.Placement | Physics.Common.SetPositionFlags.Teleport;
+            var setPosition = new SetPosition();
+            setPosition.Pos = newPosition.PhysPosition();
+            setPosition.Flags = SetPositionFlags.SendPositionEvent | SetPositionFlags.Slide | SetPositionFlags.Placement | SetPositionFlags.Teleport;
 
             PhysicsObj.SetPosition(setPosition);
 
