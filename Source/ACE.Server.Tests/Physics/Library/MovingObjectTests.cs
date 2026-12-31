@@ -521,6 +521,48 @@ namespace ACE.Server.Tests.Physics.Library
         }
 
         /// <summary>
+        /// An object that is moved to where its host says it is, as a player is, stands in the cell it was moved into: others find it there.
+        /// </summary>
+        [TestMethod]
+        public void AnObjectMovedByItsHost_IsFoundInItsNewCell()
+        {
+            var sample = Worlds.Samples().First(s => s.Buildings == 0 && s.Cells == 0);
+            var landblock = world.GetLandblock(sample.Id);
+            var point = new Vector3(60.0f, 84.0f, 0);
+
+            point.Z = landblock.GetZ(point) + 0.05f;
+
+            Place(new Position(LandDefs.GetOutdoorCell(sample.Id, point), point.X, point.Y, point.Z, 0, 0, 0, 1), new Inputs(45), new List<uint> { 0x02000001 });
+
+            var pair = pairs.Single();
+
+            Assert.IsNotNull(pair.New, "the object found no place");
+
+            var cells = new HashSet<uint>();
+
+            // 48 m, over the borders of two cells
+            for (var i = 1; i <= 16; i++)
+            {
+                var place = point + new Vector3(i * 3.0f, 0, 0);
+
+                place.Z = landblock.GetZ(place) + 0.05f;
+
+                pair.Old.set_request_pos(place, Quaternion.Identity, null, pair.Old.CurCell.ID);
+                pair.New.SetRequestPos(place, Quaternion.Identity, null, pair.New.CurCell.Id);
+
+                Assert.IsTrue(pair.Old.update_object_server_new(), "the server's physics did not move it");
+                Assert.IsTrue(pair.New.UpdateObjectServerNew(), "the library did not move it");
+
+                Assert.IsTrue(pair.Old.ShadowObjects.Values.Any(s => s.Cell == pair.Old.CurCell), $"the server's physics: not in {pair.Old.CurCell.ID:X8} after step {i}");
+                Assert.IsTrue(pair.New.ShadowObjects.Any(s => s.Cell == pair.New.CurCell), $"the library: not in {pair.New.CurCell.Id:X8} after step {i}");
+
+                cells.Add(pair.New.CurCell.Id);
+            }
+
+            Assert.HasCount(3, cells);
+        }
+
+        /// <summary>
         /// An object under way allocates nothing: its entries in the cells it reaches into are kept from one step to the next.
         /// </summary>
         [TestMethod]

@@ -644,6 +644,11 @@ namespace ACE.Physics.Common
                 ChangeCell(newCell);
             }
 
+            // the object now stands here: enter it in the cells of this position,
+            // or it stays listed only in the cells it came from and nothing here can collide with it
+            if (CurCell != null)
+                CalcCrossCells();
+
             CachedVelocity = requestCachedVelocity;
         }
 
