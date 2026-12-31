@@ -677,6 +677,7 @@ namespace ACE.Server.WorldObjects
             }
 
             Teleporting = true;
+            ForgetPlayerMovement();
             LastTeleportTime = DateTime.UtcNow;
             LastTeleportStartTimestamp = Time.GetUnixTime();
 

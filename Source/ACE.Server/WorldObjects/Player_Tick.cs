@@ -512,10 +512,8 @@ namespace ACE.Server.WorldObjects
                 if (RecordCast.Enabled)
                     RecordCast.Log($"CurPos: {Location.ToLOCString()}");
 
-                if (RequestedLocationBroadcast || DateTime.UtcNow - LastUpdatePosition >= MoveToState_UpdatePosition_Threshold)
-                    SendUpdatePosition();
-                else
-                    Session.Network.EnqueueSend(new GameMessageUpdatePosition(this));
+                PublishPlayerPosition(RequestedLocationBroadcast ||
+                    DateTime.UtcNow - LastUpdatePosition >= MoveToState_UpdatePosition_Threshold);
 
                 if (!InUpdate)
                     LandblockManager.RelocateObjectForPhysics(this, true);

@@ -8,8 +8,11 @@ using ACE.Entity.Models;
 using ACE.Server.Entity;
 using ACE.Server.Entity.Actions;
 using ACE.Server.Managers;
+using ACE.Server.Network;
 using ACE.Server.Network.GameEvent.Events;
+using ACE.Server.Network.GameMessages;
 using ACE.Server.Network.GameMessages.Messages;
+using ACE.Server.Physics.Common;
 
 namespace ACE.Server.WorldObjects
 {
@@ -116,18 +119,98 @@ namespace ACE.Server.WorldObjects
             }
         }
 
+        // A returning observer must see the original sequence numbers. Running the
+        // ordinary serializers again would advance the door's global counters.
+        private sealed class SavedUpdate : GameMessage
+        {
+            public SavedUpdate(GameMessageOpcode opcode, byte[] bytes)
+                : base(opcode, GameMessageGroup.SmartboxQueue, bytes.Length)
+            {
+                Writer.Write(bytes, sizeof(uint), bytes.Length - sizeof(uint));
+            }
+        }
+
+        private readonly object updateLock = new object();
+        private byte[] lastMotion;
+        private byte[] lastPhysics;
+        private DoorUpdate latest;
+
+        private void BroadcastDoorUpdate(DoorUpdate kind, Motion motion = null)
+        {
+            if (PhysicsObj == null)
+                return;
+
+            lock (updateLock)
+            {
+                GameMessage message = kind == DoorUpdate.Motion
+                    ? new GameMessageUpdateMotion(this, motion)
+                    : new GameMessageSetState(this, PhysicsObj.State);
+
+                if (kind == DoorUpdate.Motion)
+                    lastMotion = message.Data.ToArray();
+                else
+                    lastPhysics = message.Data.ToArray();
+                latest = kind;
+
+                foreach (var obj in PhysicsObj.ObjMaint.KnownPlayerSnapshot)
+                {
+                    if (obj.WeenieObj.WorldObject is Player player)
+                        SendDoorUpdate(player, kind, message);
+                }
+            }
+        }
+
+        internal void ResumeVisibility(Player player)
+        {
+            lock (updateLock)
+                SendDoorUpdate(player, DoorUpdate.None, null);
+        }
+
+        private void SendDoorUpdate(Player player, DoorUpdate incoming, GameMessage message)
+        {
+            if (PhysicsObj == null || player.PhysicsObj == null || (Visibility && !player.Adminvision))
+                return;
+
+            // A live broadcast can win the race with the resume callback. Drain the
+            // other channel first, superseding any older update of the same kind.
+            var send = player.ObjMaint.RouteDoorUpdate(PhysicsObj, incoming);
+            if (send == DoorUpdate.None)
+                return;
+
+            if (send == incoming)
+            {
+                player.Session.Network.EnqueueSend(message);
+                return;
+            }
+
+            // A held door may still be ethereal after Off. Keep publication order
+            // instead of deriving collision from the visual open/closed state.
+            GameMessage motion = null, physics = null;
+            if ((send & DoorUpdate.Motion) != 0)
+                motion = incoming == DoorUpdate.Motion ? message : new SavedUpdate(GameMessageOpcode.Motion, lastMotion);
+            if ((send & DoorUpdate.Physics) != 0)
+                physics = incoming == DoorUpdate.Physics ? message : new SavedUpdate(GameMessageOpcode.SetState, lastPhysics);
+
+            if (motion == null || physics == null)
+                player.Session.Network.EnqueueSend(motion ?? physics);
+            else if (latest == DoorUpdate.Motion)
+                player.Session.Network.EnqueueSend(physics, motion);
+            else
+                player.Session.Network.EnqueueSend(motion, physics);
+        }
+
         public void Open(ObjectGuid opener = new ObjectGuid())
         {
             if (CurrentMotionState == motionOpen)
                 return;
 
-            EnqueueBroadcastMotion(motionOpen);
+            BroadcastDoorUpdate(DoorUpdate.Motion, motionOpen);
             CurrentMotionState = motionOpen;
 
             Ethereal = true;
             IsOpen = true;
 
-            EnqueueBroadcastPhysicsState();
+            BroadcastDoorUpdate(DoorUpdate.Physics);
 
             if (opener.Full > 0)
                 UseTimestamp = Time.GetUnixTime();
@@ -149,7 +232,7 @@ namespace ACE.Server.WorldObjects
             if (CurrentMotionState == motionClosed)
                 return;
 
-            EnqueueBroadcastMotion(motionClosed);
+            BroadcastDoorUpdate(DoorUpdate.Motion, motionClosed);
             CurrentMotionState = motionClosed;
 
             IsOpen = false;
@@ -204,7 +287,7 @@ namespace ACE.Server.WorldObjects
                 return;
             }
 
-            EnqueueBroadcastPhysicsState();
+            BroadcastDoorUpdate(DoorUpdate.Physics);
         }
 
         private void Reset(double useTimestamp)

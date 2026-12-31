@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -40,6 +41,9 @@ namespace ACE.Server.Network
         private readonly ConnectionListener connectionS2C; // This is the connection the server transmits on. In retail this would be port 9001 for GLS; For world servers, examples would be port 9003 / 9005 / 9007 / 9009.
 
         private readonly Object[] currentBundleLocks = new Object[(int)GameMessageGroup.QueueMax];
+        // Producers publish under the group lock. Only the consumer swapping
+        // out that bundle can clear the flag, under the same lock.
+        private readonly bool[] pendingMessages = new bool[(int)GameMessageGroup.QueueMax];
         private readonly NetworkBundle[] currentBundles = new NetworkBundle[(int)GameMessageGroup.QueueMax];
 
         /// <summary>
@@ -145,53 +149,43 @@ namespace ACE.Server.Network
             }
         }
 
-        /// <summary>
-        /// Enequeues a GameMessage for sending to this client.
-        /// This may be called from many threads.
-        /// </summary>
-        /// <param name="messages">One or more GameMessages to send</param>
-        public void EnqueueSend(params GameMessage[] messages)
+        // Broadcasts often enqueue the same message for many sessions. Avoid
+        // allocating a params array for every recipient.
+        internal void EnqueueSend(GameMessage message)
         {
-            if (isReleased) // Session has been removed
-                return;
-
-            foreach (var message in messages)
-            {
-                var grp = message.Group;
-                var currentBundleLock = currentBundleLocks[(int) grp];
-                lock (currentBundleLock)
-                {
-                    var currentBundle = currentBundles[(int) grp];
-                    currentBundle.EncryptedChecksum = true;
-                    if (packetLog.IsEnabled(LogLevel.Debug))
-                        packetLog.LogDebug("[{LoggingIdentifier}] Enqueuing Message {Opcode}", session.LoggingIdentifier, message.Opcode);
-                    currentBundle.Enqueue(message);
-                }
-            }
+            if (!isReleased)
+                EnqueueMessage(message);
         }
 
-        /// <summary>
-        /// Enequeues a GameMessage for sending to this client.
-        /// This may be called from many threads.
-        /// </summary>
-        /// <param name="messages">One or more GameMessages to send</param>
-        public void EnqueueSend(IEnumerable<GameMessage> messages)
+        public void EnqueueSend(params GameMessage[] messages)
         {
-            if (isReleased) // Session has been removed
+            if (isReleased)
                 return;
 
             foreach (var message in messages)
+                EnqueueMessage(message);
+        }
+
+        public void EnqueueSend(IEnumerable<GameMessage> messages)
+        {
+            if (isReleased)
+                return;
+
+            foreach (var message in messages)
+                EnqueueMessage(message);
+        }
+
+        private void EnqueueMessage(GameMessage message)
+        {
+            var group = (int)message.Group;
+            lock (currentBundleLocks[group])
             {
-                var grp = message.Group;
-                var currentBundleLock = currentBundleLocks[(int)grp];
-                lock (currentBundleLock)
-                {
-                    var currentBundle = currentBundles[(int)grp];
-                    currentBundle.EncryptedChecksum = true;
-                    if (packetLog.IsEnabled(LogLevel.Debug))
-                        packetLog.LogDebug("[{LoggingIdentifier}] Enqueuing Message {Opcode}", session.LoggingIdentifier, message.Opcode);
-                    currentBundle.Enqueue(message);
-                }
+                var bundle = currentBundles[group];
+                bundle.EncryptedChecksum = true;
+                if (packetLog.IsEnabled(LogLevel.Debug))
+                    packetLog.LogDebug("[{LoggingIdentifier}] Enqueuing Message {Opcode}", session.LoggingIdentifier, message.Opcode);
+                bundle.Enqueue(message);
+                Volatile.Write(ref pendingMessages[group], true);
             }
         }
 
@@ -250,6 +244,10 @@ namespace ACE.Server.Network
 
                 var group = (GameMessageGroup)i;
 
+                // The header queue can have work without any game message.
+                if (group != GameMessageGroup.InvalidQueue && !Volatile.Read(ref pendingMessages[i]))
+                    continue;
+
                 var currentBundleLock = currentBundleLocks[i];
                 lock (currentBundleLock)
                 {
@@ -294,6 +292,7 @@ namespace ACE.Server.Network
                             bundleToSend = currentBundle;
                             currentBundles[i] = spareBundles[i] ?? new NetworkBundle();
                             spareBundles[i] = null;
+                            Volatile.Write(ref pendingMessages[i], false);
                         }
                     }
                 }
@@ -929,14 +928,44 @@ namespace ACE.Server.Network
             SendPacketRaw(packet.Data);
         }
 
+        // Retransmits can overlap regular sends. Publish the address and its key together
+        // and never modify a serialized address once another sender can see it.
+        private sealed class Destination
+        {
+            private readonly IPAddress address;
+            private readonly int port;
+            public readonly SocketAddress Serialized;
+
+            public Destination(IPEndPoint endpoint)
+            {
+                address = endpoint.Address;
+                port = endpoint.Port;
+                Serialized = endpoint.Serialize();
+            }
+
+            public bool Matches(IPEndPoint endpoint) => port == endpoint.Port && address.Equals(endpoint.Address);
+        }
+
+        private volatile Destination destination;
+
+        private SocketAddress GetDestination(IPEndPoint endpoint)
+        {
+            var cached = destination;
+            if (cached == null || !cached.Matches(endpoint))
+                destination = cached = new Destination(endpoint);
+
+            return cached.Serialized;
+        }
+
         /// <summary>
         /// Sends the bytes of a finished packet: a first send, a retransmission, or the ConnectRequest again
         /// </summary>
         private void SendPacketRaw(ReadOnlySpan<byte> datagram)
         {
             // On connection to server, client expects response on the connection it initiated, once that occurs, the client connects to the +1 port and then the server transmits on that connection, while the client continues to transmit on the initial port.
-            var socket = (session.EndPointS2C is null) ? connectionC2S.Socket : connectionS2C.Socket;
-            var endPoint = (session.EndPointS2C is null) ? session.EndPointC2S : session.EndPointS2C;
+            var outbound = session.EndPointS2C;
+            var socket = (outbound is null) ? connectionC2S.Socket : connectionS2C.Socket;
+            var endPoint = outbound ?? session.EndPointC2S;
 
             if (packetLog.IsEnabled(LogLevel.Debug))
             {
@@ -949,7 +978,7 @@ namespace ACE.Server.Network
 
             try
             {
-                socket.SendTo(datagram, SocketFlags.None, endPoint);
+                socket.SendTo(datagram, SocketFlags.None, GetDestination(endPoint));
             }
             catch (SocketException ex)
             {

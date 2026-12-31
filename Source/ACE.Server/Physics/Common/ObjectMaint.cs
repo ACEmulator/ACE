@@ -9,6 +9,30 @@ using ACE.Server.WorldObjects;
 
 namespace ACE.Server.Physics.Common
 {
+    [Flags]
+    public enum DoorUpdate
+    {
+        None = 0,
+        Motion = (int)VisibilityUpdate.Motion,
+        Physics = (int)VisibilityUpdate.Physics
+    }
+
+    [Flags]
+    public enum VisibilityUpdate
+    {
+        None = 0,
+        Motion = 1,
+        Physics = 2,
+        Position = 4
+    }
+
+    public enum VisibilityTransition
+    {
+        None,
+        NewlyKnown,
+        Resumed
+    }
+
     /// <summary>
     /// Player visibility tracking
     /// Keeps track of which objects are currently known / visible to a player
@@ -69,6 +93,9 @@ namespace ACE.Server.Physics.Common
         private Dictionary<PhysicsObj, double> DestructionQueue => destructionQueue ?? EmptyQueue;
         private Dictionary<PhysicsObj, double> destructionQueue;
 
+        // Only allocated for observers who actually missed an update.
+        private Dictionary<PhysicsObj, VisibilityUpdate> pendingUpdates;
+
         /// <summary>
         /// A list of players that currently know about this object
         /// This is maintained for all server-spawned WorldObjects, and is used for broadcasting
@@ -94,6 +121,8 @@ namespace ACE.Server.Physics.Common
         private volatile PhysicsObj[] knownPlayersSnapshot;
         private volatile uint[] visibleTargetIdsSnapshot;
         private volatile PhysicsObj[] visibleTargetValuesSnapshot;
+
+        internal ReadOnlySpan<PhysicsObj> KnownPlayerSnapshot => GetKnownPlayersSnapshot();
 
         private PhysicsObj[] GetKnownPlayersSnapshot()
         {
@@ -300,31 +329,14 @@ namespace ACE.Server.Physics.Common
             }
         }
 
-        /// <summary>
-        /// Adds a list of objects to the known objects list
-        /// only maintained for players
-        /// </summary>
-        /// <param name="objs">A list of currently visible objects</param>
-        /// <returns>The list of visible objects that were previously unknown</returns>
-        private List<PhysicsObj> AddKnownObjects(IEnumerable<PhysicsObj> objs)
-        {
-            var newObjs = new List<PhysicsObj>();
-
-            foreach (var obj in objs)
-            {
-                if (AddKnownObject(obj))
-                    newObjs.Add(obj);
-            }
-
-            return newObjs;
-        }
-
         public bool RemoveKnownObject(PhysicsObj obj, bool inversePlayer = true)
         {
             rwLock.EnterWriteLock();
             try
             {
+                InvalidateVisibleRoute(obj.ID);
                 var result = KnownObjects.Remove(obj.ID, out _);
+                pendingUpdates?.Remove(obj);
 
                 if (inversePlayer && PhysicsObj.IsPlayer)
                     obj.ObjMaint.RemoveKnownPlayer(PhysicsObj);
@@ -582,6 +594,9 @@ namespace ACE.Server.Physics.Common
         public static float InitialClamp_Dist = 112.5f;
         public static float InitialClamp_DistSq = InitialClamp_Dist * InitialClamp_Dist;
 
+        private bool OutsideInitialClamp(PhysicsObj obj) =>
+            InitialClamp && PhysicsObj.Position.Distance2DSquared(obj.Position) > InitialClamp_DistSq;
+
         /// <summary>
         /// Adds an object to the list of visible objects
         /// only maintained for players
@@ -595,13 +610,8 @@ namespace ACE.Server.Physics.Common
                 if (VisibleObjects.ContainsKey(obj.ID))
                     return false;
 
-                if (InitialClamp && !KnownObjects.ContainsKey(obj.ID))
-                {
-                    var distSq = PhysicsObj.Position.Distance2DSquared(obj.Position);
-
-                    if (distSq > InitialClamp_DistSq)
-                        return false;
-                }
+                if (!KnownObjects.ContainsKey(obj.ID) && OutsideInitialClamp(obj))
+                    return false;
 
                 //Console.WriteLine($"{PhysicsObj.Name}.AddVisibleObject({obj.Name})");
                 (visibleObjects ??= new Dictionary<uint, PhysicsObj>()).TryAdd(obj.ID, obj);
@@ -618,25 +628,149 @@ namespace ACE.Server.Physics.Common
         }
 
         /// <summary>
-        /// Add a list of visible objects - maintains both known and visible objects
-        /// only maintained for players
+        /// Returns the door channels to send now. Pass None on visibility resume.
+        /// A hidden observer retains only the channels missed for this instance.
         /// </summary>
-        public List<PhysicsObj> AddVisibleObjects(ICollection<PhysicsObj> objs)
+        public DoorUpdate RouteDoorUpdate(PhysicsObj door, DoorUpdate update) =>
+            (DoorUpdate)RouteVisibilityUpdate(door, (VisibilityUpdate)update, out _, out _);
+
+        // Cache only confirmed live instances after draining pending channels.
+        // Writers invalidate before removing either membership. Slot collisions
+        // cause another locked lookup, never a hit for a replacement instance.
+        private const int VisibleRouteSlots = 64;
+        private volatile PhysicsObj[] visibleRoutes;
+
+        private void InvalidateVisibleRoute(uint id)
+        {
+            var routes = visibleRoutes;
+            if (routes != null)
+                Volatile.Write(ref routes[id % VisibleRouteSlots], null);
+        }
+
+        /// <summary>
+        /// Coalesce missed channels for this retained instance. A newer live update can
+        /// drain them before the resume callback. Never enqueue network data under this lock.
+        /// </summary>
+        public VisibilityUpdate RouteVisibilityUpdate(PhysicsObj subject, VisibilityUpdate update, out bool deferred, out VisibilityUpdate missed)
+        {
+            var routes = visibleRoutes;
+            if (update != VisibilityUpdate.None && routes != null &&
+                ReferenceEquals(Volatile.Read(ref routes[subject.ID % VisibleRouteSlots]), subject))
+            {
+                deferred = false;
+                missed = VisibilityUpdate.None;
+                return update;
+            }
+
+            return RouteVisibilityUpdateLocked(subject, update, out deferred, out missed);
+        }
+
+        private VisibilityUpdate RouteVisibilityUpdateLocked(PhysicsObj subject, VisibilityUpdate update, out bool deferred, out VisibilityUpdate missed)
+        {
+            deferred = false;
+            missed = VisibilityUpdate.None;
+            rwLock.EnterWriteLock();
+            try
+            {
+                if (!KnownObjects.TryGetValue(subject.ID, out var known) || !ReferenceEquals(known, subject))
+                    return VisibilityUpdate.None;
+
+                if (VisibleObjects.TryGetValue(subject.ID, out var visible) && ReferenceEquals(visible, subject))
+                {
+                    pendingUpdates?.Remove(subject, out missed);
+                    var routes = visibleRoutes ??= new PhysicsObj[VisibleRouteSlots];
+                    Volatile.Write(ref routes[subject.ID % VisibleRouteSlots], subject);
+                    return missed | update;
+                }
+
+                if (update != VisibilityUpdate.None && DestructionQueue.TryGetValue(subject, out var until)
+                    && until > PhysicsTimer.CurrentTime)
+                {
+                    deferred = true;
+                    pendingUpdates ??= new Dictionary<PhysicsObj, VisibilityUpdate>();
+                    pendingUpdates.TryGetValue(subject, out var pending);
+                    pendingUpdates[subject] = pending | update;
+                }
+                return VisibilityUpdate.None;
+            }
+            finally
+            {
+                rwLock.ExitWriteLock();
+            }
+        }
+
+        public VisibilityTransition TrackVisibleObject(PhysicsObj obj)
         {
             rwLock.EnterWriteLock();
             try
             {
-                var visibleAdded = new List<PhysicsObj>();
+                return TrackVisibleObjectLocked(obj, PhysicsTimer.CurrentTime);
+            }
+            finally
+            {
+                rwLock.ExitWriteLock();
+            }
+        }
 
+        // Called with the observer's write lock held for both directions of cell entry.
+        private VisibilityTransition TrackVisibleObjectLocked(PhysicsObj obj, double now)
+        {
+            if (VisibleObjects.TryGetValue(obj.ID, out var visible) && ReferenceEquals(visible, obj))
+                return VisibilityTransition.None;
+
+            if (KnownObjects.TryGetValue(obj.ID, out var known))
+            {
+                // PhysicsObj equality uses the GUID. A new instance cannot resume the old one.
+                if (!ReferenceEquals(known, obj))
+                    RemoveObject(known);
+                else if (DestructionQueue.TryGetValue(obj, out var deadline) && deadline <= now)
+                {
+                    // A moving subject can return before the observer's next expiration sweep.
+                    // Keep its reverse link if we are about to immediately readmit it.
+                    var outOfRange = OutsideInitialClamp(obj);
+                    RemoveObject(obj, inverse: outOfRange);
+                    if (outOfRange)
+                        return VisibilityTransition.None;
+                }
+            }
+
+            if (!AddVisibleObject(obj))
+                return VisibilityTransition.None;
+
+            DestructionQueue.Remove(obj);
+            return AddKnownObject(obj) ? VisibilityTransition.NewlyKnown : VisibilityTransition.Resumed;
+        }
+
+        public List<PhysicsObj> AddVisibleObjects(ICollection<PhysicsObj> objs) =>
+            AddVisibleObjects(objs, out _);
+
+        public List<PhysicsObj> AddVisibleObjects(ICollection<PhysicsObj> objs, out IReadOnlyList<PhysicsObj> resumed)
+        {
+            rwLock.EnterWriteLock();
+            try
+            {
+                var now = PhysicsTimer.CurrentTime;
+                var create = new List<PhysicsObj>();
+                List<PhysicsObj> returning = null;
                 foreach (var obj in objs)
                 {
-                    if (AddVisibleObject(obj))
-                        visibleAdded.Add(obj);
+                    switch (TrackVisibleObjectLocked(obj, now))
+                    {
+                        case VisibilityTransition.None:
+                            // A bulk cell scan cancels pending removal for every
+                            // listed object, including one already present in view.
+                            RemoveObjectToBeDestroyed(obj);
+                            break;
+                        case VisibilityTransition.NewlyKnown:
+                            create.Add(obj);
+                            break;
+                        case VisibilityTransition.Resumed:
+                            (returning ??= new List<PhysicsObj>()).Add(obj);
+                            break;
+                    }
                 }
-
-                RemoveObjectsToBeDestroyed(objs);
-
-                return AddKnownObjects(visibleAdded);
+                resumed = returning == null ? Array.Empty<PhysicsObj>() : returning;
+                return create;
             }
             finally
             {
@@ -654,6 +788,7 @@ namespace ACE.Server.Physics.Common
             rwLock.EnterWriteLock();
             try
             {
+                InvalidateVisibleRoute(obj.ID);
                 var removed = VisibleObjects.Remove(obj.ID, out _);
 
                 if (inverseTarget)
@@ -771,16 +906,6 @@ namespace ACE.Server.Physics.Common
             {
                 rwLock.ExitWriteLock();
             }
-        }
-
-        /// <summary>
-        /// Removes objects from the destruction queue when they re-enter visibility within 25s
-        /// this is only used for players
-        /// </summary>
-        private void RemoveObjectsToBeDestroyed(IEnumerable<PhysicsObj> objs)
-        {
-            foreach (var obj in objs)
-                RemoveObjectToBeDestroyed(obj);
         }
 
         /// <summary>
@@ -1323,9 +1448,11 @@ namespace ACE.Server.Physics.Common
         /// </summary>
         private void RemoveAllObjects()
         {
+            visibleRoutes = null;
             KnownObjects.Clear();
             VisibleObjects.Clear();
             DestructionQueue.Clear();
+            pendingUpdates?.Clear();
             KnownPlayers.Clear();
             VisibleTargets.Clear();
             RetaliateTargets.Clear();

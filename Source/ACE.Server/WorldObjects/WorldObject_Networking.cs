@@ -433,7 +433,10 @@ namespace ACE.Server.WorldObjects
         {
             //Console.WriteLine($"{Name}.SendUpdatePosition({Location.ToLOCString()})");
 
-            EnqueueBroadcast(new GameMessageUpdatePosition(this, adminMove));
+            if (this is Creature monster && monster.SyncMonsterMovement)
+                monster.BroadcastMonsterPosition(adminMove);
+            else
+                EnqueueBroadcast(new GameMessageUpdatePosition(this, adminMove));
 
             LastUpdatePosition = DateTime.UtcNow;
         }
@@ -1315,12 +1318,16 @@ namespace ACE.Server.WorldObjects
                     applyPhysics = false;
             }
 
-            var msg = new GameMessageUpdateMotion(this, motion);
-
-            if (maxRange == null)
-                EnqueueBroadcast(msg);
+            if (this is Creature monster && monster.SyncMonsterMovement)
+                monster.BroadcastMonsterMotion(motion, maxRange);
             else
-                EnqueueBroadcast(msg, maxRange.Value);
+            {
+                var msg = new GameMessageUpdateMotion(this, motion);
+                if (maxRange == null)
+                    EnqueueBroadcast(msg);
+                else
+                    EnqueueBroadcast(msg, maxRange.Value);
+            }
 
             if (EnqueueBroadcastMotion_Physics && applyPhysics.Value)
                 ApplyPhysicsMotion(motion);

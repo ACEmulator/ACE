@@ -79,6 +79,21 @@ namespace ACE.Server.Network.Structure
             Commands = state.Commands;
 
             Flags = BuildMovementFlags();
+
+            // Retail door On/Off carries the stance in the outer movement header only.
+            if (data.WorldObject is Door && CurrentStyle == MotionStance.NonCombat &&
+                (ForwardCommand == MotionCommand.On || ForwardCommand == MotionCommand.Off) &&
+                Flags == (MovementStateFlag.CurrentStyle | MovementStateFlag.ForwardCommand) &&
+                (Commands == null || Commands.Count == 0))
+                Flags &= ~MovementStateFlag.CurrentStyle;
+
+            // A neutral monster update carries NonCombat in the outer header alone.
+            // Preserve explicit Ready, actions, movement and stance changes.
+            if (data.WorldObject is Creature monster && monster.SyncMonsterMovement &&
+                CurrentStyle == MotionStance.NonCombat && Flags == MovementStateFlag.CurrentStyle &&
+                data.MovementType == MovementType.Invalid && data.MotionFlags == MotionFlags.None &&
+                (Commands == null || Commands.Count == 0))
+                Flags = MovementStateFlag.Invalid;
         }
 
         /// <summary>

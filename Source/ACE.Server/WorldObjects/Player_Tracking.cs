@@ -157,6 +157,8 @@ namespace ACE.Server.WorldObjects
             if (CloakStatus == CloakStatus.Off)
                 return;
 
+            ForgetPlayerMovement();
+
             var actionChain = new ActionChain();
 
             actionChain.AddAction(this, () =>
@@ -191,6 +193,8 @@ namespace ACE.Server.WorldObjects
         {
             if (CloakStatus == CloakStatus.On)
                 return;
+
+            ForgetPlayerMovement();
 
             var actionChain = new ActionChain();
 

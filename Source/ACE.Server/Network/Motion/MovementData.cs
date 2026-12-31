@@ -73,6 +73,9 @@ namespace ACE.Server.Network.Structure
                     break;
                 case MovementType.TurnToObject:
                     TurnToObject = new TurnToObject(motion);
+                    // The nested turn parameters have their own heading, usually zero.
+                    if (wo is Creature monster && monster.SyncMonsterMovement)
+                        TurnToObject.TurnToParameters.DesiredHeading = motion.MoveToParameters.DesiredHeading;
                     break;
                 case MovementType.TurnToHeading:
                     TurnToHeading = new TurnToHeading(motion);
